@@ -21,8 +21,14 @@ monthly budget in USD (default 5). It creates the stack `healall-bootstrap-api`:
 |---|---|
 | GitHub OIDC provider (reused if the account already has one) | free |
 | IAM role `healall-gha-api-deploy` | free |
-| ECR repository `healall-api`, last 5 images kept | about $0.10 per GB-month of images |
-| AWS Budgets alarm `healall-monthly` (80% actual, 100% forecast) | free |
+| ECR repository `healall-api`, last 5 images kept (an existing one is reused) | about $0.10 per GB-month of images |
+| AWS Budgets alarm `healall-monthly` (80% actual, 100% forecast, counted before credits) | free |
+
+If `healall-api` already exists outside the stack, the script reuses it and
+applies scan-on-push, the keep-last-5 rule and the Lambda pull policy with the
+CLI. If the account already has an account-wide hard stop budget named
+`account-hard-stop`, the script skips `healall-monthly` so the same alarm
+doesn't arrive twice.
 
 This stack is never deployed from CI, so the deploy role cannot widen its own
 permissions. What the role can do: update only the `healall-api-prod`
