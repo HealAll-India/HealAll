@@ -10,7 +10,9 @@
 #
 # It creates (see healall-api-bootstrap.yml): the GitHub OIDC provider if the
 # account has none, the IAM role healall-gha-api-deploy, the ECR repository
-# healall-api and a monthly budget alarm. All free apart from ECR storage.
+# healall-api (or adopts the existing one), the API secret and runtime policy,
+# and a monthly budget alarm unless the account-wide hard stop already has one.
+# Free apart from ECR storage and the secret ($0.40 a month).
 # It deploys nothing that serves traffic. Safe to run again to update.
 set -euo pipefail
 
@@ -37,11 +39,24 @@ else
   echo "==> No GitHub OIDC provider yet, the stack will create one"
 fi
 
-if ! aws cloudformation describe-stacks --region "${REGION}" --stack-name "${STACK_NAME}" >/dev/null 2>&1 \
-   && aws ecr describe-repositories --region "${REGION}" --repository-names healall-api >/dev/null 2>&1; then
-  echo "The ECR repository healall-api already exists outside this stack." >&2
-  echo "Delete it (it only holds images) or import it, then run this again." >&2
-  exit 1
+# The ECR repository healall-api may already exist outside this stack (it was
+# made by hand once and holds the current image). Adopt it rather than fail:
+# the stack then skips creating it and the settings are applied below.
+CREATE_ECR="true"
+if aws cloudformation describe-stack-resource --region "${REGION}" --stack-name "${STACK_NAME}" \
+     --logical-resource-id ApiRepository >/dev/null 2>&1; then
+  echo "==> ECR repository healall-api is managed by this stack"
+elif aws ecr describe-repositories --region "${REGION}" --repository-names healall-api >/dev/null 2>&1; then
+  echo "==> Reusing the existing ECR repository healall-api"
+  CREATE_ECR="false"
+fi
+
+# If the account already has its account-wide hard stop budget, don't add a
+# second budget that sends the same alarms.
+CREATE_BUDGET="true"
+if aws budgets describe-budget --account-id "${ACCOUNT}" --budget-name account-hard-stop >/dev/null 2>&1; then
+  echo "==> Account-wide hard stop budget found, skipping the healall-monthly budget"
+  CREATE_BUDGET="false"
 fi
 
 aws cloudformation deploy --region "${REGION}" --stack-name "${STACK_NAME}" \
@@ -50,7 +65,19 @@ aws cloudformation deploy --region "${REGION}" --stack-name "${STACK_NAME}" \
   --parameter-overrides \
     "ExistingOidcProviderArn=${PROVIDER_ARN}" \
     "BudgetEmail=${EMAIL}" \
-    "MonthlyBudgetUsd=${BUDGET_USD}"
+    "MonthlyBudgetUsd=${BUDGET_USD}" \
+    "CreateEcrRepository=${CREATE_ECR}" \
+    "CreateBudget=${CREATE_BUDGET}"
+
+if [ "${CREATE_ECR}" = "false" ]; then
+  echo "==> Applying scan-on-push, keep-last-5 and Lambda pull policy to healall-api"
+  aws ecr put-image-scanning-configuration --region "${REGION}" --repository-name healall-api \
+    --image-scanning-configuration scanOnPush=true >/dev/null
+  aws ecr put-lifecycle-policy --region "${REGION}" --repository-name healall-api \
+    --lifecycle-policy-text '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}' >/dev/null
+  aws ecr set-repository-policy --region "${REGION}" --repository-name healall-api \
+    --policy-text "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"LambdaPull\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Action\":[\"ecr:BatchGetImage\",\"ecr:GetDownloadUrlForLayer\"],\"Condition\":{\"StringLike\":{\"aws:sourceArn\":\"arn:aws:lambda:${REGION}:${ACCOUNT}:function:healall-api-*\"}}}]}" >/dev/null
+fi
 
 ROLE_ARN="$(aws cloudformation describe-stacks --region "${REGION}" --stack-name "${STACK_NAME}" \
   --query "Stacks[0].Outputs[?OutputKey=='DeployRoleArn'].OutputValue" --output text)"

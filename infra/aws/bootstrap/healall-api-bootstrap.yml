@@ -52,6 +52,23 @@ Parameters:
     AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
     Description: Where the budget alarm emails go. Passed at deploy time, never committed.
 
+  CreateEcrRepository:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      false when the healall-api ECR repository already exists outside this
+      stack (it was made by hand once). bootstrap.sh decides this and then
+      applies the same scan, lifecycle and pull settings with the CLI.
+
+  CreateBudget:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      false when the account already has its own account-wide hard stop
+      budget, so you don't get the same alarm twice. bootstrap.sh decides this.
+
   MonthlyBudgetUsd:
     Type: Number
     Default: 5
@@ -60,6 +77,8 @@ Parameters:
 
 Conditions:
   CreateOidcProvider: !Equals [!Ref ExistingOidcProviderArn, ""]
+  CreateEcr: !Equals [!Ref CreateEcrRepository, "true"]
+  CreateBudgetAlarm: !Equals [!Ref CreateBudget, "true"]
 
 Resources:
   GitHubOidcProvider:
@@ -74,6 +93,7 @@ Resources:
 
   ApiRepository:
     Type: AWS::ECR::Repository
+    Condition: CreateEcr
     Properties:
       RepositoryName: healall-api
       ImageScanningConfiguration:
@@ -198,7 +218,7 @@ Resources:
                   - ecr:PutImage
                   - ecr:GetRepositoryPolicy
                   - ecr:SetRepositoryPolicy
-                Resource: !GetAtt ApiRepository.Arn
+                Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/healall-api"
 
               - Sid: LambdaApiFunctionOnly
                 Effect: Allow
@@ -306,11 +326,15 @@ Resources:
 
   Budget:
     Type: AWS::Budgets::Budget
+    Condition: CreateBudgetAlarm
     Properties:
       Budget:
         BudgetName: healall-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
+        # Count real usage, before credits, so credits can't hide a runaway bill.
+        CostTypes:
+          IncludeCredit: false
         BudgetLimit:
           Amount: !Ref MonthlyBudgetUsd
           Unit: USD
@@ -337,7 +361,7 @@ Outputs:
     Description: Set as the GitHub repo variable AWS_API_DEPLOY_ROLE_ARN.
     Value: !GetAtt DeployRole.Arn
   RepositoryUri:
-    Value: !GetAtt ApiRepository.RepositoryUri
+    Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/healall-api"
   AppSecretArn:
     Description: Fill it with infra/aws/api/put-secrets.sh.
     Value: !Ref AppSecret
