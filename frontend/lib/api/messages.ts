@@ -3,6 +3,7 @@ import type {
   ConsentRequestResponse,
   ConversationDetailResponse,
   ConversationResponse,
+  IncomingRequest,
   MessageResponse,
   UUID
 } from "@/lib/types/api";
@@ -20,6 +21,10 @@ export function acceptConsent(token: string, requestId: UUID) {
 
 export function declineConsent(token: string, requestId: UUID) {
   return apiPost<ConsentRequestResponse>(`/v1/messages/consent/${requestId}/decline`, { token });
+}
+
+export function listIncomingRequests(token: string) {
+  return apiGet<IncomingRequest[]>("/v1/messages/requests", { token });
 }
 
 export function listConversations(token: string) {

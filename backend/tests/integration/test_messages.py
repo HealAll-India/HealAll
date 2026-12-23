@@ -473,3 +473,81 @@ async def test_only_recipient_can_accept(
         headers=headers_a,
     )
     assert resp.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Incoming requests inbox
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_incoming_requests_lists_pending_for_recipient_only(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user_a: tuple,
+    user_b: tuple,
+):
+    """GET /v1/messages/requests shows the recipient who asked and about what."""
+    headers_a, user_id_a = user_a
+    headers_b, user_id_b = user_b
+    post = await _seed_post(db_session, user_id_b)
+
+    resp = await client.post(
+        "/v1/messages/request-consent",
+        json={"to_user_id": user_id_b, "post_id": str(post.id)},
+        headers=headers_a,
+    )
+    assert resp.status_code == 201, resp.text
+
+    inbox = await client.get("/v1/messages/requests", headers=headers_b)
+    assert inbox.status_code == 200, inbox.text
+    items = inbox.json()
+    assert len(items) == 1
+    assert items[0]["id"] == resp.json()["id"]
+    assert items[0]["from_member"]["id"] == user_id_a
+    assert items[0]["from_member"]["name"] == "Sender User"
+    assert items[0]["post_title"] == "Need emotional support"
+
+    # The sender sees nothing in their own inbox.
+    outbox = await client.get("/v1/messages/requests", headers=headers_a)
+    assert outbox.status_code == 200
+    assert outbox.json() == []
+
+
+@pytest.mark.asyncio
+async def test_incoming_requests_drop_answered_and_blocked(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user_a: tuple,
+    user_b: tuple,
+):
+    """Accepted requests leave the inbox, and a blocked sender's never show."""
+    headers_a, _user_id_a = user_a
+    headers_b, user_id_b = user_b
+
+    conversation_id = await _setup_accepted_conversation(
+        client, db_session, headers_a, _user_id_a, headers_b, user_id_b
+    )
+    assert conversation_id
+    inbox = await client.get("/v1/messages/requests", headers=headers_b)
+    assert inbox.json() == []
+
+    # A new pending request tied to a post, then B blocks A.
+    post = await _seed_post(db_session, user_id_b)
+    resp = await client.post(
+        "/v1/messages/request-consent",
+        json={"to_user_id": user_id_b, "post_id": str(post.id)},
+        headers=headers_a,
+    )
+    assert resp.status_code == 201, resp.text
+    assert len((await client.get("/v1/messages/requests", headers=headers_b)).json()) == 1
+
+    block = await client.post(f"/v1/users/{_user_id_a}/block", headers=headers_b)
+    assert block.status_code == 201, block.text
+    assert (await client.get("/v1/messages/requests", headers=headers_b)).json() == []
+
+
+@pytest.mark.asyncio
+async def test_incoming_requests_need_sign_in(client: AsyncClient):
+    resp = await client.get("/v1/messages/requests")
+    assert resp.status_code in (401, 403)

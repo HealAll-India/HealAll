@@ -86,3 +86,23 @@ class ConversationDetailResponse(BaseModel):
     conversation: ConversationResponse
     messages: list[MessageResponse]
     has_more: bool = False
+
+
+class RequestSender(BaseModel):
+    """Who asked to message the signed-in member."""
+
+    id: UUID
+    name: str
+    avatar_url: str | None = None
+    verification_level: int = 0
+
+
+class IncomingRequestResponse(BaseModel):
+    """A pending request to message the signed-in member, for the Messages inbox."""
+
+    id: UUID
+    from_member: RequestSender
+    post_id: UUID | None = None
+    # Title of the request it is about, when that request is still visible.
+    post_title: str | None = None
+    created_at: datetime

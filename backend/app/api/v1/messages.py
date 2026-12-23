@@ -20,9 +20,11 @@ from app.schemas.message import (
     ConversationDetailResponse,
     ConversationMember,
     ConversationResponse,
+    IncomingRequestResponse,
     LastMessage,
     MessageResponse,
     RequestConsentRequest,
+    RequestSender,
     SendMessageRequest,
 )
 from app.services import message_service, push_service
@@ -143,6 +145,30 @@ async def decline_consent(
         responded_at=consent.responded_at,
         created_at=consent.created_at,
     )
+
+
+@router.get("/requests", response_model=list[IncomingRequestResponse])
+async def list_incoming_requests(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[IncomingRequestResponse]:
+    """Pending requests from other members to message the current user, newest first."""
+    items = await message_service.list_incoming_requests(db=db, current_user=current_user)
+    return [
+        IncomingRequestResponse(
+            id=item.consent.id,
+            from_member=RequestSender(
+                id=item.sender.id,
+                name=item.sender.name,
+                avatar_url=item.sender.avatar_url,
+                verification_level=item.sender.verification_level,
+            ),
+            post_id=item.consent.post_id,
+            post_title=item.post_title,
+            created_at=item.consent.created_at,
+        )
+        for item in items
+    ]
 
 
 @router.get("/conversations", response_model=list[ConversationResponse])

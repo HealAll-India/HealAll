@@ -303,6 +303,16 @@ export interface ConsentRequestResponse {
 }
 
 /** The other participant, as the signed-in member sees them. */
+/** A pending request from another member to message you (GET /v1/messages/requests). */
+export interface IncomingRequest {
+  id: UUID;
+  from_member: { id: UUID; name: string; avatar_url: string | null; verification_level: number };
+  post_id: UUID | null;
+  /** Title of the request it is about, while that request is live. */
+  post_title: string | null;
+  created_at: string;
+}
+
 export interface ConversationMember {
   id: UUID;
   name: string;
