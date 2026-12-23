@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Terms of Service — HealAll",
+  title: "Terms of Service · HealAll",
   description: "Terms governing your use of the HealAll mutual-aid platform.",
 };
 
@@ -20,7 +20,7 @@ export default function TermsPage() {
       <Section title="1. About HealAll">
         <p>
           HealAll is an invite-only mutual-aid platform that connects people across India who need
-          help with people who can offer it — across categories like emotional support, mentorship,
+          help with people who can offer it, across categories like emotional support, mentorship,
           skill sharing, navigation, and on-ground assistance.
         </p>
         <p>
@@ -53,13 +53,13 @@ export default function TermsPage() {
       <Section title="4. Community Guidelines">
         <p>HealAll is built on trust. All users must:</p>
         <ul>
-          <li><strong>Be honest</strong> — do not fabricate help requests or misrepresent your situation</li>
-          <li><strong>Be respectful</strong> — no harassment, hate speech, discrimination, or threats</li>
-          <li><strong>No spam</strong> — do not post irrelevant, repetitive, or commercial content</li>
-          <li><strong>No fraud</strong> — do not solicit money, request payment, or impersonate others</li>
-          <li><strong>No illegal activity</strong> — do not use HealAll to facilitate any illegal act</li>
-          <li><strong>Protect privacy</strong> — do not share other users&rsquo; personal information without consent</li>
-          <li><strong>Crisis situations</strong> — if you or someone is in immediate danger, contact emergency services (112)</li>
+          <li><strong>Be honest</strong>: do not fabricate help requests or misrepresent your situation</li>
+          <li><strong>Be respectful</strong>: no harassment, hate speech, discrimination, or threats</li>
+          <li><strong>No spam</strong>: do not post irrelevant, repetitive, or commercial content</li>
+          <li><strong>No fraud</strong>: do not solicit money, request payment, or impersonate others</li>
+          <li><strong>No illegal activity</strong>: do not use HealAll to facilitate any illegal act</li>
+          <li><strong>Protect privacy</strong>: do not share other users&rsquo; personal information without consent</li>
+          <li><strong>Crisis situations</strong>: if you or someone is in immediate danger, contact emergency services (112)</li>
         </ul>
         <p>Violations may result in content removal, account restriction, or permanent ban.</p>
       </Section>
