@@ -88,7 +88,7 @@ export function ReportIssueFab() {
         <div className="fab-panel" role="dialog" aria-label="Report an issue">
           {status === "success" ? (
             <div className="stack">
-              <p className="fab-panel__title">Thanks — your report is logged.</p>
+              <p className="fab-panel__title">Thanks, your report is logged.</p>
               <p className="fab-panel__note">
                 We&apos;ll take a look soon.{" "}
                 {issueUrl ? (

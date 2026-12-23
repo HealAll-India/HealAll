@@ -83,7 +83,7 @@ export default function HomePage() {
               Right when you need it.
             </h1>
             <p className="land__lede">
-              HealAll is India&apos;s invite-only mutual-aid platform. Blood, medicine, shelter, food, fees, mentorship — verified members showing up for each other.
+              HealAll is India&apos;s invite-only mutual-aid platform. Blood, medicine, shelter, food, fees, mentorship. Verified members showing up for each other.
             </p>
             <div className="land__ctas">
               <Link href="/signup">
@@ -154,7 +154,7 @@ export default function HomePage() {
                 <span className="hsec__pill">Read before joining</span>
                 <h2 className="hsec__title">Community Guidelines</h2>
                 <p className="hsec__sub">
-                  Four principles up top — and the full PDF embedded below for anyone who wants every word.
+                  Four principles up top, and the full PDF below for anyone who wants every word.
                 </p>
               </div>
             </div>
@@ -172,10 +172,10 @@ export default function HomePage() {
           <div className="pdf-scroll" role="region" aria-label="Guidelines preview cards">
             <div className="pdf-scroll__rail">
               {[
-                { n: "01 · Identity", title: "Be a verified neighbour", intro: "Every member is vouched in by another. Show your real name, your real city.", bullets: ["One account per person — no anonymous handles.", "Verified members get the ✓ pill. L2 / L3 unlock more.", "Vouch responsibly — your name backs theirs."] },
-                { n: "02 · Honesty",  title: "Help honestly",           intro: "Offering help is a commitment. Don't ghost. Don't promise what you can't deliver.", bullets: ["Reply to DMs within 24 hours or remove your offer.", "No money requests until trust is built.", "Report any pressure tactics — we act fast."] },
+                { n: "01 · Identity", title: "Be a verified neighbour", intro: "Every member is vouched in by another. Show your real name, your real city.", bullets: ["One account per person, no anonymous handles.", "Verified members get the ✓ pill. L2 / L3 unlock more.", "Vouch responsibly: your name backs theirs."] },
+                { n: "02 · Honesty",  title: "Help honestly",           intro: "Offering help is a commitment. Don't ghost. Don't promise what you can't deliver.", bullets: ["Reply to DMs within 24 hours or remove your offer.", "No money requests until trust is built.", "Report any pressure tactics. We act fast."] },
                 { n: "03 · Safety",   title: "Money & meetings",        intro: "HealAll never asks for payment on your behalf. Verify before sending money.", bullets: ["Meet first responders in public, daylight if possible.", "Keep receipts and screenshots of every transfer.", "Flag off-platform payment pressure immediately."] },
-                { n: "04 · Conduct",  title: "Keep it human",           intro: "We're a neighbourhood, not a startup. Speak how you would in a WhatsApp group.", bullets: ["No solicitation, no proselytising, no political campaigns.", "No mass DMs — quality over volume.", "Disagree without being a jerk. Block, don't escalate."] },
+                { n: "04 · Conduct",  title: "Keep it human",           intro: "We're a neighbourhood, not a startup. Speak how you would in a WhatsApp group.", bullets: ["No solicitation, no proselytising, no political campaigns.", "No mass DMs. Quality over volume.", "Disagree without being a jerk. Block, don't escalate."] },
               ].map((p) => {
                 const descId = `pdf-page-desc-${p.n.split(" ")[0]}`;
                 return (
@@ -266,7 +266,7 @@ export default function HomePage() {
               </div>
             </div>
             <a
-              href="https://github.com/anupam8nith/HealAll"
+              href="https://github.com/HealAll-India/HealAll"
               target="_blank"
               rel="noopener noreferrer"
               className="hsec__cta hsec__cta--dark"
@@ -282,7 +282,7 @@ export default function HomePage() {
                 { ico: "⚡",  name: "FastAPI + SQLAlchemy", sub: "Python 3.12, async" },
                 { ico: "⚛️", name: "Next.js 16 + React 19", sub: "TypeScript, App Router" },
                 { ico: "🐘", name: "PostgreSQL + Redis",    sub: "Neon, Upstash" },
-                { ico: "🚀", name: "Railway + Vercel",      sub: "Backend + Frontend deploy" },
+                { ico: "🚀", name: "AWS Lambda + Vercel",   sub: "API in Mumbai, web on Vercel" },
               ].map((item) => (
                 <div key={item.name} className="stack-item">
                   <span className="stack-item__ico">{item.ico}</span>
@@ -312,7 +312,7 @@ export default function HomePage() {
           <div className="hsec__foot">
             <span className="hsec__note">⭐ Fork · open an issue · ship a PR</span>
             <a
-              href="https://github.com/anupam8nith/HealAll/blob/main/README.md"
+              href="https://github.com/HealAll-India/HealAll/blob/main/README.md"
               target="_blank"
               rel="noopener noreferrer"
               className="hsec__foot-link"

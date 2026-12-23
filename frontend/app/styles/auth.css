@@ -71,3 +71,17 @@ button.auth-link:not(:disabled):hover { background: none; color: var(--primary);
 
 .auth-footer { margin: 4px 0 0; text-align: center; font-size: var(--fs-small); color: var(--text-2); }
 .auth-footer a { color: var(--primary-ink); font-weight: 600; }
+
+/* Signup (app/signup) */
+.auth-google--stacked { flex-direction: column; align-items: center; gap: 6px; overflow: hidden; }
+.auth-google--stacked .auth-hint { margin: 0; font-size: var(--fs-micro); }
+.auth-form--roomy { gap: 14px; }
+.auth-form--roomy label { display: grid; gap: 6px; }
+.auth-roles { margin: 0; padding: 12px 14px; border: 0; border-radius: var(--radius-md); background: var(--surface-sunken); display: grid; gap: 4px; }
+.auth-roles legend { float: left; width: 100%; margin-bottom: 4px; font-size: var(--fs-small); font-weight: 600; }
+label.auth-check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 500; }
+label.auth-check input { width: 20px; height: 20px; }
+.auth-actions { gap: 8px; flex-wrap: nowrap; }
+.auth-form button.auth-actions__back { width: auto; flex: 0 0 auto; padding: 0 16px; }
+.auth-form button.auth-actions__go { flex: 1; }
+.auth-switch { justify-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-top: -8px; font-size: var(--fs-small); font-weight: 600; color: var(--primary-ink); }

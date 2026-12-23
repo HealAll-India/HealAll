@@ -196,13 +196,13 @@ describe("Community Guidelines — PDF scroll rail", () => {
 
   it("renders bullet points for each card (Identity card)", () => {
     expect(
-      screen.getByText(/One account per person — no anonymous handles/i)
+      screen.getByText(/One account per person, no anonymous handles/i)
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Verified members get the ✓ pill/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Vouch responsibly — your name backs theirs/i)
+      screen.getByText(/Vouch responsibly: your name backs theirs/i)
     ).toBeInTheDocument();
   });
 
@@ -354,7 +354,7 @@ describe("Developer Contribution section", () => {
     const githubLink = screen.getByRole("link", { name: /View on GitHub/i });
     expect(githubLink).toHaveAttribute(
       "href",
-      "https://github.com/anupam8nith/HealAll"
+      "https://github.com/HealAll-India/HealAll"
     );
     expect(githubLink).toHaveClass("hsec__cta--dark");
     expect(githubLink).toHaveAttribute("rel", "noopener noreferrer");
@@ -377,7 +377,7 @@ describe("Developer Contribution section", () => {
     const readmeLink = screen.getByRole("link", { name: /Read README\.md/i });
     expect(readmeLink).toHaveAttribute(
       "href",
-      "https://github.com/anupam8nith/HealAll/blob/main/README.md"
+      "https://github.com/HealAll-India/HealAll/blob/main/README.md"
     );
     expect(readmeLink).toHaveClass("hsec__foot-link");
   });
@@ -414,9 +414,9 @@ describe("Developer Contribution — Tech stack", () => {
     expect(screen.getByText("Neon, Upstash")).toBeInTheDocument();
   });
 
-  it("renders Railway + Vercel stack item", () => {
-    expect(screen.getByText("Railway + Vercel")).toBeInTheDocument();
-    expect(screen.getByText("Backend + Frontend deploy")).toBeInTheDocument();
+  it("renders AWS Lambda + Vercel stack item", () => {
+    expect(screen.getByText("AWS Lambda + Vercel")).toBeInTheDocument();
+    expect(screen.getByText("API in Mumbai, web on Vercel")).toBeInTheDocument();
   });
 
   it("each stack-item has stack-item__ico, stack-item__name, stack-item__sub", () => {

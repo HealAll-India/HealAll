@@ -2,7 +2,10 @@
 
 import { GoogleLogin } from "@react-oauth/google";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Check, ChevronLeft } from "lucide-react";
 
 import { getGoogleNonce, googleSignup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
@@ -149,145 +152,116 @@ export default function SignupPage() {
   }
 
   return (
-    <main style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "calc(100vh - 60px)", padding: "2rem 1rem" }}>
-      <div className="card stack" style={{ width: "100%", maxWidth: "440px", borderRadius: "20px", padding: "36px 32px" }}>
+    <main className="auth-page">
+      <div className="auth-card">
+        <Link href="/" className="auth-brand">
+          <Image src="/heart-mark.png" alt="" width={36} height={36} />
+          HealAll
+        </Link>
 
-        {/* Logo */}
-        <div className="row" style={{ justifyContent: "center", marginBottom: "24px", gap: "8px" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.jpeg" alt="HealAll" width={38} height={38} style={{ borderRadius: "10px" }} />
-          <span className="logo-text" style={{ fontSize: "22px" }}>HealAll</span>
-        </div>
-
-        {/* ── Step 1: Invite + Google ── */}
         {step === "invite" && (
           <>
-            <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 4px" }}>Join HealAll</h1>
-            <p className="muted" style={{ textAlign: "center", fontSize: "13px", marginBottom: "16px" }}>
-              India&apos;s mutual-aid community
-            </p>
-            <div style={{ background: "#faf5ff", border: "1px solid #e9d5ff", borderRadius: "10px", padding: "10px 14px", fontSize: "12px", color: "#7c3aed", textAlign: "center", marginBottom: "20px" }}>
-              🔒 Invite-only — enter your invite code below
+            <h1 className="auth-title">Join HealAll</h1>
+            <p className="auth-subtitle">India&apos;s invite-only mutual-aid community, for people 18 and over.</p>
+
+            <div className="auth-form">
+              <label htmlFor="signup-invite">Invite code</label>
+              <input
+                id="signup-invite"
+                value={inviteCode}
+                onChange={e => { setInviteCode(e.target.value); setError(null); }}
+                placeholder="HEAL-XXXXXX"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoFocus
+              />
+              <p className="auth-hint">No code? Ask a member you know. Every member is vouched in by another.</p>
             </div>
 
-            <div className="stack" style={{ gap: "14px" }}>
-              <label>
-                Invite Code
-                <input
-                  value={inviteCode}
-                  onChange={e => { setInviteCode(e.target.value); setError(null); }}
-                  placeholder="HEAL-XXXXXX"
-                  autoFocus
+            <div ref={googleBtnRef} className="auth-google auth-google--stacked">
+              {googleBtnWidth ? (
+                <GoogleLogin
+                  onSuccess={cr => cr.credential && handleGoogleSuccess(cr.credential)}
+                  onError={() => setError("Google sign-in failed. Please try again.")}
+                  text="continue_with"
+                  shape="rectangular"
+                  theme="outline"
+                  width={googleBtnWidth}
+                  nonce={googleNonce ?? undefined}
                 />
-              </label>
-
-              {/* Google sign-up button */}
-              <div ref={googleBtnRef} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", width: "100%", overflow: "hidden" }}>
-                {googleBtnWidth ? (
-                  <GoogleLogin
-                    onSuccess={cr => cr.credential && handleGoogleSuccess(cr.credential)}
-                    onError={() => setError("Google sign-in failed. Please try again.")}
-                    text="continue_with"
-                    shape="rectangular"
-                    theme="outline"
-                    width={googleBtnWidth}
-                    nonce={googleNonce ?? undefined}
-                  />
-                ) : (
-                  <div className="google-btn-placeholder" />
-                )}
-                <span style={{ fontSize: "11px", color: "#9ca3af" }}>
-                  Google provides your name and email
-                </span>
-              </div>
-
-              {/* OTP fallback */}
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#9ca3af", fontSize: "12px" }}>
-                <div style={{ flex: 1, height: "1px", background: "#e5e7eb" }} />
-                or
-                <div style={{ flex: 1, height: "1px", background: "#e5e7eb" }} />
-              </div>
-              <a
-                href="/signup/otp"
-                style={{ textAlign: "center", fontSize: "13px", color: "#16a34a", fontWeight: 600 }}
-              >
-                Sign up with email + OTP instead →
-              </a>
+              ) : (
+                <div className="google-btn-placeholder" />
+              )}
+              <span className="auth-hint">Google shares your name and email with HealAll.</span>
             </div>
+
+            <p className="auth-divider">or</p>
+            <Link href="/signup/otp" className="btn-ghost btn-block">Sign up with email and a one-time code</Link>
           </>
         )}
 
-        {/* ── Step 2: Phone + profile ── */}
         {step === "phone" && googleData && (
           <>
-            <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 6px" }}>
-              Almost there!
-            </h1>
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "10px 14px", fontSize: "13px", color: "#166534", textAlign: "center", marginBottom: "20px" }}>
-              ✓ Signed in as <strong>{googleData.name}</strong>
-              <br />
-              <span style={{ fontSize: "11px", color: "#4ade80" }}>{googleData.email}</span>
+            <h1 className="auth-title">Almost there</h1>
+            <div className="notice notice--success">
+              <Check size={18} aria-hidden="true" />
+              <p>Signed in as <strong>{googleData.name}</strong> ({googleData.email})</p>
             </div>
 
-            <form className="grid" onSubmit={handlePhoneSubmit}>
+            <form className="auth-form auth-form--roomy" onSubmit={handlePhoneSubmit}>
               <label>
-                Phone
+                Mobile number
                 <input
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
-                  placeholder="9999999999"
+                  placeholder="98765 43210"
+                  inputMode="tel"
+                  autoComplete="tel-national"
                   required
                 />
-                <span className="sms-helper-text">
-                  📱 SMS verification coming soon
-                </span>
               </label>
               <IndiaLocationPicker value={city} onChange={setCity} required />
 
               <label>
-                Age Range
+                Age range
                 <select value={ageRange} onChange={e => setAgeRange(e.target.value as AgeRange)}>
                   {ageRanges.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <span className="sms-helper-text">HealAll is for people 18 and over.</span>
+                <span className="auth-hint">HealAll is for people 18 and over.</span>
               </label>
 
-              <div style={{ background: "var(--bg-subtle)", borderRadius: "10px", padding: "12px 14px" }}>
-                <p style={{ fontSize: "12px", fontWeight: 700, color: "#374151", margin: "0 0 10px" }}>I want to…</p>
-                <div className="stack" style={{ gap: "6px" }}>
-                  <label style={{ flexDirection: "row", alignItems: "center", gap: "8px", fontSize: "13px", color: "#374151" }}>
-                    <input type="checkbox" checked={roles.includes("help_seeker")} onChange={e => toggleRole("help_seeker", e.target.checked)} />
-                    Seek help from the community
-                  </label>
-                  <label style={{ flexDirection: "row", alignItems: "center", gap: "8px", fontSize: "13px", color: "#374151" }}>
-                    <input type="checkbox" checked={roles.includes("helper")} onChange={e => toggleRole("helper", e.target.checked)} />
-                    Offer help to others
-                  </label>
-                </div>
-              </div>
+              <fieldset className="auth-roles">
+                <legend>I want to</legend>
+                <label className="auth-check">
+                  <input type="checkbox" checked={roles.includes("help_seeker")} onChange={e => toggleRole("help_seeker", e.target.checked)} />
+                  Ask the community for help
+                </label>
+                <label className="auth-check">
+                  <input type="checkbox" checked={roles.includes("helper")} onChange={e => toggleRole("helper", e.target.checked)} />
+                  Offer help to others
+                </label>
+              </fieldset>
 
-              <div className="row" style={{ gap: "8px", marginTop: "4px" }}>
+              <div className="row auth-actions">
                 <button
                   type="button"
-                  className="ghost"
+                  className="ghost auth-actions__back"
                   onClick={() => { setStep("invite"); setGoogleData(null); setError(null); }}
-                  style={{ flex: "0 0 auto", padding: "0 16px" }}
                 >
-                  ← Back
+                  <ChevronLeft size={18} aria-hidden="true" /> Back
                 </button>
-                <button type="submit" disabled={loading} style={{ flex: 1 }}>
-                  {loading ? "Creating account…" : "Join HealAll →"}
+                <button type="submit" disabled={loading} className="auth-actions__go">
+                  {loading ? "Creating your account…" : "Join HealAll"}
                 </button>
               </div>
             </form>
           </>
         )}
 
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p className="notice notice--error" role="alert">{error}</p> : null}
 
-        <p style={{ textAlign: "center", fontSize: "12px", color: "#9ca3af", marginTop: "16px" }}>
-          Already have an account?{" "}
-          <a href="/login" style={{ color: "#16a34a", fontWeight: 600 }}>Sign in</a>
+        <p className="auth-footer">
+          Already a member? <Link href="/login">Sign in</Link>
         </p>
       </div>
     </main>

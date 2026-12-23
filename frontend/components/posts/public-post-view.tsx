@@ -149,7 +149,7 @@ export function PublicPostView({ postId }: Props) {
         </div>
         <p className="muted public-post-view__hint">
           Want to comment or offer help?{" "}
-          <Link href={signupHref}>Sign up</Link> — it&apos;s invite-only and free.
+          <Link href={signupHref}>Sign up</Link>. It&apos;s invite-only and free.
         </p>
       </section>
     </>

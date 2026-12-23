@@ -33,7 +33,7 @@ export async function LiveImpactStrip() {
     return (
       <div className="impact-strip">
         <span className="impact-strip__dot" />
-        Community growing — be the first to lend a hand.
+        Community growing. Be the first to lend a hand.
       </div>
     );
   }

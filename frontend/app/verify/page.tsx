@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronLeft, MapPin, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuthRequired } from "@/components/ui/auth-required";
 import { MapPicker } from "@/components/ui/map-picker";
+import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ApiError } from "@/lib/api/client";
 import {
   CommunityVoteItem,
@@ -17,10 +20,10 @@ import type { PostSummary } from "@/lib/types/api";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
-const DECISION_LABEL: Record<VoteDecision, { label: string; emoji: string; tone: string }> = {
-  approve: { label: "Approve", emoji: "✅", tone: "#16a34a" },
-  needs_info: { label: "Needs info", emoji: "❓", tone: "#d97706" },
-  reject: { label: "Reject", emoji: "🚫", tone: "#e11d48" },
+const DECISION_LABEL: Record<VoteDecision, { label: string; className: string }> = {
+  approve: { label: "Approve", className: "verify-vote verify-vote--approve" },
+  needs_info: { label: "Ask for details", className: "ghost verify-vote" },
+  reject: { label: "Reject", className: "ghost verify-vote verify-vote--reject" },
 };
 
 export default function CommunityVerifyPage() {
@@ -115,7 +118,7 @@ export default function CommunityVerifyPage() {
     try {
       const result = await castCommunityVote(token, item.post_id, decision, reasons[item.post_id]);
       if (result.promoted_to_active) {
-        setFlash(`✨ Post "${item.title}" is now ACTIVE — thanks for verifying!`);
+        setFlash(`"${item.title}" is now live in the feed. Thanks for verifying!`);
       } else {
         setFlash(
           `Vote recorded: ${decision} (${result.votes.approve}/${result.votes.threshold} approvals).`,
@@ -138,24 +141,23 @@ export default function CommunityVerifyPage() {
 
   return (
     <main className="page">
-      <section className="card stack">
+      <section className="verify-head stack">
         <div className="row verify-header-row">
-          <h1 className="verify-title">Community Verification</h1>
+          <h1 className="verify-title">Verify requests</h1>
           {canVote && (
             <button
               type="button"
-              className="ghost btn-sm"
+              className="icon-btn icon-btn--outline"
               onClick={() => void loadQueue()}
               disabled={loading}
-              aria-label="Refresh community verification queue"
+              aria-label="Refresh the list of requests to verify"
             >
-              {loading ? "Refreshing…" : "↻ Refresh"}
+              <RefreshCw size={18} className={loading ? "spin" : undefined} aria-hidden="true" />
             </button>
           )}
         </div>
         <p className="muted verify-subtitle">
-          Help your neighbours by reviewing new help requests. {threshold} approvals
-          from verified members promote a post to the active feed.
+          New requests go live once {threshold} verified members approve them. Check that each one is real, clear and safe.
         </p>
         {canVote && total > 0 && (
           <p className="muted verify-subtitle">
@@ -173,8 +175,8 @@ export default function CommunityVerifyPage() {
         )}
       </section>
 
-      {flash && <p className="success" role="status" aria-live="polite">{flash}</p>}
-      {error && <p className="error" role="alert" aria-live="assertive">{error}</p>}
+      {flash && <p className="notice notice--success" role="status" aria-live="polite">{flash}</p>}
+      {error && <p className="notice notice--error" role="alert" aria-live="assertive">{error}</p>}
 
       {loading && items.length === 0 && (
         <section className="card"><p className="muted">Loading…</p></section>
@@ -188,19 +190,19 @@ export default function CommunityVerifyPage() {
           {ownPending > 0 ? (
             <p className="muted post-loc-meta">
               You have <strong>{ownPending} of your own post{ownPending === 1 ? "" : "s"}</strong>{" "}
-              awaiting peer review — you can&apos;t vote on your own submissions, so they
+              awaiting peer review. You can&apos;t vote on your own submissions, so they
               don&apos;t appear here. Other verified members will review them shortly.
             </p>
           ) : (
             <p className="muted post-loc-meta">
               Either there are no submitted posts pending, or you&apos;ve already voted on
               (or authored) every available post. New requests appear here as members
-              submit them — check back soon, or hit Refresh.
+              submit them. Check back soon, or tap Refresh.
             </p>
           )}
           <div className="row">
-            <Link href="/feed" className="btn-ghost btn-sm">← Back to feed</Link>
-            <Link href="/posts/new" className="btn-ghost btn-sm">+ Share a request</Link>
+            <Link href="/feed" className="btn-ghost btn-sm"><ChevronLeft size={16} aria-hidden="true" /> Feed</Link>
+            <Link href="/posts/new" className="btn-ghost btn-sm"><Plus size={16} aria-hidden="true" /> Ask for help</Link>
           </div>
         </section>
       )}
@@ -212,22 +214,24 @@ export default function CommunityVerifyPage() {
           <section key={item.post_id} className="card stack verify-item">
             <div className="row verify-item__header">
               <div className="verify-item__body-col">
+                <div className="feed-card__top">
+                  <UrgencyBadge urgency={item.urgency} />
+                  <CategoryBadge category={item.category} />
+                  <span className="verify-count">{approveCount} of {item.votes.threshold} approvals</span>
+                </div>
                 <h2 className="verify-title verify-item__title-lg">{item.title}</h2>
-                <p className="muted verify-item__meta">
-                  {item.author.name} · L{item.author.verification_level} · {item.category.replace(/_/g, " ")} · {item.urgency}
+                <p className="verify-item__meta">
+                  {item.author.name} <VerifiedBadge level={item.author.verification_level} />
                 </p>
               </div>
-              <span className="badge">
-                {approveCount}/{item.votes.threshold} approvals
-              </span>
             </div>
 
             <p className="verify-item__body">
               {item.description}
             </p>
 
-            <div className="verify-item__loc">
-              📍 {item.address ? `${item.address} · ` : ""}{item.city}
+            <div className="verify-item__loc meta-row__item">
+              <MapPin size={16} aria-hidden="true" /> {item.address ? `${item.address} · ` : ""}{item.city}
               {item.pincode ? ` · ${item.pincode}` : ""}
             </div>
 
@@ -246,7 +250,7 @@ export default function CommunityVerifyPage() {
               <input
                 value={reasons[item.post_id] ?? ""}
                 onChange={(e) => setReasons((r) => ({ ...r, [item.post_id]: e.target.value }))}
-                placeholder="e.g. Please add a contact number"
+                placeholder="For example: please add the hospital name"
                 maxLength={500}
               />
             </label>
@@ -258,15 +262,9 @@ export default function CommunityVerifyPage() {
                   type="button"
                   disabled={!canVote || busyPost === item.post_id}
                   onClick={() => handleVote(item, d)}
-                  style={{
-                    background: d === "approve" ? "var(--gradient-brand)" : undefined,
-                    borderColor: DECISION_LABEL[d].tone,
-                    color: d === "approve" ? "#fff" : DECISION_LABEL[d].tone,
-                    boxShadow: d === "approve" ? "var(--shadow-btn)" : "inset 0 0 0 1px " + DECISION_LABEL[d].tone,
-                  }}
-                  className={d === "approve" ? undefined : "ghost"}
+                  className={DECISION_LABEL[d].className}
                 >
-                  {busyPost === item.post_id ? "…" : `${DECISION_LABEL[d].emoji} ${DECISION_LABEL[d].label}`}
+                  {busyPost === item.post_id ? "…" : DECISION_LABEL[d].label}
                 </button>
               ))}
             </div>
@@ -280,7 +278,7 @@ export default function CommunityVerifyPage() {
             Your posts awaiting peer review
           </h2>
           <p className="muted verify-subtitle">
-            You can&apos;t vote on your own posts — these are shown for visibility only.
+            You can&apos;t vote on your own posts. They&apos;re shown here so you can follow them.
             Other verified members will review them shortly.
           </p>
           {ownPendingPosts.map((p) => (
