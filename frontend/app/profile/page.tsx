@@ -3,6 +3,9 @@
 import Image from "next/image";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 
+import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
+import { NotificationsCard } from "@/components/profile/notifications-card";
+import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { ApiError } from "@/lib/api/client";
@@ -150,6 +153,7 @@ export default function ProfilePage() {
       const presigned = await presignProfilePhoto(token, {
         file_name: file.name,
         content_type: file.type,
+        size_bytes: file.size,
       });
       await putToPresignedUrl(presigned.upload_url, file);
       const publicUrl = presigned.public_url;
@@ -295,6 +299,8 @@ export default function ProfilePage() {
 
       {profile && (
         <>
+          {profile.age_range === "13-17" && <AgeConfirmCard onUpdated={setProfile} />}
+
           {/* Edit details */}
           <section className="card stack" style={{ marginBottom: "16px" }}>
             <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Edit profile</h2>
@@ -405,6 +411,9 @@ export default function ProfilePage() {
               {saving ? "Saving…" : "Save privacy settings"}
             </button>
           </section>
+
+          <NotificationsCard />
+          <DeleteAccountCard key={memberId} />
         </>
       )}
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { StaffOnly } from "@/components/admin/staff-only";
+import { Under18Card } from "@/components/admin/under-18-card";
 import { canOpenStaffPage } from "@/components/layout/nav-config";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { PageHeader } from "@/components/ui/page-header";
@@ -116,6 +117,7 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const isHeadAdmin = roles.includes("head_admin");
 
   useEffect(() => {
     if (!token || !allowed) return;
@@ -217,6 +219,8 @@ export default function AdminDashboardPage() {
               <StatTile Icon={FolderOpen} label="Open cases" value={stats.open_cases} />
             </dl>
           </section>
+
+          {isHeadAdmin && <Under18Card />}
         </div>
       )}
     </main>

@@ -154,6 +154,8 @@ export interface PostResponse {
   pincode?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  /** "area": no street address and the pin is rounded to about 1 km. */
+  location_precision?: "exact" | "area";
   status: string;
   author: AuthorInfo;
   created_at: string;
@@ -502,4 +504,24 @@ export interface AdminStatsResponse {
   open_cases: number;
   pending_verifications: number;
   pending_reports: number;
+}
+
+/** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */
+export interface Under18SummaryResponse {
+  total: number;
+  not_warned: number;
+  waiting: number;
+  due: number;
+  staff: number;
+  next_close_on: string | null;
+}
+
+export interface Under18WarnResponse {
+  sent: number;
+  failed: number;
+  close_on: string;
+}
+
+export interface Under18CloseResponse {
+  closed: number;
 }
