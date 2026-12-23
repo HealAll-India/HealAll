@@ -196,5 +196,7 @@
   .tabbar { display: grid; }
   /* Keep page content and focused elements clear of the fixed tab bar (WCAG 2.4.11). */
   .app-body--tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  /* Inside the app on a phone the site footer is clutter: its links live on the Me tab. */
+  .app-body--tabbar .app-footer { display: none; }
   html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px); }
 }

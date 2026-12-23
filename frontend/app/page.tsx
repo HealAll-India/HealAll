@@ -154,7 +154,7 @@ export default function HomePage() {
                 <span className="hsec__pill">Read before joining</span>
                 <h2 className="hsec__title">Community Guidelines</h2>
                 <p className="hsec__sub">
-                  Four principles up top, and the full PDF embedded below for anyone who wants every word.
+                  Four principles up top, and the full PDF below for anyone who wants every word.
                 </p>
               </div>
             </div>
@@ -282,7 +282,7 @@ export default function HomePage() {
                 { ico: "⚡",  name: "FastAPI + SQLAlchemy", sub: "Python 3.12, async" },
                 { ico: "⚛️", name: "Next.js 16 + React 19", sub: "TypeScript, App Router" },
                 { ico: "🐘", name: "PostgreSQL + Redis",    sub: "Neon, Upstash" },
-                { ico: "🚀", name: "AWS Lambda + Vercel",  sub: "Backend + Frontend deploy" },
+                { ico: "🚀", name: "AWS Lambda + Vercel",   sub: "API in Mumbai, web on Vercel" },
               ].map((item) => (
                 <div key={item.name} className="stack-item">
                   <span className="stack-item__ico">{item.ico}</span>

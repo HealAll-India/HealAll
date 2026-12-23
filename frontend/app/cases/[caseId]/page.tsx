@@ -61,7 +61,7 @@ const RESOLUTION_OPTIONS = [
   { value: "resolved",  label: "Resolved: support provided" },
   { value: "stale",     label: "Stale: no activity" },
   { value: "invalid",   label: "Invalid: not a real request" },
-  { value: "withdrawn", label: "Withdrawn: requester withdrew" },
+  { value: "withdrawn", label: "Withdrawn: the requester withdrew" },
 ] as const;
 
 type ResolutionType = "resolved" | "stale" | "invalid" | "withdrawn";
@@ -119,7 +119,7 @@ export default function CaseDetailPage() {
   async function handleOfferHelp() {
     await withAction(async () => {
       await offerHelp(token!, caseId);
-      setSuccess("You've offered to help. The case owner will be notified.");
+      setSuccess("You've offered to help. The case owner will be told.");
       await loadData();
     }).catch((err) => setError(err instanceof ApiError ? err.message : "Failed to offer help"));
   }

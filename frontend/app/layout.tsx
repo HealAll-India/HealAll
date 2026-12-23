@@ -27,7 +27,7 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: "HealAll: Helping in Any Way Possible",
-  description: "India's invite-only mutual-aid community. Request help or offer it: medicine, shelter, food, finance, and more.",
+  description: "India's invite-only mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
   icons: {
     icon: [
       { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },

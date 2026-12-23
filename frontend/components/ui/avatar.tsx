@@ -7,7 +7,12 @@ const TONES = 6;
 
 /** Up to two initials from a display name: "Aisha Khan" → "AK". */
 export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Words that start with a letter only, so "Anupam (Admin)" gives "AA", not "A(".
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}]+/u, ""))
+    .filter(Boolean);
   if (parts.length === 0) return "?";
   const first = parts[0][0] ?? "";
   const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "";

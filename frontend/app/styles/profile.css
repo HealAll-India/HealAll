@@ -2,76 +2,112 @@
    Profile — /profile
    Owned by app/profile.
    ───────────────────────────────────────────── */
-/* ── Profile ── */
-.prof-hero {
-  position: relative;
-  background:
-    radial-gradient(110% 80% at 0% 0%, #f0fdf4 0%, transparent 60%),
-    radial-gradient(110% 80% at 100% 100%, #eff6ff 0%, transparent 60%),
-    #fff;
-  border-radius: var(--radius-xl);
-  box-shadow: 0 0 0 1px var(--border), 0 2px 16px rgba(17,24,39,0.05);
-  padding: 32px 32px 26px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 22px;
+/* ── Profile header (Instagram-style: centred photo, name, trust, stats) ── */
+.prof-page { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.prof-loading { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.prof-head {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  overflow: hidden;
+  gap: 6px;
+  text-align: center;
+  padding: 24px 16px 16px;
 }
-.prof-hero__cover {
-  position: absolute; inset: 0 0 auto 0; height: 56px;
-  background: var(--gradient-brand); opacity: 0.08;
-  pointer-events: none;
+.prof-head__name {
+  margin: 10px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
 }
-.prof-hero__about { min-width: 0; position: relative; }
-.prof-hero__name { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; display: inline-flex; align-items: center; gap: 10px; }
-.prof-hero__handle { font-size: 13px; color: var(--text-muted); font-weight: 600; margin-top: 2px; }
-.prof-hero__bio { font-size: 14px; color: #374151; margin: 10px 0 0; line-height: 1.6; max-width: 540px; }
-.prof-hero__meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-muted); margin-top: 12px; }
-.prof-hero__actions { display: flex; gap: 8px; align-self: flex-start; position: relative; }
+.prof-head__meta {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.prof-head__bio { margin: 4px 0 0; max-width: 46ch; font-size: 15px; color: var(--text); line-height: var(--lh-body); }
+.prof-head__edit { margin-top: 12px; max-width: 360px; }
 
-/* Profile avatar with click-to-upload overlay */
-.prof-avatar-wrap { position: relative; z-index: 1; width: 96px; height: 96px; }
-.prof-avatar { position: relative; z-index: 0; overflow: hidden; }
-.prof-avatar--fallback { background: linear-gradient(135deg, #16a34a, #2563eb); }
-.prof-avatar__img { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; }
-.prof-avatar__edit {
+.prof-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: 420px;
+  margin: 14px 0 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--divider);
+}
+.prof-stats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; min-width: 0; }
+.prof-stats dt { font-size: var(--fs-micro); color: var(--text-subtle); }
+.prof-stats dd { margin: 0; font-size: 18px; font-weight: var(--fw-bold); color: var(--text); }
+.prof-stats__checks { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.prof-stats__checks span {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.35;
+  color: var(--text-subtle);
+}
+.prof-stats__checks span[data-ok="true"] { color: var(--primary-ink); }
+
+.prof-roles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.prof-roles li {
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+}
+
+/* Profile photo with change button */
+.prof-avatar-wrap { position: relative; }
+.prof-avatar-wrap .avatar--xl { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--primary-line); }
+button.prof-avatar__edit {
   position: absolute; right: -2px; bottom: -2px;
-  width: 32px; height: 32px; min-height: 0; padding: 0;
-  border-radius: 9999px;
-  background: #fff;
+  width: 36px; height: 36px; min-height: 0; padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface);
   color: var(--text);
-  border: none;
-  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(17,24,39,0.18);
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  z-index: 2;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(28, 31, 27, 0.16);
 }
-.prof-avatar__edit:hover { background: #f9fafb; }
-.prof-avatar__edit:disabled { cursor: progress; opacity: 0.7; }
-.prof-avatar__edit:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+button.prof-avatar__edit:not(:disabled):hover { background: var(--surface-sunken); }
+button.prof-avatar__edit:disabled { cursor: progress; opacity: 0.8; }
 .prof-avatar__input { display: none; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-/* Stats grid — gradient numbers */
-.stats-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+/* Sections */
+.prof-section { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+.prof-section__title { margin: 0; font-family: var(--font-sans); font-size: var(--fs-h3); font-weight: var(--fw-bold); }
+.prof-hint { margin: 0; font-size: var(--fs-small); color: var(--text-subtle); }
+.prof-form { gap: 12px; }
+.prof-form textarea { resize: vertical; }
+.prof-fit { width: fit-content; }
+.prof-skills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.prof-skill-add { gap: 8px; flex-wrap: nowrap; }
+.prof-skill-add input { flex: 1; min-width: 0; }
+.prof-privacy { gap: 4px; }
+.prof-toggle {
+  display: flex; align-items: flex-start; gap: 12px;
+  min-height: var(--tap); padding: 8px 0; cursor: pointer;
 }
-.stat {
-  background: #fff;
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 1px var(--border), 0 2px 8px rgba(17,24,39,0.03);
-  padding: 16px 18px;
-  display: flex; flex-direction: column; gap: 2px;
+.prof-toggle input { margin-top: 3px; flex-shrink: 0; width: 20px; height: 20px; }
+.prof-toggle__label { display: block; font-size: 15px; font-weight: var(--fw-semibold); color: var(--text); }
+.prof-toggle__desc { display: block; font-size: var(--fs-meta); color: var(--text-subtle); }
+
+/* About links (replace the site footer inside the app on phones) */
+.prof-links { display: flex; flex-direction: column; padding: 4px 0; }
+.prof-links a {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 48px; padding: 0 16px;
+  color: var(--text); text-decoration: none; font-size: 15px;
 }
-.stat__num {
-  font-size: 28px; font-weight: 800; letter-spacing: -0.02em;
-  background: var(--gradient-brand);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  line-height: 1.1;
-}
-.stat__label { font-size: 11px; font-weight: 800; color: var(--text-subtle); text-transform: uppercase; letter-spacing: 0.06em; }
-.stat__sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.prof-links a + a { border-top: 1px solid var(--divider); }
+.prof-links a:hover { background: var(--surface-sunken); }
+.prof-links .lucide { color: var(--text-subtle); }
 
 /* Skill chip */
 .skill-chip {
@@ -84,16 +120,6 @@
 .profile-city-hint {
   font-size: 11px;
   margin: -4px 0 0;
-}
-@media (max-width: 640px) {
-  .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-}
-@media (max-width: 1080px) {
-  .stats-grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 720px) {
-  .prof-hero { grid-template-columns: auto 1fr; }
-  .prof-hero__actions { grid-column: 1 / -1; }
 }
 
 /* Notifications card (components/profile/notifications-card.tsx) */
@@ -112,3 +138,4 @@
 .delete-account__text { margin: 0; font-size: 13px; }
 .delete-account__open { width: fit-content; }
 .delete-account__actions { gap: 8px; }
+.prof-page .notif-card { margin-bottom: 0; }

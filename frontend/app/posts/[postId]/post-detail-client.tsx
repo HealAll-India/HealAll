@@ -1,31 +1,61 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ChevronLeft, Clock, FileText, Info, MapPin, MessageCircle, Navigation, Ban } from "lucide-react";
 
+import { PostComments } from "@/components/posts/post-comments";
 import { PublicPostView } from "@/components/posts/public-post-view";
+import { ReportPost } from "@/components/posts/report-post";
+import { Avatar } from "@/components/ui/avatar";
 import { MapPicker } from "@/components/ui/map-picker";
+import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
+import { ShareButton } from "@/components/ui/share-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { createComment, listComments } from "@/lib/api/comments";
 import { ApiError } from "@/lib/api/client";
-import { createReport } from "@/lib/api/moderation";
 import { requestConsent } from "@/lib/api/messages";
 import { getPost } from "@/lib/api/posts";
-import { reportReasons } from "@/lib/constants";
+import { relativeTime } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CommentResponse, PostResponse, ReportReason } from "@/lib/types/api";
+import type { CommentResponse, PostResponse } from "@/lib/types/api";
+
+const PENDING: Record<string, { Icon: typeof Clock; title: string; body: string }> = {
+  submitted: {
+    Icon: Clock,
+    title: "Waiting for community verification",
+    body: "Only you and verifiers can see this request for now. Once enough verified members approve it, it shows in the feed and comments open.",
+  },
+  needs_info: {
+    Icon: Info,
+    title: "A verifier asked for more details",
+    body: "Edit your request to add them, then send it again.",
+  },
+  draft: {
+    Icon: FileText,
+    title: "Draft, not sent yet",
+    body: "This request is saved as a draft. Send it from the edit screen to start verification.",
+  },
+  rejected: {
+    Icon: Ban,
+    title: "Not approved by moderators",
+    body: "If you think this was a mistake, write to hello@healallindia.com.",
+  },
+};
 
 export default function PostDetailClient() {
   const params = useParams<{ postId: string }>();
   const postId = params.postId;
   const hydrated = useHydrated();
   const token = useAuthStore((state) => state.accessToken);
+  const viewerId = useAuthStore((state) => state.user?.id);
 
   const [post, setPost] = useState<PostResponse | null>(null);
   const [comments, setComments] = useState<CommentResponse[] | null>([]);
-  const [commentBody, setCommentBody] = useState("");
-  const [reportReason, setReportReason] = useState<ReportReason>("other");
-  const [reportDescription, setReportDescription] = useState("");
+  const [offer, setOffer] = useState<"idle" | "sending" | "sent">("idle");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -112,9 +142,7 @@ export default function PostDetailClient() {
     setComments([]);
     setError(null);
     setMessage(null);
-    setCommentBody("");
-    setReportReason("other");
-    setReportDescription("");
+    setOffer("idle");
     if (token) {
       void loadData();
     }
@@ -125,210 +153,164 @@ export default function PostDetailClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, postId]);
 
-  async function handleCreateComment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token || !commentBody.trim()) {
-      return;
-    }
-
+  async function handleCreateComment(body: string): Promise<boolean> {
+    if (!token) return false;
     const view = viewSeq.current;
     setError(null);
     try {
-      const created = await createComment(token, postId, commentBody.trim());
-      if (view !== viewSeq.current) return;
+      const created = await createComment(token, postId, body);
+      if (view !== viewSeq.current) return false;
       if (comments === null) {
         // Comments were in a load-failed state; a single append would
         // hide all the existing ones we couldn't fetch. Re-load instead.
         await loadData();
-        return;
+        return true;
       }
       setComments((prev) => (prev === null ? prev : [...prev, created]));
-      setCommentBody("");
+      return true;
     } catch (err) {
-      if (view !== viewSeq.current) return;
-      setError(err instanceof ApiError ? err.message : "Failed to add comment");
+      if (view !== viewSeq.current) return false;
+      setError(err instanceof ApiError ? err.message : "We couldn't post your comment. Try again.");
+      return false;
     }
   }
 
-  async function handleReport(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token) {
-      return;
-    }
-
+  async function handleOfferHelp() {
+    if (!token || !post || offer !== "idle") return;
     const view = viewSeq.current;
     setError(null);
     setMessage(null);
-
+    setOffer("sending");
     try {
-      await createReport(token, {
-        target_type: "post",
-        target_id: postId,
-        reason: reportReason,
-        description: reportDescription || undefined
-      });
+      await requestConsent(token, post.author.id, post.id);
       if (view !== viewSeq.current) return;
-      setMessage("Report submitted.");
-      setReportDescription("");
+      setOffer("sent");
+      setMessage(`Your offer is on its way. You can chat as soon as ${firstName(post.author.name)} accepts.`);
     } catch (err) {
       if (view !== viewSeq.current) return;
-      setError(err instanceof ApiError ? err.message : "Failed to report post");
+      setOffer("idle");
+      setError(err instanceof ApiError ? err.message : "We couldn't send your offer. Try again.");
     }
   }
 
-  async function handleRequestDmConsent() {
-    if (!token || !post) {
-      return;
-    }
-
-    const view = viewSeq.current;
-    setError(null);
-    setMessage(null);
-
-    try {
-      const consent = await requestConsent(token, post.author.id, post.id);
-      if (view !== viewSeq.current) return;
-      setMessage(`Consent request sent. Request id: ${consent.id}`);
-    } catch (err) {
-      if (view !== viewSeq.current) return;
-      setError(err instanceof ApiError ? err.message : "Failed to request DM consent");
-    }
+  if (!hydrated) return <main className="page pd-page" />;
+  if (!token) {
+    return (
+      <main className="page">
+        <PublicPostView postId={postId} />
+      </main>
+    );
   }
+
+  const open = post !== null && (post.status === "active" || post.status === "resolved");
+  const own = post !== null && viewerId === post.author.id;
+  const pending = post ? PENDING[post.status] : undefined;
 
   return (
-    <main className="page">
-      {!hydrated ? null : token ? (
+    <main className={`page pd-page${open && !own ? " pd-page--has-bar" : ""}`}>
+      <Link href="/feed" className="pd-back-link">
+        <ChevronLeft size={18} aria-hidden="true" /> Feed
+      </Link>
+
+      {loading && !post ? (
+        <section className="card stack" aria-busy="true" aria-label="Loading request">
+          <Skeleton className="skeleton--pill" width="30%" />
+          <Skeleton className="skeleton--title" />
+          <Skeleton />
+          <Skeleton />
+        </section>
+      ) : null}
+
+      {error ? <p className="notice notice--error" role="alert">{error}</p> : null}
+
+      {post ? (
         <>
-          <div>
-            <a href="/feed" className="pd-back-link">← Back to feed</a>
-          </div>
-          {loading ? <p className="muted">Loading…</p> : null}
-          {post ? (
-            <>
-              {post.status !== "active" && post.status !== "resolved" && (
-                <section className="card stack post-pending-banner" role="status">
-                  <strong>
-                    {post.status === "submitted" && "🕒 Pending community verification"}
-                    {post.status === "needs_info" && "ℹ️ Needs more information"}
-                    {post.status === "draft" && "📝 Draft, not yet submitted"}
-                    {post.status === "rejected" && "🚫 Rejected by moderators"}
-                  </strong>
-                  <p className="muted post-pending-banner__body">
-                    {post.status === "submitted" &&
-                      "Your post is visible only to you and verifiers right now. Once enough verified members approve it, it will appear in the public feed and comments will open."}
-                    {post.status === "needs_info" &&
-                      "A verifier asked for more details. Edit your post to provide them, then resubmit."}
-                    {post.status === "draft" &&
-                      "This post is saved as a draft. Submit it from the edit screen to begin verification."}
-                    {post.status === "rejected" &&
-                      "This post was rejected. If you believe this was a mistake, contact support."}
-                  </p>
-                </section>
-              )}
-              <section className="card stack">
-                <div className="row pd-author-row">
-                  <div className="pd-avatar" aria-hidden="true">
-                    {post.author.name[0].toUpperCase()}
-                  </div>
-                  <div className="pd-author-meta">
-                    <div className="pd-author-name">
-                      {post.author.name}
-                      {post.author.verification_level >= 1 && <span className="vbadge">✓ Verified</span>}
-                    </div>
-                    <div className="pd-author-sub">{post.city} · L{post.author.verification_level}</div>
-                  </div>
-                  <span className={post.category === "urgent" ? "badge badge-urgent" : "badge"}>{post.category.replace(/_/g, " ")}</span>
-                  <span className={`badge${post.urgency === "critical" ? " badge-urgent" : ""}`}>{post.urgency}</span>
-                </div>
-                <h2 className="pd-title">{post.title}</h2>
-                <p className="pd-body">{post.description}</p>
-                <div className="row pd-actions">
-                  {(post.status === "active" || post.status === "resolved") && (
-                    <button className="secondary" onClick={handleRequestDmConsent} type="button">💬 Send Message</button>
-                  )}
-                  <span className="badge pd-status-badge">{post.status}</span>
-                </div>
-              </section>
-
-              {(post.address || post.pincode || (post.latitude != null && post.longitude != null)) && (
-                <section className="card stack">
-                  <h3 className="post-loc-title">📍 Location</h3>
-                  {post.address && <p className="post-loc-address">{post.address}</p>}
-                  <p className="muted post-loc-meta">
-                    {post.city}{post.pincode ? ` · ${post.pincode}` : ""}
-                  </p>
-                  {post.location_precision === "area" && (
-                    <p className="muted post-loc-meta">
-                      Approximate area. The exact address is shared with the case team once you join the case.
-                    </p>
-                  )}
-                  {post.latitude != null && post.longitude != null && (
-                    <>
-                      <MapPicker
-                        latitude={post.latitude}
-                        longitude={post.longitude}
-                        onChange={() => { /* read-only */ }}
-                        readOnly
-                        height={220}
-                      />
-                      {post.location_precision !== "area" && (
-                      <a
-                        className="secondary post-loc-directions-link"
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${post.latitude},${post.longitude}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        🧭 Get Directions
-                      </a>
-                      )}
-                    </>
-                  )}
-                </section>
-              )}
-
-              {(post.status === "active" || post.status === "resolved") && (
-                <section className="card stack">
-                  <h3 className="post-comments-title">Comments</h3>
-                  <form className="row" onSubmit={handleCreateComment}>
-                    <input value={commentBody} onChange={e => setCommentBody(e.target.value)} placeholder="Write a public comment…" className="post-comments-input" />
-                    <button type="submit">Post</button>
-                  </form>
-                  <div className="stack">
-                    {(comments ?? []).map(comment => (
-                      <article className="card post-comment-card" key={comment.id}>
-                        <p className="post-comment-body">{comment.body}</p>
-                        <p className="muted post-comment-meta">{comment.author.name} · L{comment.author.verification_level}</p>
-                      </article>
-                    ))}
-                    {comments === null ? (
-                      <p className="error">Failed to load comments. Try refreshing.</p>
-                    ) : !loading && comments.length === 0 ? (
-                      <p className="muted">No comments yet.</p>
-                    ) : null}
-                  </div>
-                </section>
-              )}
-
-              <section className="card stack">
-                <h3 className="pd-report-title">Report this post</h3>
-                <form className="grid" onSubmit={handleReport}>
-                  <label>Reason
-                    <select value={reportReason} onChange={e => setReportReason(e.target.value as ReportReason)}>
-                      {reportReasons.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  </label>
-                  <label>Description (optional)<textarea value={reportDescription} onChange={e => setReportDescription(e.target.value)} placeholder="Additional context" /></label>
-                  <button className="ghost pd-report-submit" type="submit">Submit Report</button>
-                </form>
-              </section>
-            </>
+          {pending ? (
+            <section className="notice notice--warning pd-pending" role="status">
+              <pending.Icon size={20} aria-hidden="true" />
+              <div>
+                <strong>{pending.title}</strong>
+                <p>{pending.body}</p>
+              </div>
+            </section>
           ) : null}
-          {message ? <p className="success">{message}</p> : null}
-          {error   ? <p className="error">{error}</p>     : null}
+
+          <article className="card pd-card">
+            <div className="feed-card__top">
+              <UrgencyBadge urgency={post.urgency} />
+              <CategoryBadge category={post.category} />
+              {post.status === "resolved" ? <span className="pd-resolved">Resolved</span> : null}
+              <time className="feed-card__time" dateTime={post.created_at}>{relativeTime(post.created_at)}</time>
+            </div>
+            <h1 className="pd-title">{post.title}</h1>
+            <p className="pd-body">{post.description}</p>
+            {post.city ? (
+              <div className="meta-row">
+                <span className="meta-row__item"><MapPin size={16} aria-hidden="true" />{post.city}</span>
+              </div>
+            ) : null}
+            <div className="pd-author">
+              <Avatar name={post.author.name} size="md" />
+              <div className="feed-card__author">
+                <span className="feed-card__name">{own ? "You" : post.author.name}</span>
+                <VerifiedBadge level={post.author.verification_level} />
+              </div>
+              <ShareButton path={`/posts/${post.id}`} title={post.title} outline />
+            </div>
+          </article>
+
+          {open && !own ? (
+            <div className="pd-actionbar" id="help">
+              <button
+                type="button"
+                className="btn-primary btn-lg pd-actionbar__btn"
+                onClick={handleOfferHelp}
+                disabled={offer !== "idle"}
+              >
+                <MessageCircle size={20} aria-hidden="true" />
+                {offer === "sent" ? "Offer sent" : offer === "sending" ? "Sending…" : "I can help"}
+              </button>
+            </div>
+          ) : null}
+
+          {(post.address || post.pincode || (post.latitude != null && post.longitude != null)) && (
+            <section className="card stack" aria-labelledby="pd-loc-title">
+              <h2 id="pd-loc-title" className="pd-section-title">Location</h2>
+              {post.address && <p className="post-loc-address">{post.address}</p>}
+              <p className="pd-muted">{post.city}{post.pincode ? ` · ${post.pincode}` : ""}</p>
+              {post.location_precision === "area" && (
+                <p className="pd-muted">Approximate area. The exact address is shared with the case team once you join the case.</p>
+              )}
+              {post.latitude != null && post.longitude != null && (
+                <>
+                  <MapPicker latitude={post.latitude} longitude={post.longitude} onChange={() => { /* read-only */ }} readOnly height={220} />
+                  {post.location_precision !== "area" && (
+                    <a
+                      className="btn-secondary btn-sm post-loc-directions-link"
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${post.latitude},${post.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Navigation size={16} aria-hidden="true" /> Directions
+                    </a>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {message ? <p className="notice notice--success" role="status">{message}</p> : null}
+
+          {open ? <PostComments comments={comments} loading={loading} onSubmit={handleCreateComment} /> : null}
+
+          {!own ? <ReportPost token={token} postId={postId} /> : null}
+
         </>
-      ) : (
-        <PublicPostView postId={postId} />
-      )}
+      ) : null}
     </main>
   );
+}
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || "they";
 }

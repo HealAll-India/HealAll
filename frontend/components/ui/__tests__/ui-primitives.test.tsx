@@ -9,6 +9,8 @@ describe("Avatar", () => {
   it("derives up to two initials", () => {
     expect(initialsOf("Aisha Khan")).toBe("AK");
     expect(initialsOf("  priya  ")).toBe("P");
+    expect(initialsOf("Anupam (Admin)")).toBe("AA");
+    expect(initialsOf("Meera - Iyer")).toBe("MI");
     expect(initialsOf("Ravi Kumar Sharma")).toBe("RS");
     expect(initialsOf("")).toBe("?");
   });

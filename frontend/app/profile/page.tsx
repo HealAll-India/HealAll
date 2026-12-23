@@ -1,12 +1,17 @@
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "lucide-react";
 
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
+import { Avatar } from "@/components/ui/avatar";
+import { Flash } from "@/components/ui/flash";
+import { Skeleton } from "@/components/ui/skeleton";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { ApiError } from "@/lib/api/client";
 import { presignProfilePhoto, putToPresignedUrl } from "@/lib/api/uploads";
@@ -15,29 +20,20 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { MyUserProfile } from "@/lib/types/api";
 
-function RolePill({ role }: { role: string }) {
-  const labels: Record<string, string> = {
-    help_seeker: "Help seeker",
-    helper: "Helper",
-    moderator: "Moderator",
-    admin: "Admin",
-    head_admin: "Head admin",
-  };
-  return (
-    <span
-      style={{
-        background: "#f3f4f6",
-        color: "#374151",
-        fontSize: "11px",
-        fontWeight: 600,
-        padding: "2px 10px",
-        borderRadius: "999px",
-      }}
-    >
-      {labels[role] ?? role}
-    </span>
-  );
-}
+const ROLE_LABEL: Record<string, string> = {
+  help_seeker: "Asks for help",
+  helper: "Helper",
+  case_verifier: "Case verifier",
+  moderator: "Moderator",
+  admin: "Admin",
+  head_admin: "Head admin",
+};
+
+const PRIVACY_OPTIONS = [
+  { key: "show_email", label: "Show my email address", desc: "Members can see your email on your profile." },
+  { key: "show_phone", label: "Show my phone number", desc: "Members can see your phone number on your profile." },
+  { key: "show_full_city", label: "Show my full city", desc: "Otherwise members only see your state." },
+] as const;
 
 export default function ProfilePage() {
   const hydrated = useHydrated();
@@ -199,28 +195,22 @@ export default function ProfilePage() {
   if (!token) return <AuthRequired />;
 
   return (
-    <main className="page">
-      {/* Profile hero */}
-      {profile && (
+    <main className="page prof-page">
+      {loading && !profile ? (
+        <section className="card prof-loading" aria-busy="true">
+          <Skeleton className="skeleton--avatar" />
+          <Skeleton className="skeleton--title" width="50%" />
+          <Skeleton width="35%" />
+        </section>
+      ) : null}
+
+      <Flash success={success} error={error} />
+
+      {profile ? (
         <>
-          <section className="prof-hero" style={{ marginBottom: "22px" }}>
-            <div className="prof-hero__cover" />
-            {/* Avatar with click-to-upload */}
+          <section className="card prof-head" aria-label="Your profile">
             <div className="prof-avatar-wrap">
-              <span className="av av-xl prof-avatar prof-avatar--fallback">
-                {profile.avatar_url ? (
-                  <Image
-                    src={profile.avatar_url}
-                    alt={profile.name}
-                    width={96}
-                    height={96}
-                    className="prof-avatar__img"
-                    unoptimized
-                  />
-                ) : (
-                  profile.name[0]?.toUpperCase()
-                )}
-              </span>
+              <Avatar name={profile.name} src={profile.avatar_url} size="xl" />
               <button
                 type="button"
                 className="prof-avatar__edit"
@@ -228,7 +218,7 @@ export default function ProfilePage() {
                 disabled={busy}
                 aria-label={uploadingAvatar ? "Uploading photo" : "Change profile photo"}
               >
-                {uploadingAvatar ? "…" : "📷"}
+                {uploadingAvatar ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
               </button>
               <input
                 ref={avatarInputRef}
@@ -240,76 +230,51 @@ export default function ProfilePage() {
                 hidden
               />
             </div>
+            <h1 className="prof-head__name">{profile.name}</h1>
+            <VerifiedBadge level={profile.verification_level} />
+            <p className="prof-head__meta">
+              <MapPin size={15} aria-hidden="true" /> {profile.city}
+            </p>
+            {profile.bio ? <p className="prof-head__bio">{profile.bio}</p> : null}
 
-            {/* Info */}
-            <div className="prof-hero__about">
-              <div className="prof-hero__name">
-                {profile.name}
-                {profile.verification_level >= 1 && (
-                  <span className="vpill">✓ Verified · L{profile.verification_level}</span>
-                )}
+            <dl className="prof-stats">
+              <div>
+                <dt>Trust level</dt>
+                <dd>{profile.verification_level === 0 ? "New" : `L${profile.verification_level}`}</dd>
               </div>
-              <div className="prof-hero__handle">
-                📍 {profile.city}
-                {profile.age_range ? ` · ${profile.age_range}` : ""}
+              <div>
+                <dt>Skills</dt>
+                <dd>{profile.skills.length}</dd>
               </div>
-              {profile.bio && <p className="prof-hero__bio">{profile.bio}</p>}
-              <div className="prof-hero__meta">
-                {profile.email_verified && <span>✓ Email verified</span>}
-                {profile.phone_verified && <span>✓ Phone verified</span>}
-                {profile.roles.map((r) => <RolePill key={r} role={r} />)}
+              <div>
+                <dt>Contact</dt>
+                <dd className="prof-stats__checks">
+                  <span data-ok={profile.email_verified}>{profile.email_verified ? <Check size={14} aria-hidden="true" /> : null}Email</span>
+                  <span data-ok={profile.phone_verified}>{profile.phone_verified ? <Check size={14} aria-hidden="true" /> : null}Phone</span>
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            {/* Actions */}
-            <div className="prof-hero__actions">
-              <button type="button" style={{ fontSize: "13px" }}>Edit profile</button>
-            </div>
+            <ul className="prof-roles" aria-label="Your roles">
+              {profile.roles.map((r) => <li key={r}>{ROLE_LABEL[r] ?? r.replace(/_/g, " ")}</li>)}
+            </ul>
+
+            <a href="#edit-profile" className="btn-secondary btn-block prof-head__edit">
+              <Pencil size={16} aria-hidden="true" /> Edit profile
+            </a>
           </section>
 
-          {/* Stats grid */}
-          <div className="stats-grid" style={{ marginBottom: "24px" }}>
-            <div className="stat">
-              <div className="stat__label">Verification</div>
-              <div className="stat__num">L{profile.verification_level}</div>
-              <div className="stat__sub">{profile.verification_level === 0 ? "Not verified" : "Verified member"}</div>
-            </div>
-            <div className="stat">
-              <div className="stat__label">Skills</div>
-              <div className="stat__num">{profile.skills.length}</div>
-              <div className="stat__sub">Ways to help</div>
-            </div>
-            <div className="stat">
-              <div className="stat__label">Email</div>
-              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.email_verified ? "✓" : "No"}</div>
-              <div className="stat__sub">{profile.email_verified ? "Verified" : "Not verified"}</div>
-            </div>
-            <div className="stat">
-              <div className="stat__label">Phone</div>
-              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.phone_verified ? "✓" : "No"}</div>
-              <div className="stat__sub">{profile.phone_verified ? "Verified" : "Not verified"}</div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {loading && !profile && (
-        <section className="card"><p className="muted">Loading profile…</p></section>
-      )}
-
-      {profile && (
-        <>
           {profile.age_range === "13-17" && <AgeConfirmCard onUpdated={setProfile} />}
 
-          {/* Edit details */}
-          <section className="card stack" style={{ marginBottom: "16px" }}>
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Edit profile</h2>
-            <form className="stack" onSubmit={saveProfile} style={{ gap: "12px" }}>
+          <section className="card stack prof-section" id="edit-profile" aria-labelledby="prof-edit-title">
+            <h2 id="prof-edit-title" className="prof-section__title">Edit profile</h2>
+            <form className="stack prof-form" onSubmit={saveProfile}>
               <label>
                 Name
                 <input
                   value={profile.name}
                   onChange={(e) => setProfile((p) => p ? { ...p, name: e.target.value } : p)}
+                  autoComplete="name"
                   required
                 />
               </label>
@@ -319,76 +284,56 @@ export default function ProfilePage() {
                 required
               />
               <p className="muted profile-city-hint">
-                Saved as &quot;City, State&quot; and visible to community members per your privacy settings.
+                Saved as &quot;City, State&quot;. Members see it as your privacy settings allow.
               </p>
               <label>
                 Bio
                 <textarea
                   value={profile.bio ?? ""}
                   onChange={(e) => setProfile((p) => p ? { ...p, bio: e.target.value } : p)}
-                  placeholder="Tell the community a bit about yourself…"
+                  placeholder="A line about you and how you like to help"
                   rows={3}
-                  style={{ resize: "vertical" }}
                 />
               </label>
-              <button type="submit" disabled={busy} style={{ width: "fit-content" }}>
+              <button type="submit" disabled={busy} className="prof-fit">
                 {saving ? "Saving…" : "Save changes"}
               </button>
             </form>
           </section>
 
-          {/* Skills */}
-          <section className="card stack" style={{ marginBottom: "16px" }}>
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Skills &amp; ways I can help</h2>
+          <section className="card stack prof-section" aria-labelledby="prof-skills-title">
+            <h2 id="prof-skills-title" className="prof-section__title">Skills and ways I can help</h2>
             {profile.skills.length === 0 ? (
-              <p className="muted" style={{ fontSize: "13px", margin: 0 }}>
-                No skills added yet. Skills help people find the right helper.
-              </p>
+              <p className="prof-hint">No skills yet. Skills help people find the right helper.</p>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              <ul className="prof-skills">
                 {profile.skills.map((skill) => (
-                  <span key={skill} className="skill-chip">{skill}</span>
+                  <li key={skill} className="skill-chip">{skill}</li>
                 ))}
-              </div>
+              </ul>
             )}
-            <div className="row" style={{ gap: "8px", marginTop: "4px" }}>
+            <div className="row prof-skill-add">
+              <label htmlFor="prof-new-skill" className="sr-only">Add a skill</label>
               <input
-                placeholder="e.g. Legal advice, Medical, Coding…"
+                id="prof-new-skill"
+                placeholder="For example: legal advice, coding, Hindi"
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleAddSkill(); } }}
-                style={{ flex: 1 }}
+                enterKeyHint="done"
               />
-              <button
-                onClick={handleAddSkill}
-                type="button"
-                className="ghost"
-                disabled={busy || !newSkill.trim()}
-              >
-                Add
+              <button onClick={handleAddSkill} type="button" className="ghost" disabled={busy || !newSkill.trim()}>
+                <Plus size={16} aria-hidden="true" /> Add
               </button>
             </div>
           </section>
 
-          {/* Privacy */}
-          <section className="card stack" style={{ marginBottom: "16px" }}>
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Privacy</h2>
-            <p className="muted" style={{ fontSize: "13px", margin: 0 }}>
-              Control what other community members can see on your public profile.
-            </p>
-
-            <div className="stack" style={{ gap: "12px" }}>
-              {(
-                [
-                  { key: "show_email",     label: "Show email address",    desc: "Others can see your email on your profile" },
-                  { key: "show_phone",     label: "Show phone number",     desc: "Others can see your phone on your profile" },
-                  { key: "show_full_city", label: "Show full city name",   desc: "Others see your full city; otherwise just the region" },
-                ] as const
-              ).map(({ key, label, desc }) => (
-                <label
-                  key={key}
-                  style={{ display: "flex", alignItems: "flex-start", gap: "12px", cursor: "pointer" }}
-                >
+          <section className="card stack prof-section" aria-labelledby="prof-privacy-title">
+            <h2 id="prof-privacy-title" className="prof-section__title">Privacy</h2>
+            <p className="prof-hint">Choose what other members can see on your profile.</p>
+            <div className="stack prof-privacy">
+              {PRIVACY_OPTIONS.map(({ key, label, desc }) => (
+                <label key={key} className="prof-toggle">
                   <input
                     type="checkbox"
                     checked={profile.privacy_settings[key]}
@@ -397,28 +342,33 @@ export default function ProfilePage() {
                         p ? { ...p, privacy_settings: { ...p.privacy_settings, [key]: e.target.checked } } : p
                       )
                     }
-                    style={{ marginTop: "2px", flexShrink: 0 }}
                   />
-                  <div>
-                    <p style={{ margin: 0, fontSize: "13px", fontWeight: 600, color: "#374151" }}>{label}</p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af" }}>{desc}</p>
-                  </div>
+                  <span>
+                    <span className="prof-toggle__label">{label}</span>
+                    <span className="prof-toggle__desc">{desc}</span>
+                  </span>
                 </label>
               ))}
             </div>
-
-            <button onClick={savePrivacy} type="button" className="ghost" disabled={busy} style={{ width: "fit-content" }}>
+            <button onClick={savePrivacy} type="button" className="ghost prof-fit" disabled={busy}>
               {saving ? "Saving…" : "Save privacy settings"}
             </button>
           </section>
 
           <NotificationsCard />
+
+          <nav className="card prof-links" aria-label="About HealAll">
+            <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>
+            <Link href="/#community-guidelines">Community guidelines<ChevronRight size={18} aria-hidden="true" /></Link>
+            <Link href="/privacy-policy">Privacy policy<ChevronRight size={18} aria-hidden="true" /></Link>
+            <Link href="/terms">Terms<ChevronRight size={18} aria-hidden="true" /></Link>
+            <Link href="/child-safety">Child safety<ChevronRight size={18} aria-hidden="true" /></Link>
+            <a href="mailto:hello@healallindia.com">Contact us<ChevronRight size={18} aria-hidden="true" /></a>
+          </nav>
+
           <DeleteAccountCard key={memberId} />
         </>
-      )}
-
-      {success && <p className="success">{success}</p>}
-      {error && <p className="error">{error}</p>}
+      ) : null}
     </main>
   );
 }

@@ -416,7 +416,7 @@ describe("Developer Contribution — Tech stack", () => {
 
   it("renders AWS Lambda + Vercel stack item", () => {
     expect(screen.getByText("AWS Lambda + Vercel")).toBeInTheDocument();
-    expect(screen.getByText("Backend + Frontend deploy")).toBeInTheDocument();
+    expect(screen.getByText("API in Mumbai, web on Vercel")).toBeInTheDocument();
   });
 
   it("each stack-item has stack-item__ico, stack-item__name, stack-item__sub", () => {

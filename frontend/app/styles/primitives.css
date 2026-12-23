@@ -372,3 +372,39 @@ input[type="checkbox"].switch:checked::after { transform: translateX(20px); }
   color: #fff;
   box-shadow: var(--shadow-raised);
 }
+
+/* ── Flash — a result message that stays in view (components/ui/flash.tsx) ── */
+.flash-host {
+  position: fixed;
+  z-index: 60;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.flash {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  padding: 8px 6px 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: #FFFFFF;
+  font-size: var(--fs-small);
+  box-shadow: var(--shadow-raised);
+  animation: toast-in 0.22s var(--ease-out) both;
+}
+.flash > .lucide { color: #86EFAC; flex-shrink: 0; }
+.flash--error { background: #7A1A12; }
+.flash--error > .lucide { color: #FCA5A5; }
+.flash__text { flex: 1; min-width: 0; }
+button.flash__close { color: #FFFFFF; width: 36px; height: 36px; }
+button.flash__close:not(:disabled):hover { background: rgba(255, 255, 255, 0.12); }
+@media (min-width: 900px) {
+  .flash-host { left: auto; right: 24px; top: calc(var(--topbar-h) + 16px); bottom: auto; }
+}
