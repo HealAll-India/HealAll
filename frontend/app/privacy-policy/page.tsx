@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Privacy Policy — HealAll",
+  title: "Privacy Policy · HealAll",
   description: "How HealAll collects, uses, and protects your personal information.",
 };
 
@@ -46,9 +46,9 @@ export default function PrivacyPolicyPage() {
           following non-sensitive OpenID Connect scopes:
         </p>
         <ul>
-          <li><code>openid</code> — confirms your Google account identity</li>
-          <li><code>email</code> — your Google account email address</li>
-          <li><code>profile</code> — your display name and (optionally) profile picture URL</li>
+          <li><code>openid</code>: confirms your Google account identity</li>
+          <li><code>email</code>: your Google account email address</li>
+          <li><code>profile</code>: your display name and (optionally) profile picture URL</li>
         </ul>
         <p>From the ID token we store:</p>
         <ul>
@@ -72,11 +72,11 @@ export default function PrivacyPolicyPage() {
 
       <Section title="3. How We Use Your Information">
         <ul>
-          <li><strong>Account creation and authentication</strong> — verify identity via OTP or Google OAuth</li>
-          <li><strong>Platform functionality</strong> — match help seekers with helpers, display your profile and posts</li>
-          <li><strong>Communications</strong> — send OTP codes, welcome emails, and important service updates</li>
-          <li><strong>Safety and moderation</strong> — detect fraud, prevent abuse, enforce community guidelines</li>
-          <li><strong>Legal compliance</strong> — comply with applicable Indian law</li>
+          <li><strong>Account creation and authentication</strong>: verify identity via OTP or Google OAuth</li>
+          <li><strong>Platform functionality</strong>: match help seekers with helpers, display your profile and posts</li>
+          <li><strong>Communications</strong>: send OTP codes, welcome emails, and important service updates</li>
+          <li><strong>Safety and moderation</strong>: detect fraud, prevent abuse, enforce community guidelines</li>
+          <li><strong>Legal compliance</strong>: comply with applicable Indian law</li>
         </ul>
         <p>We do <strong>not</strong> sell your personal data. We do <strong>not</strong> use your data for advertising.</p>
       </Section>
@@ -85,11 +85,11 @@ export default function PrivacyPolicyPage() {
         <p>We share data only with:</p>
         <ul>
           <li>
-            <strong>Other users</strong> — your name, city, roles, and posts are visible to other HealAll members.
+            <strong>Other users</strong>: your name, city, roles, and posts are visible to other HealAll members.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
           </li>
           <li>
-            <strong>Service providers</strong> — we use third-party services to operate the platform:
+            <strong>Service providers</strong>: we use third-party services to operate the platform:
             <ul style={{ marginTop: "8px" }}>
               <li>Neon (PostgreSQL database hosting, EU region)</li>
               <li>Upstash (Redis caching)</li>
@@ -111,7 +111,7 @@ export default function PrivacyPolicyPage() {
             All providers are contractually bound to protect your data.
           </li>
           <li>
-            <strong>Law enforcement</strong> — only when required by valid legal process under Indian law.
+            <strong>Law enforcement</strong>: only when required by valid legal process under Indian law.
           </li>
         </ul>
       </Section>
@@ -119,7 +119,7 @@ export default function PrivacyPolicyPage() {
       <Section title="5. Data Storage and Security">
         <ul>
           <li>Data is stored on servers located in cloud infrastructure with encryption at rest and in transit (TLS)</li>
-          <li>Passwords are never stored — we use OTP-based authentication</li>
+          <li>Passwords are never stored. We use OTP-based authentication</li>
           <li>Access tokens use short-lived JWTs (15 minutes); refresh tokens are stored as hashed values</li>
           <li>We implement rate limiting and abuse detection to protect accounts</li>
         </ul>
@@ -138,11 +138,11 @@ export default function PrivacyPolicyPage() {
       <Section title="7. Your Rights">
         <p>You have the right to:</p>
         <ul>
-          <li><strong>Access</strong> — request a copy of data we hold about you</li>
-          <li><strong>Correction</strong> — update incorrect information via your profile settings</li>
-          <li><strong>Deletion</strong> — delete your account from your profile in the app, or by email. See <Link href="/delete-account" style={{ color: "#16a34a" }}>how to delete your account</Link></li>
-          <li><strong>Portability</strong> — request your data in a machine-readable format</li>
-          <li><strong>Withdraw consent</strong> — stop using the platform at any time</li>
+          <li><strong>Access</strong>: request a copy of data we hold about you</li>
+          <li><strong>Correction</strong>: update incorrect information via your profile settings</li>
+          <li><strong>Deletion</strong>: delete your account from your profile in the app, or by email. See <Link href="/delete-account" style={{ color: "#16a34a" }}>how to delete your account</Link></li>
+          <li><strong>Portability</strong>: request your data in a machine-readable format</li>
+          <li><strong>Withdraw consent</strong>: stop using the platform at any time</li>
         </ul>
         <p>
           To exercise these rights, email{" "}
@@ -168,11 +168,11 @@ export default function PrivacyPolicyPage() {
         </p>
         <ul>
           <li>
-            <strong><code>healall_refresh</code></strong> — an httpOnly, secure cookie storing your refresh
+            <strong><code>healall_refresh</code></strong>: an httpOnly, secure cookie storing your refresh
             token. Cannot be read by JavaScript.
           </li>
           <li>
-            <strong><code>healall-auth</code> (localStorage)</strong> — stores your access token and basic
+            <strong><code>healall-auth</code> (localStorage)</strong>: stores your access token and basic
             profile information on your device for session persistence. Cleared on logout.
           </li>
         </ul>
