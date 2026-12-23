@@ -91,7 +91,7 @@ export default function MessagesPage() {
           <h2 id="req-title" className="req-section__title">
             Requests <span className="req-section__count">{requests.length}</span>
           </h2>
-          <p className="req-section__hint">Accept to start a private chat with them. Decline if youAccept to start a private chat. They won&apos;t see your phone or email.apos;d rather not.</p>
+          <p className="req-section__hint">Accept to start a private chat with them, or decline if you&apos;d rather not.</p>
           {requestError ? <p className="notice notice--error" role="alert">{requestError}</p> : null}
           <ul className="conv-list" aria-label="Message requests">
             {requests.map((r) => (
