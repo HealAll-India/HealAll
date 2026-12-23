@@ -50,7 +50,9 @@ self.addEventListener("fetch", (event) => {
 // ── Push notifications ──────────────────────────────────────────────────────
 
 const ICON = "/icons/icon-192.png";
-const BADGE = "/icons/icon-192.png";
+// Android draws the badge as a silhouette from its alpha, so it must be a
+// single-colour shape on transparent, not the full-colour app icon.
+const BADGE = "/icons/badge-96.png";
 
 /** A same-origin path to open, or "/" for anything else: never another site. */
 function sameOriginPath(url) {

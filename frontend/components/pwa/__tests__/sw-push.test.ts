@@ -74,7 +74,7 @@ describe("service worker push notifications", () => {
     expect(self.registration.showNotification).toHaveBeenCalledWith("New message", {
       body: "Priya sent you a message",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
       data: { url: "/messages/c1" },
       tag: "conversation-c1",
       renotify: true,

@@ -15,7 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     background_color: "#FAF8F4",
-    theme_color: "#FAF8F4",
+    // Matches the white top bar, so the Android status bar blends into it.
+    theme_color: "#FFFFFF",
     lang: "en-IN",
     dir: "ltr",
     categories: ["social", "lifestyle"],
@@ -24,6 +25,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      // Single-colour heart for Android themed icons and the notification badge.
+      { src: "/icons/icon-monochrome-512.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
     ],
     shortcuts: [
       {
