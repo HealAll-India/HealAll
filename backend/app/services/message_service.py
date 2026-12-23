@@ -194,6 +194,61 @@ async def decline_consent(db: AsyncSession, request_id: UUID, current_user: User
     return consent
 
 
+@dataclass(frozen=True)
+class IncomingRequest:
+    """A pending request to message the current member, with who sent it."""
+
+    consent: DMConsentRequest
+    sender: User
+    post_title: str | None
+
+
+async def list_incoming_requests(db: AsyncSession, current_user: User) -> list[IncomingRequest]:
+    """Pending requests to message the current member, newest first.
+
+    Leaves out requests from deleted accounts and from anyone either side has
+    blocked, since those can't be accepted. The post title is shown only while
+    that post is live and not deleted.
+    """
+    sender = aliased(User)
+    rows = await db.execute(
+        select(DMConsentRequest, sender, Post)
+        .join(sender, sender.id == DMConsentRequest.from_user_id)
+        .outerjoin(Post, Post.id == DMConsentRequest.post_id)
+        .where(
+            DMConsentRequest.to_user_id == current_user.id,
+            DMConsentRequest.status == DMConsentStatus.PENDING.value,
+            sender.deleted_at.is_(None),
+        )
+        .order_by(DMConsentRequest.created_at.desc())
+    )
+    results = rows.all()
+    if not results:
+        return []
+
+    sender_ids = {consent.from_user_id for consent, _, _ in results}
+    blocks = await db.execute(
+        select(UserBlock.blocker_id, UserBlock.blocked_id).where(
+            or_(
+                and_(UserBlock.blocker_id == current_user.id, UserBlock.blocked_id.in_(sender_ids)),
+                and_(UserBlock.blocked_id == current_user.id, UserBlock.blocker_id.in_(sender_ids)),
+            )
+        )
+    )
+    blocked = {blocked_id if blocker_id == current_user.id else blocker_id for blocker_id, blocked_id in blocks.all()}
+
+    visible = {"active", "resolved"}
+    return [
+        IncomingRequest(
+            consent=consent,
+            sender=user,
+            post_title=post.title if post is not None and post.deleted_at is None and post.status in visible else None,
+        )
+        for consent, user, post in results
+        if consent.from_user_id not in blocked
+    ]
+
+
 async def list_conversations(db: AsyncSession, current_user: User) -> list[ConversationSummary]:
     """List the current user's conversations, most recent activity first.
 

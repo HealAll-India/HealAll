@@ -14,18 +14,14 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { AccountMenu } from "./account-menu";
 import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
+import { useRequestCount } from "./use-request-count";
 import { useVerifyCount } from "./use-verify-count";
 
 interface Props {
   children: React.ReactNode;
-  /**
-   * Optional count for the Messages badge (pending message requests). Not
-   * wired yet — the inbox API that provides it is landing separately.
-   */
-  messagesCount?: number | null;
 }
 
-export function AppShell({ children, messagesCount = null }: Props) {
+export function AppShell({ children }: Props) {
   const hydrated = useHydrated();
   const pathname = usePathname();
   const router = useRouter();
@@ -33,7 +29,8 @@ export function AppShell({ children, messagesCount = null }: Props) {
 
   const isAuthed = hydrated && Boolean(accessToken) && Boolean(user);
   const verifyCount = useVerifyCount(isAuthed ? accessToken : null, user?.verification_level ?? 0, pathname);
-  const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: messagesCount };
+  const requestCount = useRequestCount(isAuthed ? accessToken : null, pathname);
+  const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: requestCount };
   const showTabBar = isAuthed && !isTabBarHidden(pathname);
 
   // The API client dispatches `auth:expired` once the API confirms this

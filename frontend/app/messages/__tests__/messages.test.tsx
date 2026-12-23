@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { ConversationResponse, UserInfo } from "@/lib/types/api";
+import type { ConversationResponse, IncomingRequest, UserInfo } from "@/lib/types/api";
 
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("next/link", () => ({
@@ -14,8 +14,15 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const api = vi.hoisted(() => ({ listConversations: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  listIncomingRequests: vi.fn(),
+  acceptConsent: vi.fn(),
+  declineConsent: vi.fn(),
+}));
 vi.mock("@/lib/api/messages", () => api);
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 import MessagesPage from "@/app/messages/page";
 
@@ -35,8 +42,20 @@ function conversation(overrides: Partial<ConversationResponse>): ConversationRes
   };
 }
 
+function incoming(overrides: Partial<IncomingRequest> = {}): IncomingRequest {
+  return {
+    id: "r1",
+    from_member: { id: "h1", name: "Rahul Verma", avatar_url: null, verification_level: 1 },
+    post_id: "p1",
+    post_title: "Groceries for my neighbour",
+    created_at: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  api.listIncomingRequests.mockResolvedValue([]);
   useAuthStore.getState().clearSession();
   useAuthStore.getState().setSession("t", ME);
 });
@@ -99,5 +118,34 @@ describe("MessagesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByRole("list", { name: "Conversations" })).toBeTruthy();
     expect(api.listConversations).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists message requests with what they're about, and opens the chat on Accept", async () => {
+    api.listConversations.mockResolvedValue([]);
+    api.listIncomingRequests.mockResolvedValue([incoming()]);
+    api.acceptConsent.mockResolvedValue(conversation({ id: "c9" }));
+    render(<MessagesPage />);
+
+    const list = await screen.findByRole("list", { name: "Message requests" });
+    expect(within(list).getByText("Rahul Verma")).toBeInTheDocument();
+    expect(within(list).getByRole("link", { name: "Groceries for my neighbour" })).toHaveAttribute("href", "/posts/p1");
+    expect(screen.queryByText("No conversations yet")).not.toBeInTheDocument();
+
+    fireEvent.click(within(list).getByRole("button", { name: "Accept" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/messages/c9"));
+    expect(api.acceptConsent).toHaveBeenCalledWith("t", "r1");
+  });
+
+  it("removes a request on Decline", async () => {
+    api.listConversations.mockResolvedValue([]);
+    api.listIncomingRequests.mockResolvedValue([incoming({ post_id: null, post_title: null })]);
+    api.declineConsent.mockResolvedValue({});
+    render(<MessagesPage />);
+
+    const list = await screen.findByRole("list", { name: "Message requests" });
+    expect(within(list).getByText("Would like to message you")).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole("button", { name: "Decline" }));
+    await vi.waitFor(() => expect(screen.queryByRole("list", { name: "Message requests" })).not.toBeInTheDocument());
+    expect(api.declineConsent).toHaveBeenCalledWith("t", "r1");
   });
 });
