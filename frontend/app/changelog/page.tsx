@@ -4,14 +4,14 @@ import { CHANGELOG, type ChangelogTag } from "@/lib/data/changelog";
 
 export const metadata: Metadata = {
   title: "Changelog · HealAll",
-  description: "What's new in HealAll — features shipped, fixes landed, infra improvements."
+  description: "What's new in HealAll: new features, fixes and improvements."
 };
 
 const TAG_LABEL: Record<ChangelogTag, string> = {
-  feature: "Feature",
-  fix: "Fix",
-  infra: "Infra",
-  chore: "Chore"
+  feature: "New",
+  fix: "Fixed",
+  infra: "Behind the scenes",
+  chore: "Upkeep"
 };
 
 function formatDate(iso: string): string {
@@ -31,7 +31,7 @@ export default function ChangelogPage() {
       <header className="docpage__header">
         <h1 className="docpage__title">Changelog</h1>
         <p className="docpage__lede">
-          A running log of features, fixes, and improvements shipped on HealAll. Newest entries first.
+          What&apos;s new in HealAll, newest first.
         </p>
       </header>
 

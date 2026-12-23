@@ -22,33 +22,101 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.11.0",
+    date: "2026-12-23",
+    title: "Better tools for the people who keep HealAll safe",
+    items: [
+      { tag: "feature", text: "Redesigned dashboard, moderation and verification pages for staff, with clear counts of what needs attention." },
+      { tag: "fix", text: "Verifiers now see the full text of a request before they approve it." },
+      { tag: "fix", text: "Reports can only be made on live requests, so moderators can always open what was reported." },
+      { tag: "fix", text: "Account emails now come from our own healallindia.com address." },
+      { tag: "chore", text: "Dependency updates." }
+    ]
+  },
+  {
+    version: "v0.10.0",
+    date: "2026-11-28",
+    title: "Safer, faster and ready for Android",
+    items: [
+      { tag: "feature", text: "HealAll is now for adults 18 and over. Members under 18 get an email a week before their account closes." },
+      { tag: "feature", text: "Delete your account yourself, and a public child safety page." },
+      { tag: "feature", text: "Notifications for new messages, comments and offers of help." },
+      { tag: "feature", text: "Groundwork for the HealAll Android app on Google Play." },
+      { tag: "fix", text: "Exact addresses on a request now show only to the people helping with that case." },
+      { tag: "fix", text: "Pages load much faster: each page now downloads about 0.3 MB of code instead of 2.5 MB." },
+      { tag: "fix", text: "Wrong sign-in codes are counted, so the five-try limit always holds." },
+      { tag: "fix", text: "Uploads are checked for size and file type, and only the owner of a request can attach files to it." },
+      { tag: "fix", text: "Security fixes across sign-in, uploads and the website's content rules." },
+      { tag: "infra", text: "We're moving the HealAll servers to AWS in Mumbai, set up to cost nothing when idle." }
+    ]
+  },
+  {
+    version: "v0.9.0",
+    date: "2026-11-12",
+    title: "Install HealAll and stay signed in",
+    items: [
+      { tag: "feature", text: "Install HealAll on your phone's home screen. An offline page shows when you lose signal." },
+      { tag: "feature", text: "Messages show who you're talking to, with the newest messages first." },
+      { tag: "fix", text: "You now stay signed in, can type your phone number the way you usually write it, and sign in in two short steps." },
+      { tag: "fix", text: "Limits on how often each action can be repeated now work as intended." },
+      { tag: "fix", text: "Security update to the framework the website runs on." }
+    ]
+  },
+  {
+    version: "v0.8.0",
+    date: "2026-10-22",
+    title: "A new look and a better feed",
+    items: [
+      { tag: "feature", text: "A new, more accessible design across the whole app." },
+      { tag: "feature", text: "A redesigned feed with filters, and a panel showing requests waiting on you." },
+      { tag: "feature", text: "AI suggestions help moderators sort reports. A person always makes the decision." },
+      { tag: "fix", text: "The feed now puts the most urgent requests first." },
+      { tag: "fix", text: "Moderation actions apply to the reported member, never to the person who reported." },
+      { tag: "fix", text: "Community verification votes now save correctly." }
+    ]
+  },
+  {
+    version: "v0.7.0",
+    date: "2026-06-11",
+    title: "Maps, live stats and safer Google sign-in",
+    items: [
+      { tag: "feature", text: "A map on every request page, and a menu for phones." },
+      { tag: "feature", text: "Live community numbers and real requests on the home page for visitors." },
+      { tag: "feature", text: "Shared requests show a proper preview card, and search engines can find public pages." },
+      { tag: "feature", text: "Safer Google sign-in." },
+      { tag: "fix", text: "Maps now show on the live site." },
+      { tag: "fix", text: "The Community Guidelines open on every device, including phones." },
+      { tag: "fix", text: "Google sign-up accepts more phone number formats and explains form errors clearly." }
+    ]
+  },
+  {
     version: "v0.6.0",
     date: "2026-05-20",
-    title: "Landing-page feedback, contributors, changelog",
+    title: "Feedback button, contributors and changelog",
     items: [
-      { tag: "feature", text: "Floating \"Report an issue\" button on the landing page — fans out to email + GitHub issue with label user-report." },
-      { tag: "feature", text: "Public Contributors page listing maintainers and their links." },
-      { tag: "feature", text: "Public Changelog page documenting shipped releases." },
-      { tag: "infra", text: "Improved mobile breakpoints and viewport meta for the landing page and new pages." }
+      { tag: "feature", text: "A \"Report an issue\" button on the home page that sends your report to the team by email or GitHub." },
+      { tag: "feature", text: "A Contributors page listing the people who build HealAll." },
+      { tag: "feature", text: "This Changelog page." },
+      { tag: "fix", text: "Better layout on phones for the home page and new pages." }
     ]
   },
   {
     version: "v0.5.0",
     date: "2026-04-24",
-    title: "Profile photo upload",
+    title: "Profile photos",
     items: [
-      { tag: "feature", text: "End-to-end profile photo upload via presigned PUT to S3." },
-      { tag: "infra", text: "AWS CloudFormation stack for media + identity buckets with OIDC deploy role." }
+      { tag: "feature", text: "Add a profile photo." },
+      { tag: "infra", text: "Secure storage for photos and documents." }
     ]
   },
   {
     version: "v0.4.0",
     date: "2026-04-20",
-    title: "Production launch",
+    title: "HealAll goes live",
     items: [
-      { tag: "feature", text: "Public launch of healallindia.com on Vercel + api.healallindia.com on Railway." },
-      { tag: "feature", text: "Community verification voting + post location pin + Get Directions." },
-      { tag: "fix", text: "Post detail no-post-found handling — surfaces status-aware banner instead of generic error." }
+      { tag: "feature", text: "healallindia.com opens to its first members." },
+      { tag: "feature", text: "Community verification voting, and a location pin with directions on each request." },
+      { tag: "fix", text: "A clear message when a request can't be shown, instead of a generic error." }
     ]
   }
 ];
