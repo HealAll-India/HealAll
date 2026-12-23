@@ -93,17 +93,26 @@ fi
 
 # 4. Stack --------------------------------------------------------------------
 echo "==> Deploying ${STACK_NAME}"
+# `cloudformation deploy` keeps the stack's current value for any parameter
+# left out here, so log retention is always set explicitly (7 days), and the
+# optional settings are passed only when they have a value. An unset GitHub
+# secret then keeps what the stack already has (for example the Google
+# client id) instead of blanking it.
 PARAMS=(
   "Environment=${ENVIRONMENT}"
   "ImageUri=${IMAGE}"
   "ApiDomainName=${DOMAIN}"
   "CertificateArn=${CERT_ARN}"
-  "Msg91TemplateIdOtp=${MSG91_TEMPLATE_ID_OTP:-}"
-  "GoogleClientId=${GOOGLE_CLIENT_ID:-}"
-  "AllowedOriginRegex=${APP_ALLOWED_ORIGIN_REGEX:-}"
+  "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
-  "VapidPublicKey=${VAPID_PUBLIC_KEY:-}"
 )
+add_param() {  # add_param <ParameterKey> <value>
+  if [ -n "$2" ]; then PARAMS+=("$1=$2"); fi
+}
+add_param Msg91TemplateIdOtp "${MSG91_TEMPLATE_ID_OTP:-}"
+add_param GoogleClientId "${GOOGLE_CLIENT_ID:-}"
+add_param AllowedOriginRegex "${APP_ALLOWED_ORIGIN_REGEX:-}"
+add_param VapidPublicKey "${VAPID_PUBLIC_KEY:-}"
 aws cloudformation deploy --region "${REGION}" --stack-name "${STACK_NAME}" \
   --template-file "${HERE}/healall-api.yml" --capabilities CAPABILITY_IAM \
   --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"
