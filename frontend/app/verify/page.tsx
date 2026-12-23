@@ -115,7 +115,7 @@ export default function CommunityVerifyPage() {
     try {
       const result = await castCommunityVote(token, item.post_id, decision, reasons[item.post_id]);
       if (result.promoted_to_active) {
-        setFlash(`✨ Post "${item.title}" is now ACTIVE — thanks for verifying!`);
+        setFlash(`✨ Post "${item.title}" is now ACTIVE. Thanks for verifying!`);
       } else {
         setFlash(
           `Vote recorded: ${decision} (${result.votes.approve}/${result.votes.threshold} approvals).`,
@@ -188,14 +188,14 @@ export default function CommunityVerifyPage() {
           {ownPending > 0 ? (
             <p className="muted post-loc-meta">
               You have <strong>{ownPending} of your own post{ownPending === 1 ? "" : "s"}</strong>{" "}
-              awaiting peer review — you can&apos;t vote on your own submissions, so they
+              awaiting peer review. You can&apos;t vote on your own submissions, so they
               don&apos;t appear here. Other verified members will review them shortly.
             </p>
           ) : (
             <p className="muted post-loc-meta">
               Either there are no submitted posts pending, or you&apos;ve already voted on
               (or authored) every available post. New requests appear here as members
-              submit them — check back soon, or hit Refresh.
+              submit them. Check back soon, or hit Refresh.
             </p>
           )}
           <div className="row">
@@ -280,7 +280,7 @@ export default function CommunityVerifyPage() {
             Your posts awaiting peer review
           </h2>
           <p className="muted verify-subtitle">
-            You can&apos;t vote on your own posts — these are shown for visibility only.
+            You can&apos;t vote on your own posts. These are shown for visibility only.
             Other verified members will review them shortly.
           </p>
           {ownPendingPosts.map((p) => (

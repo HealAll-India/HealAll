@@ -74,7 +74,7 @@ export interface UrgencyMeta {
 }
 
 export const URGENCIES: readonly UrgencyMeta[] = [
-  { value: "low",      label: "Low",      hint: "Whenever someone has time — no deadline.",                              Icon: Clock,         badge: false },
+  { value: "low",      label: "Low",      hint: "Whenever someone has time, no deadline.",                              Icon: Clock,         badge: false },
   { value: "normal",   label: "Normal",   hint: "Needed in the next few days.",                                            Icon: Clock,         badge: false },
   { value: "high",     label: "High",     hint: "Needed within a day or two.",                                             Icon: Clock,         badge: true },
   { value: "critical", label: "Critical", hint: "Someone's health or safety is at risk in the next 24 hours.",             Icon: TriangleAlert, badge: true },

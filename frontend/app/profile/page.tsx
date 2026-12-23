@@ -281,12 +281,12 @@ export default function ProfilePage() {
             </div>
             <div className="stat">
               <div className="stat__label">Email</div>
-              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.email_verified ? "✓" : "—"}</div>
+              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.email_verified ? "✓" : "No"}</div>
               <div className="stat__sub">{profile.email_verified ? "Verified" : "Not verified"}</div>
             </div>
             <div className="stat">
               <div className="stat__label">Phone</div>
-              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.phone_verified ? "✓" : "—"}</div>
+              <div className="stat__num" style={{ fontSize: "16px", lineHeight: 1.6 }}>{profile.phone_verified ? "✓" : "No"}</div>
               <div className="stat__sub">{profile.phone_verified ? "Verified" : "Not verified"}</div>
             </div>
           </div>
@@ -319,7 +319,7 @@ export default function ProfilePage() {
                 required
               />
               <p className="muted profile-city-hint">
-                Saved as &quot;City, State&quot; — visible to community members per your privacy settings.
+                Saved as &quot;City, State&quot; and visible to community members per your privacy settings.
               </p>
               <label>
                 Bio

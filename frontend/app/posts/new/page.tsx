@@ -78,7 +78,7 @@ export default function NewPostPage() {
           </div>
           <section className="card stack">
             <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 800 }}>Share a Request</h1>
-            <p className="muted">Describe what you need — our community will help.</p>
+            <p className="muted">Describe what you need, and our community will help.</p>
           </section>
           <section className="card">
             <form className="grid" onSubmit={handleSubmit}>
@@ -86,7 +86,7 @@ export default function NewPostPage() {
                 <h3 style={{ fontSize: "13px", fontWeight: 700, color: "#6b7280", margin: "0 0 12px", textTransform: "uppercase", letterSpacing: "0.05em" }}>What do you need?</h3>
                 <div className="stack">
                   <label>Title<input value={payload.title} onChange={e => setPayload(p => ({ ...p, title: e.target.value }))} placeholder="Brief description of your request" minLength={5} required /></label>
-                  <label>Description<textarea value={payload.description} onChange={e => setPayload(p => ({ ...p, description: e.target.value }))} placeholder="Share more details — who it's for, what's needed, timeline…" minLength={20} required /></label>
+                  <label>Description<textarea value={payload.description} onChange={e => setPayload(p => ({ ...p, description: e.target.value }))} placeholder="Share more details: who it's for, what's needed, timeline…" minLength={20} required /></label>
                 </div>
               </div>
               <div>
@@ -156,10 +156,10 @@ export default function NewPostPage() {
                   <div className="location-safety" role="note" aria-label="Location privacy notice">
                     <strong>🔒 Stay safe with location sharing.</strong>
                     <ul>
-                      <li>Drop the pin at a nearby <em>landmark</em> (hospital, metro station, intersection) — <strong>not</strong> your home, child&apos;s school, or workplace.</li>
+                      <li>Drop the pin at a nearby <em>landmark</em> (hospital, metro station, intersection), <strong>not</strong> your home, child&apos;s school, or workplace.</li>
                       <li>This pin is visible to everyone who can see your post. Once shared, assume it cannot be taken back.</li>
                       <li>Never include door numbers, gate codes, or floor details in the address field.</li>
-                      <li>If unsure, leave the pin blank — city + pincode is enough for most help requests.</li>
+                      <li>If unsure, leave the pin blank. City + pincode is enough for most help requests.</li>
                     </ul>
                     <p className="muted location-safety__note">
                       Your live device location is shown only to you and is never sent to our servers.

@@ -5,7 +5,7 @@ import { CONTRIBUTORS, getContributorInitials } from "@/lib/data/contributors";
 
 export const metadata: Metadata = {
   title: "Contributors · HealAll",
-  description: "The people building HealAll — India's invite-only mutual-aid community."
+  description: "The people building HealAll, India's invite-only mutual-aid community."
 };
 
 export default function ContributorsPage() {

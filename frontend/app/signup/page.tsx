@@ -167,7 +167,7 @@ export default function SignupPage() {
               India&apos;s mutual-aid community
             </p>
             <div style={{ background: "#faf5ff", border: "1px solid #e9d5ff", borderRadius: "10px", padding: "10px 14px", fontSize: "12px", color: "#7c3aed", textAlign: "center", marginBottom: "20px" }}>
-              🔒 Invite-only — enter your invite code below
+              🔒 Invite-only. Enter your invite code below.
             </div>
 
             <div className="stack" style={{ gap: "14px" }}>

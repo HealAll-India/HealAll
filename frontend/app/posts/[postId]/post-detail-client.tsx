@@ -210,7 +210,7 @@ export default function PostDetailClient() {
                   <strong>
                     {post.status === "submitted" && "🕒 Pending community verification"}
                     {post.status === "needs_info" && "ℹ️ Needs more information"}
-                    {post.status === "draft" && "📝 Draft — not yet submitted"}
+                    {post.status === "draft" && "📝 Draft, not yet submitted"}
                     {post.status === "rejected" && "🚫 Rejected by moderators"}
                   </strong>
                   <p className="muted post-pending-banner__body">

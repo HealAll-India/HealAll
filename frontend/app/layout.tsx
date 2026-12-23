@@ -26,8 +26,8 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "HealAll — Helping in Any Way Possible",
-  description: "India's invite-only mutual-aid community. Request help or offer it — medicine, shelter, food, finance, and more.",
+  title: "HealAll: Helping in Any Way Possible",
+  description: "India's invite-only mutual-aid community. Request help or offer it: medicine, shelter, food, finance, and more.",
   icons: {
     icon: [
       { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "HealAll", statusBarStyle: "default" },
   metadataBase: new URL("https://healallindia.com"),
   openGraph: {
-    title: "HealAll — Helping in Any Way Possible",
+    title: "HealAll: Helping in Any Way Possible",
     description: "India's invite-only mutual-aid community.",
     url: "https://healallindia.com",
     siteName: "HealAll",

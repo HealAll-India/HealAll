@@ -28,7 +28,7 @@ export async function LiveFeedPreview({ limit = 3 }: { limit?: number }) {
     return (
       <div className="miniposts">
         <div className="minipost minipost--empty">
-          Community waking up — check back in a moment.
+          Community waking up. Check back in a moment.
         </div>
       </div>
     );
