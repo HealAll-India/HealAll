@@ -130,7 +130,7 @@ function SafetyCard() {
         Helping safely
       </h2>
       <ul className="feed-tips">
-        <li>Meet in public places — hospitals, stations, offices.</li>
+        <li>Meet in public places: hospitals, stations, offices.</li>
         <li>Never share an OTP or send money before verifying.</li>
         <li>Report anything that feels off. We act fast.</li>
       </ul>

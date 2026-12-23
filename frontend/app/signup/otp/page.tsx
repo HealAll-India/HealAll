@@ -68,7 +68,7 @@ export default function OtpSignupPage() {
           <a href="/signup" style={{ fontSize: "12px", color: "#16a34a" }}>← Use Google instead (faster)</a>
         </p>
         <div style={{ background: "#faf5ff", border: "1px solid #e9d5ff", borderRadius: "10px", padding: "10px 14px", fontSize: "12px", color: "#7c3aed", textAlign: "center", marginBottom: "20px" }}>
-          🔒 Invite-only — enter your invite code below
+          🔒 Invite-only. Enter your invite code below.
         </div>
         <form className="grid" onSubmit={handleSubmit}>
           <label>Invite Code
