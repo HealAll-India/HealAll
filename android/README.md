@@ -16,6 +16,8 @@ generated Gradle files or keys are committed here.
 | Target SDK | 36 (Bubblewrap 1.28.0), as Play requires from Aug 31 2026 |
 | Notifications | on (web push from the site shows as Android notifications) |
 | Fallback | Custom Tabs, if the device has no TWA-capable browser |
+| Bars | White status and navigation bars with a hairline above the nav bar, matching the site's top bar and tab bar |
+| Icons | Full-colour launcher, maskable icon, and a single-colour heart for Android 13+ themed icons and notifications |
 
 ## Build a release for Play
 
@@ -55,4 +57,5 @@ for production, then redeploy the site.
 
 Edit `twa-manifest.json` (colours, icons, shortcuts, version), open a PR, and
 the workflow checks that it still builds. Icons and the splash screen are taken
-from the live site's icon URLs at build time.
+from the live site's icon URLs at build time, so a new icon has to be live on
+healallindia.com (merged and deployed) before the app config points at it.
