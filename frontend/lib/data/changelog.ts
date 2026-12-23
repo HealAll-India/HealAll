@@ -24,8 +24,11 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "v0.11.0",
     date: "2026-12-23",
-    title: "Better tools for the people who keep HealAll safe",
+    title: "Offers of help reach you, and a cleaner app",
     items: [
+      { tag: "feature", text: "Messages now has a Requests section, so the person who asked for help sees every offer and can accept it." },
+      { tag: "feature", text: "Cleaner phone screens for requests, the Ask form, your profile and sign-up." },
+      { tag: "feature", text: "The Android app gets white system bars, a heart notification badge and a themed icon." },
       { tag: "feature", text: "Redesigned dashboard, moderation and verification pages for staff, with clear counts of what needs attention." },
       { tag: "fix", text: "Verifiers now see the full text of a request before they approve it." },
       { tag: "fix", text: "Reports can only be made on live requests, so moderators can always open what was reported." },
