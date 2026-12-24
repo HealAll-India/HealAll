@@ -1,0 +1,119 @@
+name: iOS CI
+
+# Builds the iPhone app and drives it in a simulator against a real HealAll API
+# and database running on the same machine. macOS runners are free for public
+# repositories. Nothing here signs or uploads an app.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APP_ENV: development
+      APP_DEBUG: "true"
+      APP_SECRET_KEY: ci-test-app-secret-key-not-for-production
+      JWT_SECRET_KEY: ci-test-jwt-secret-key-not-for-production
+      DATABASE_URL: postgresql+asyncpg://healall:changeme@localhost:5432/healall_ios
+      S3_ENDPOINT_URL: http://localhost:8099
+      SENTRY_DSN: ""
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E '^--|iPhone'
+
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          runtimes = json.load(sys.stdin)['devices']
+          newest = max((r for r in runtimes if 'iOS' in r and runtimes[r]), key=lambda r: [int(n) for n in r.split('iOS-')[1].split('-')])
+          phones = [d for d in runtimes[newest] if d['name'].startswith('iPhone')]
+          print(next((d for d in phones if d['name'].endswith(' Pro')), phones[0])['udid'])")
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE" &
+          xcodebuild build-for-testing -project HealAll.xcodeproj -scheme HealAll \
+            -destination "id=$DEVICE" -derivedDataPath build 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|failed' | sort -u
+
+      - name: Release build for a real iPhone (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build -project HealAll.xcodeproj -scheme HealAll -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | grep -E 'error:|warning:|BUILD|failed' | sort -u
+
+      - name: Start the API
+        working-directory: backend
+        run: |
+          brew list postgresql@16 >/dev/null 2>&1 || brew install postgresql@16
+          export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
+          brew services start postgresql@16
+          for _ in $(seq 30); do pg_isready -h localhost -q && break; sleep 1; done
+          psql -h localhost -d postgres -c "CREATE ROLE healall LOGIN SUPERUSER PASSWORD 'changeme'"
+          psql -h localhost -d postgres -c "CREATE DATABASE healall_ios OWNER healall"
+          python -m pip install --quiet -e . --prefer-binary
+          alembic upgrade head
+          PYTHONPATH=. python ../ios/scripts/seed_test_data.py
+          nohup uvicorn app.main:app --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          nohup python ../ios/scripts/test_helper.py "$RUNNER_TEMP/api.log" > "$RUNNER_TEMP/helper.log" 2>&1 &
+          for _ in $(seq 30); do curl -sf localhost:8000/v1/public/posts > /dev/null && break; sleep 1; done
+          curl -sf localhost:8000/v1/public/posts | head -c 300
+
+      - name: Test in the simulator
+        working-directory: ios
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/screenshots
+        run: |
+          set -o pipefail
+          mkdir -p screenshots
+          xcodebuild test-without-building -project HealAll.xcodeproj -scheme HealAll \
+            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath build/tests.xcresult \
+            -parallel-testing-enabled NO 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|TEST" 
+
+      - name: Shrink the screenshots
+        if: always()
+        working-directory: ios
+        run: |
+          [ -d screenshots ] && sips -Z 1400 screenshots/*.png > /dev/null || true
+          cp "$RUNNER_TEMP/api.log" screenshots/api.log 2>/dev/null || true
+          tail -150 test.log > screenshots/test-tail.log 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: ios/screenshots
+          retention-days: 7
+          if-no-files-found: ignore

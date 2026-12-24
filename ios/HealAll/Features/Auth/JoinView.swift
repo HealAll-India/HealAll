@@ -1,0 +1,108 @@
+import SwiftUI
+
+/// Sign-up: an invite code, a few details, and agreeing to the rules.
+struct JoinView: View {
+    let signIn: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var form = SignupRequest(
+        name: "", phone: "", email: "", city: "", ageRange: "", inviteCode: "", roles: ["help_seeker"])
+    @State private var phone = ""
+    @State private var agreed = false
+    @State private var codeSent = false
+    @State private var error: String?
+    @State private var page: WebPage?
+
+    private static let ages = ["18-24", "25-34", "35-44", "45+"]
+
+    private var isReady: Bool {
+        form.inviteCode.trimmed.count >= 5 && form.name.trimmed.count >= 2 && Format.looksLikeEmail(form.email)
+            && !phone.isEmpty && !form.city.isEmpty && !form.ageRange.isEmpty && !form.roles.isEmpty && agreed
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Invite code", text: $form.inviteCode, prompt: Text("HEAL-XXXXXXXX"))
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("invite")
+                } header: {
+                    Text("Invite code")
+                } footer: {
+                    Text("No code? Ask a member you know. Every member is vouched for by another.")
+                }
+                Section("About you") {
+                    TextField("Full name", text: $form.name).textContentType(.name)
+                    TextField("Email", text: $form.email)
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Mobile number", text: $phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                    CityRow(city: $form.city)
+                    Picker("Age", selection: $form.ageRange) {
+                        if form.ageRange.isEmpty { Text("Choose").tag("") }
+                        ForEach(Self.ages, id: \.self) { Text($0).tag($0) }
+                    }
+                }
+                Section("I want to") {
+                    role("help_seeker", "Ask for help")
+                    role("helper", "Offer help")
+                }
+                Section {
+                    Toggle("I'm 18 or over and I agree to the terms and the community guidelines", isOn: $agreed)
+                        .accessibilityIdentifier("agree")
+                    Button("Terms") { page = WebPage(url: AppConfig.page("terms")) }
+                    Button("Community guidelines") { page = WebPage(url: AppConfig.page("community-guidelines.pdf")) }
+                    Button("Privacy policy") { page = WebPage(url: AppConfig.page("privacy-policy")) }
+                } footer: {
+                    Text("HealAll has no tolerance for abuse, harassment or scams. Posting any of them gets an account removed.")
+                }
+                Section {
+                    AsyncButton { await join() } label: { Text("Join HealAll") }
+                        .buttonStyle(.healPrimary)
+                        .disabled(!isReady)
+                } footer: {
+                    ErrorNotice(text: error)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                Section { Button("Already a member? Sign in", action: signIn) }
+            }
+            .navigationTitle("Join HealAll")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .navigationDestination(isPresented: $codeSent) {
+                CodeView(email: form.email.trimmed) { try await API.confirmEmail(form.email.trimmed, code: $0) }
+            }
+            .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
+        }
+    }
+
+    private func role(_ value: String, _ label: String) -> some View {
+        Toggle(label, isOn: Binding { form.roles.contains(value) } set: { isOn in
+            form.roles.removeAll { $0 == value }
+            if isOn { form.roles.append(value) }
+        })
+    }
+
+    private func join() async {
+        error = nil
+        guard let number = Format.indianPhone(phone) else {
+            error = "Enter a 10-digit Indian mobile number."
+            return
+        }
+        form.phone = number
+        form.name = form.name.trimmed
+        form.email = form.email.trimmed
+        form.inviteCode = form.inviteCode.trimmed
+        do {
+            try await API.signUp(form)
+            codeSent = true
+        } catch {
+            self.error = error.shown
+        }
+    }
+}

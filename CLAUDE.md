@@ -1,6 +1,6 @@
 # HealAll — Agent Guide
 
-Invite-only mutual-aid platform, India-first, web-only.
+Invite-only mutual-aid platform, India-first: website, Android wrapper (`android/`), native iPhone app (`ios/`).
 **Repo:** `https://github.com/HealAll-India/HealAll` · branch `main` (protected) · production live since 2026-04-20.
 **Hosts:** `healallindia.com` (Vercel) · `api.healallindia.com` (AWS Lambda, `infra/aws/api/`) · Neon PostgreSQL · Upstash Redis · S3 (AWS prod / MinIO dev).
 
@@ -93,6 +93,7 @@ Same loop applies to **CodeQL** alerts (`github-advanced-security[bot]`).
 
 Before claiming work is done:
 - Frontend: `npx tsc --noEmit` clean, `npm run lint` clean, `npx next build` clean.
+- iPhone app: the `iOS CI` workflow green (it needs macOS; see `ios/README.md`).
 - Backend: `make test` green (Docker up first). For pure docs / config: state explicitly that no tests were run and why.
 - AWS infra: `aws cloudformation validate-template --template-body file://...` clean.
 
