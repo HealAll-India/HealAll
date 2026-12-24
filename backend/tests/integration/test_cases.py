@@ -280,7 +280,8 @@ async def test_viewer_is_helper_follows_the_viewer(
 
     assert await seen_by(seeker_headers) == (False, False)
 
-    assert (await client.post(f"{url}/helpers", headers=helper_headers)).status_code == 201
+    joined = await client.post(f"{url}/helpers", headers=helper_headers)
+    assert joined.status_code == 201
     assert await seen_by(helper_headers) == (True, True)
     # Someone else helping doesn't make the author a helper.
     assert await seen_by(seeker_headers) == (False, False)
@@ -290,7 +291,8 @@ async def test_viewer_is_helper_follows_the_viewer(
     helper = result.scalar_one()
     helper.roles = [*helper.roles, "admin"]
     await db_session.commit()
-    assert (await client.delete(f"{url}/helpers/{helper.id}", headers=helper_headers)).status_code == 200
+    left = await client.delete(f"{url}/helpers/{helper.id}", headers=helper_headers)
+    assert left.status_code == 200
     assert await seen_by(helper_headers) == (False, False)
 
 
