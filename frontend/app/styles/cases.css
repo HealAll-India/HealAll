@@ -2,3 +2,17 @@
    Cases — /cases and case detail
    Owned by app/cases.
    ───────────────────────────────────────────── */
+
+/* ── /cases list ── */
+.case-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.case-row { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--divider); color: inherit; text-decoration: none; }
+.case-row:hover { box-shadow: inset 0 0 0 1px var(--primary-line); }
+.case-row:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.case-row__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.case-row__badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.case-row__title { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.case-row__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-small); color: var(--text-2); }
+.case-row__meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.case-row__meta > span:empty { display: none; }
+.case-row__chevron { flex: none; color: var(--text-subtle); }
+.case-list__more { align-self: center; margin: 16px auto 0; display: flex; }
