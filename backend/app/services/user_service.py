@@ -12,6 +12,7 @@ from app.models.post import Post
 from app.models.privacy import UserBlock, UserPrivacySettings
 from app.models.user import OTPAttempt, User, UserSkill
 from app.schemas.user import UpdatePrivacyRequest, UserProfileUpdate
+from app.services import text_filter
 
 
 async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User:
@@ -33,6 +34,7 @@ async def update_user_profile(
     update_data: UserProfileUpdate,
 ) -> User:
     """Update user profile."""
+    text_filter.check(update_data.name, update_data.bio)
     user = await get_user_by_id(db, user_id)
 
     # Update fields
@@ -49,6 +51,7 @@ async def update_user_profile(
 
 async def add_skill(db: AsyncSession, user_id: UUID, skill: str) -> UserSkill:
     """Add skill to user profile."""
+    text_filter.check(skill)
     # Check if skill already exists
     result = await db.execute(select(UserSkill).where(UserSkill.user_id == user_id, UserSkill.skill == skill))
     existing = result.scalar_one_or_none()

@@ -9,6 +9,7 @@ from app.core.exceptions import ForbiddenException, InvalidStateException, NotFo
 from app.models.post import Post, PostStatus, urgency_rank
 from app.models.privacy import UserBlock
 from app.schemas.post import CreatePostRequest, UpdatePostRequest
+from app.services import text_filter
 
 
 async def create_post(
@@ -17,6 +18,7 @@ async def create_post(
     post_data: CreatePostRequest,
 ) -> Post:
     """Create a new post."""
+    text_filter.check(post_data.title, post_data.description, post_data.address)
     post = Post(
         author_id=author_id,
         title=post_data.title,
@@ -64,6 +66,8 @@ async def update_post(
 
     if post.status not in [PostStatus.DRAFT.value, PostStatus.NEEDS_INFO.value]:
         raise InvalidStateException("Can only edit posts in draft or needs_info status")
+
+    text_filter.check(update_data.title, update_data.description, update_data.address)
 
     update_dict = update_data.model_dump(exclude_unset=True)
     for field, value in update_dict.items():
