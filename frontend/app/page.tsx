@@ -93,7 +93,7 @@ export default function HomePage() {
                 <button className="ghost btn-lg">I have an invite</button>
               </Link>
             </div>
-            <div className="land__lock">🔒 Invite-only · need a code? Ask an existing member.</div>
+            <div className="land__lock"><span aria-hidden="true">🔒</span><span>Invite-only · need a code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
 
             <LiveStats />
 
@@ -129,7 +129,7 @@ export default function HomePage() {
         {/* How it works */}
         <div className="land__how">
           {[
-            { step: "Step 1", big: "🔐", title: "Join by invite", text: "Trust is the product. Every member is vouched in by another. Your real name, your real city." },
+            { step: "Step 1", big: "🔐", title: "Join by invite", text: "Trust is the product. Every member joins with an invite code from the HealAll team. Your real name, your real city." },
             { step: "Step 2", big: "🆘", title: "Ask for what you need", text: "Be specific. Blood by 6 PM. Insulin by Tuesday. Shelter for a week. Verified members nearby see it instantly." },
             { step: "Step 3", big: "🤝", title: "Help shows up", text: "Real people offering real help. DM, coordinate, get it done. Then pay it forward when it's your turn." },
           ].map(h => (
