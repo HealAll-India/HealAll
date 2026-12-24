@@ -74,7 +74,7 @@ struct ChatView: View {
             if mine { Spacer(minLength: 60) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
                 Text(message.body)
-                    .foregroundStyle(mine ? .white : .primary)
+                    .foregroundStyle(mine ? Color.white : Color.primary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(mine ? Theme.primaryFill : Theme.surface, in: .rect(cornerRadius: 18))

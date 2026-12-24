@@ -75,9 +75,9 @@ final class PushService {
 
     private static var environment: String {
         #if DEBUG
-        "sandbox"
+        return "sandbox"
         #else
-        "production"
+        return "production"
         #endif
     }
 }
