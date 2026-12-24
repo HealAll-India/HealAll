@@ -28,12 +28,18 @@ ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "==> AWS account ${ACCOUNT}, region ${REGION}"
 
 # Reuse the GitHub OIDC provider if one exists: an account can hold only one
-# per URL, and the media stack may have created it.
+# per URL, and the media stack may have created it. If this stack made it, leave
+# the ARN empty: naming it would make the stack drop the provider on a re-run.
 PROVIDER_ARN="$(aws iam list-open-id-connect-providers \
   --query "OpenIDConnectProviderList[?ends_with(Arn, '/token.actions.githubusercontent.com')].Arn | [0]" \
   --output text)"
 [ "${PROVIDER_ARN}" = "None" ] && PROVIDER_ARN=""
-if [ -n "${PROVIDER_ARN}" ]; then
+if aws cloudformation describe-stack-resource --region "${REGION}" --stack-name "${STACK_NAME}" \
+     --logical-resource-id GitHubOidcProvider \
+     --query "StackResourceDetail.ResourceStatus" --output text 2>/dev/null | grep -qv '^DELETE_COMPLETE$'; then
+  PROVIDER_ARN=""
+  echo "==> GitHub OIDC provider is managed by this stack"
+elif [ -n "${PROVIDER_ARN}" ]; then
   echo "==> Reusing OIDC provider ${PROVIDER_ARN}"
 else
   echo "==> No GitHub OIDC provider yet, the stack will create one"
@@ -85,5 +91,5 @@ ROLE_ARN="$(aws cloudformation describe-stacks --region "${REGION}" --stack-name
 echo
 echo "Done. In GitHub, HealAll-India/HealAll > Settings > Secrets and variables > Actions:"
 echo "  Variables tab:  AWS_API_DEPLOY_ROLE_ARN = ${ROLE_ARN}"
-echo "  Secrets tab:    the API secrets listed in infra/aws/bootstrap/README.md"
-echo "Deploys stay off until the variable API_DEPLOY_ENABLED is set to true."
+echo "  Secrets tab:    nothing needed; the API's secrets go in Secrets Manager (infra/aws/bootstrap/README.md)"
+echo "Every merge to main that touches the API then deploys it. To pause that, set the variable API_DEPLOY_ENABLED to false."

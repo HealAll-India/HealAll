@@ -72,15 +72,21 @@ jobs:
             override="GH_${name}"
             value="${!override:-}"
             if [ -z "${value}" ]; then
-              value="$(NAME="${name}" python3 -c 'import json, os, sys; n = os.environ["NAME"]; v = json.load(sys.stdin).get(n) or ""; sys.exit(f"::error::{n} spans several lines.") if "\n" in v else print(v)' <<<"${secret_json}")"
+              value="$(NAME="${name}" python3 -c 'import json, os, sys; print(json.load(sys.stdin).get(os.environ["NAME"]) or "")' <<<"${secret_json}")"
             fi
             if [ -z "${value}" ]; then
               echo "::error::${name} is not in healall-api-${ENVIRONMENT}/app. Fill it with infra/aws/api/put-secrets.sh, then re-run."
               exit 1
             fi
-            case "${value}" in *$'\n'*) echo "::error::${name} spans several lines."; exit 1 ;; esac
-            echo "::add-mask::${value}"
-            echo "${name}=${value}" >> "${GITHUB_ENV}"
+            # The runner decodes %25, %0D and %0A in commands, so encode them
+            # first or it would mask a different string. It masks each line of
+            # a multi-line value too.
+            mask="${value//%/%25}"
+            mask="${mask//$'\r'/%0D}"
+            mask="${mask//$'\n'/%0A}"
+            echo "::add-mask::${mask}"
+            delimiter="EOF_$(openssl rand -hex 16)"
+            printf '%s<<%s\n%s\n%s\n' "${name}" "${delimiter}" "${value}" "${delimiter}" >> "${GITHUB_ENV}"
           done
 
       - name: Validate template
