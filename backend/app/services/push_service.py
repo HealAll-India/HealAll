@@ -1,7 +1,8 @@
 """Web push: save subscriptions and notify members about activity that concerns them.
 
-Push is off, and every send a no-op, until both VAPID keys are configured
-(``Settings.push_enabled``).
+Web push is off, and every send a no-op, until both VAPID keys are configured
+(``Settings.push_enabled``). iPhones go through ``apns_service`` with the same
+recipients and the same words.
 
 Privacy: phones are shared and lock screens are public, so a notification
 never carries message, comment or post text. It names the other member by
@@ -35,6 +36,7 @@ from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.push import USER_AGENT_MAX_LENGTH, PushSubscription
 from app.models.user import User
+from app.services import apns_service
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +53,9 @@ FIRST_NAME_MAX_LENGTH = 30
 
 
 def push_enabled() -> bool:
-    """True when both VAPID keys are set."""
-    return get_settings().push_enabled
+    """True when notifications can reach browsers, iPhones or both."""
+    settings = get_settings()
+    return settings.push_enabled or settings.apns_enabled
 
 
 # ---------------------------------------------------------------------------
@@ -275,11 +278,14 @@ def _deliver(endpoint: str, p256dh: str, auth: str, payload: str) -> _Outcome:
     return _Outcome.DELIVERED
 
 
+def _safe_url(url: str) -> str:
+    """Only same-site paths: the service worker and the iPhone app refuse anything else too."""
+    return url if url.startswith("/") and not url.startswith("//") and "\\" not in url else "/"
+
+
 def _payload(title: str, body: str, url: str, tag: str) -> str:
-    # Only same-site paths: the service worker refuses anything else too.
-    safe_url = url if url.startswith("/") and not url.startswith("//") and "\\" not in url else "/"
     return json.dumps(
-        {"title": title[:TITLE_MAX_LENGTH], "body": body[:BODY_MAX_LENGTH], "url": safe_url, "tag": tag},
+        {"title": title[:TITLE_MAX_LENGTH], "body": body[:BODY_MAX_LENGTH], "url": _safe_url(url), "tag": tag},
         separators=(",", ":"),
     )
 
@@ -298,7 +304,16 @@ async def notify_user(user_id: UUID, title: str, body: str, url: str, tag: str) 
     subscriptions the push service says are gone (404/410) are deleted,
     delivered ones get last_success_at. Never raises.
     """
-    if not push_enabled():
+    settings = get_settings()
+    if settings.apns_enabled:
+        try:
+            async with async_session_maker.begin() as db:
+                await apns_service.send(
+                    db, user_id, title[:TITLE_MAX_LENGTH], body[:BODY_MAX_LENGTH], _safe_url(url), tag
+                )
+        except Exception as exc:
+            logger.warning("push: notifying a member's iPhone failed (%s)", type(exc).__name__)
+    if not settings.push_enabled:
         return
     try:
         payload = _payload(title, body, url, tag)
