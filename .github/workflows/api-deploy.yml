@@ -72,7 +72,7 @@ jobs:
             override="GH_${name}"
             value="${!override:-}"
             if [ -z "${value}" ]; then
-              value="$(NAME="${name}" python3 -c 'import json, os, sys; print(json.load(sys.stdin).get(os.environ["NAME"], ""))' <<<"${secret_json}")"
+              value="$(NAME="${name}" python3 -c 'import json, os, sys; n = os.environ["NAME"]; v = json.load(sys.stdin).get(n) or ""; sys.exit(f"::error::{n} spans several lines.") if "\n" in v else print(v)' <<<"${secret_json}")"
             fi
             if [ -z "${value}" ]; then
               echo "::error::${name} is not in healall-api-${ENVIRONMENT}/app. Fill it with infra/aws/api/put-secrets.sh, then re-run."
