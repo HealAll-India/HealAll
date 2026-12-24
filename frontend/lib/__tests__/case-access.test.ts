@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import type { CaseResponse } from "@/lib/types/api";
+import { caseAccess } from "@/lib/ui/case-access";
+
+function make(overrides: Partial<CaseResponse> = {}): CaseResponse {
+  return {
+    id: "k1",
+    post: { id: "p1", title: "T", category: "urgent", urgency: "normal", city: "Pune", author_id: "author" },
+    owner: { id: "coord", name: "Asha", verification_level: 1 },
+    status: "active",
+    helper_count: 1,
+    viewer_is_helper: false,
+    closure_requested_by: null,
+    closure_requested_at: null,
+    closed_at: null,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+const member = (id: string, ...roles: string[]) => ({ id, roles: ["helper", ...roles] });
+
+describe("caseAccess", () => {
+  it.each(["active", "reopened"])("lets the author and the coordinator ask to close a case that is %s", (status) => {
+    for (const id of ["author", "coord"]) {
+      const access = caseAccess(make({ status }), member(id));
+      expect(access).toMatchObject({ canClose: true, closesDirectly: false, canOffer: false, canReopen: false });
+    }
+  });
+
+  it("gives helpers a way out, and no close or join buttons the API would refuse", () => {
+    const access = caseAccess(make({ viewer_is_helper: true }), member("h"));
+    expect(access).toMatchObject({ part: "helper", canLeave: true, canClose: false, canOffer: false, canReopen: false });
+  });
+
+  it("lets staff who aren't on the case join it", () => {
+    for (const role of ["case_verifier", "admin", "head_admin"]) {
+      expect(caseAccess(make(), member("s", role))).toMatchObject({ part: "staff", canOffer: true, canClose: true, closesDirectly: true });
+    }
+  });
+
+  it("doesn't treat moderators as staff here: the API doesn't", () => {
+    expect(caseAccess(make(), member("m", "moderator"))).toMatchObject({ canClose: false, canReopen: false });
+  });
+
+  it("leaves a pending close to staff, who can confirm it or keep the case open", () => {
+    const item = make({ status: "closure_requested" });
+    expect(caseAccess(item, member("author"))).toMatchObject({ canClose: false, canReopen: false });
+    expect(caseAccess(item, member("s", "admin"))).toMatchObject({ canClose: true, canReopen: true, canOffer: false });
+  });
+
+  it("allows only reopening, by staff, once closed", () => {
+    const item = make({ status: "closed", viewer_is_helper: true });
+    expect(caseAccess(item, member("h"))).toMatchObject({ canLeave: false, canClose: false, canReopen: false });
+    expect(caseAccess(item, member("h", "case_verifier"))).toMatchObject({ canLeave: false, canClose: false, canReopen: true });
+  });
+
+  it("offers neither joining nor leaving while the API doesn't say whether you help", () => {
+    const access = caseAccess(make({ viewer_is_helper: undefined }), member("s", "admin"));
+    expect(access).toMatchObject({ canOffer: false, canLeave: false });
+  });
+});

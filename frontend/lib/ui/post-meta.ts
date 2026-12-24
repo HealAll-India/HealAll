@@ -11,6 +11,7 @@
 import {
   CircleCheck,
   CircleDashed,
+  CircleDot,
   Clock,
   Compass,
   Droplet,
@@ -19,6 +20,7 @@ import {
   HandHelping,
   HeartHandshake,
   Info,
+  RotateCcw,
   TriangleAlert,
   Ban,
   Wrench,
@@ -112,10 +114,10 @@ export function postStatusMeta(value: string): StatusMeta {
 
 /** Case lifecycle — wire values from `CaseStatus` in app/models/case.py. */
 export const CASE_STATUS: Record<string, StatusMeta> = {
-  active:            { label: "Active",           tone: "info",    Icon: HandHelping,  description: "Helpers are working on this." },
+  active:            { label: "Active",           tone: "info",    Icon: CircleDot,    description: "Helpers are working on this." },
   closure_requested: { label: "Closing",          tone: "warning", Icon: Clock,        description: "Closure has been requested and is awaiting confirmation." },
   closed:            { label: "Closed",           tone: "neutral", Icon: CircleCheck,  description: "This case is closed." },
-  reopened:          { label: "Reopened",         tone: "info",    Icon: HandHelping,  description: "This case was reopened after closing." },
+  reopened:          { label: "Reopened",         tone: "info",    Icon: RotateCcw,    description: "This case was reopened after closing." },
 };
 
 export function caseStatusMeta(value: string): StatusMeta {

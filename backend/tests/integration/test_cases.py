@@ -256,6 +256,45 @@ async def test_add_case_helper(
 
 
 @pytest.mark.asyncio
+async def test_viewer_is_helper_follows_the_viewer(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    helper_headers: dict[str, str],
+):
+    """Only the member who is helping right now is told so, in the list and the detail."""
+    from sqlalchemy import select
+
+    from app.models.user import User as UserModel
+
+    seeker_id = await _get_seeker_user_id(db_session)
+    _post, case = await _seed_case(db_session, seeker_id)
+    url = f"/v1/cases/{case.id}"
+
+    async def seen_by(headers: dict[str, str]) -> tuple[bool, bool]:
+        detail = await client.get(url, headers=headers)
+        listing = await client.get("/v1/cases", headers=headers)
+        assert detail.status_code == listing.status_code == 200
+        row = next(item for item in listing.json()["items"] if item["id"] == str(case.id))
+        return detail.json()["viewer_is_helper"], row["viewer_is_helper"]
+
+    assert await seen_by(seeker_headers) == (False, False)
+
+    assert (await client.post(f"{url}/helpers", headers=helper_headers)).status_code == 201
+    assert await seen_by(helper_headers) == (True, True)
+    # Someone else helping doesn't make the author a helper.
+    assert await seen_by(seeker_headers) == (False, False)
+
+    # After leaving, an admin (who can still open the case) is no longer a helper.
+    result = await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000002"))
+    helper = result.scalar_one()
+    helper.roles = [*helper.roles, "admin"]
+    await db_session.commit()
+    assert (await client.delete(f"{url}/helpers/{helper.id}", headers=helper_headers)).status_code == 200
+    assert await seen_by(helper_headers) == (False, False)
+
+
+@pytest.mark.asyncio
 async def test_add_case_note(
     client: AsyncClient,
     db_session: AsyncSession,

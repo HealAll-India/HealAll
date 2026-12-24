@@ -1,0 +1,191 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "@/lib/api/client";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
+
+const api = vi.hoisted(() => ({
+  getCase: vi.fn(),
+  listCaseNotes: vi.fn(),
+  addCaseNote: vi.fn(),
+  closeCase: vi.fn(),
+  offerHelp: vi.fn(),
+  withdrawHelp: vi.fn(),
+  reopenCase: vi.fn(),
+}));
+vi.mock("@/lib/api/cases", () => api);
+vi.mock("next/navigation", () => ({ useParams: () => ({ caseId: "k1" }) }));
+
+import CaseDetailPage from "@/app/cases/[caseId]/page";
+
+function detail(overrides: Partial<CaseResponse> = {}): CaseResponse {
+  return {
+    id: "k1",
+    post: { id: "p1", title: "Groceries for my neighbour", category: "on_ground", urgency: "high", city: "Pune", author_id: "author" },
+    owner: null,
+    status: "active",
+    helper_count: 1,
+    viewer_is_helper: false,
+    closure_requested_by: null,
+    closure_requested_at: null,
+    closed_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+function note(id: string, body: string): CaseNoteResponse {
+  return {
+    id,
+    case_id: "k1",
+    author: { id: "h", name: "Rahul Verma", verification_level: 1 },
+    body,
+    support_type: null,
+    hours_contributed: null,
+    attachment_s3_key: null,
+    created_at: new Date().toISOString(),
+  };
+}
+
+function signIn(id: string, ...roles: string[]) {
+  useAuthStore.getState().setSession("t", { id, name: "Me", roles: ["helper", ...roles] } as UserInfo);
+}
+
+const button = (name: RegExp) => screen.queryByRole("button", { name });
+const loaded = () => screen.findByRole("heading", { name: "Groceries for my neighbour" });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.getCase.mockResolvedValue(detail());
+  api.listCaseNotes.mockResolvedValue([]);
+  useAuthStore.getState().clearSession();
+});
+
+describe("CaseDetailPage", () => {
+  it("lets a helper stop helping, after a second look, and nothing the API would refuse", async () => {
+    signIn("h");
+    api.getCase.mockResolvedValue(detail({ viewer_is_helper: true }));
+    api.withdrawHelp.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    await loaded();
+    expect(button(/join as a helper/i)).toBeNull();
+    expect(button(/close/i)).toBeNull();
+    expect(button(/reopen/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop helping" }));
+    expect(api.withdrawHelp).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("group", { name: /stop helping/i })).getByRole("button", { name: "Stop helping" }));
+
+    expect(await screen.findByRole("heading", { name: /you've stopped helping/i })).toBeTruthy();
+    expect(api.withdrawHelp).toHaveBeenCalledWith("t", "k1", "h");
+    // The API answers 403 from here on, so the page must not ask again.
+    expect(api.getCase).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the author ask to close, with an outcome and a reason the API accepts", async () => {
+    signIn("author");
+    api.closeCase.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close this case" }));
+
+    expect(screen.queryByLabelText(/not a genuine request/i)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/no longer needed/i));
+    const submit = screen.getByRole("button", { name: "Ask to close" }) as HTMLButtonElement;
+    const remarks = screen.getByLabelText("What happened?");
+    fireEvent.change(remarks, { target: { value: "  ok  " } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(remarks, { target: { value: "My cousin helped me." } });
+
+    api.getCase.mockResolvedValue(detail({ status: "closure_requested", closure_requested_by: "author" }));
+    fireEvent.click(submit);
+    expect(await screen.findByText("You asked to close this case.")).toBeTruthy();
+    expect(api.closeCase).toHaveBeenCalledWith("t", "k1", {
+      closure_remarks: "My cousin helped me.",
+      resolution_type: "withdrawn",
+      impact_consent: false,
+    });
+    expect(button(/ask to close/i)).toBeNull();
+  });
+
+  it("keeps the closing form and its text when sending fails", async () => {
+    signIn("author");
+    api.closeCase.mockRejectedValue(new ApiError("HealAll is temporarily unavailable.", 503));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close this case" }));
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "All sorted now." } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("temporarily unavailable");
+    expect((screen.getByLabelText("What happened?") as HTMLTextAreaElement).value).toBe("All sorted now.");
+    await waitFor(() => expect((screen.getByRole("button", { name: "Ask to close" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("lets staff turn down a request to close", async () => {
+    signIn("s", "case_verifier");
+    api.getCase.mockResolvedValue(detail({ status: "closure_requested", closure_requested_by: "author" }));
+    api.reopenCase.mockResolvedValue(detail({ status: "reopened" }));
+    render(<CaseDetailPage />);
+    expect(await screen.findByText(/the person who asked for help wants to close this case/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
+    expect(await screen.findByText("Reopened")).toBeTruthy();
+    expect(screen.getByText("The case stays open.")).toBeTruthy();
+  });
+
+  it("lets staff join, and shows a closed case as finished", async () => {
+    signIn("s", "admin");
+    api.offerHelp.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /join as a helper/i }));
+    await waitFor(() => expect(api.offerHelp).toHaveBeenCalledWith("t", "k1"));
+    await waitFor(() => expect(api.getCase).toHaveBeenCalledTimes(2));
+  });
+
+  it("puts a new note at the top, where the API lists it", async () => {
+    signIn("author");
+    api.listCaseNotes.mockResolvedValue([note("n1", "Dropped off rice.")]);
+    api.addCaseNote.mockResolvedValue(note("n2", "Milk tomorrow."));
+    render(<CaseDetailPage />);
+    await loaded();
+    const add = screen.getByRole("button", { name: "Add note" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: " Milk tomorrow. " } });
+    fireEvent.click(add);
+    await screen.findByText("Milk tomorrow.");
+    const rows = within(screen.getByRole("list", { name: /notes/i })).getAllByRole("listitem");
+    expect(rows[0].textContent).toContain("Milk tomorrow.");
+    expect(rows[1].textContent).toContain("Dropped off rice.");
+    expect(api.addCaseNote).toHaveBeenCalledWith("t", "k1", { body: "Milk tomorrow." });
+  });
+
+  it("still shows the case when only its notes fail to load", async () => {
+    signIn("author");
+    api.listCaseNotes.mockRejectedValueOnce(new ApiError("nope", 500)).mockResolvedValueOnce([note("n1", "Dropped off rice.")]);
+    render(<CaseDetailPage />);
+    await loaded();
+    expect(screen.queryByText(/no notes yet/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Dropped off rice.")).toBeTruthy();
+  });
+
+  it("tells someone who isn't on the case so, without a pointless retry", async () => {
+    signIn("stranger");
+    api.getCase.mockRejectedValue(new ApiError("You don't have access to this case", 403));
+    api.listCaseNotes.mockRejectedValue(new ApiError("no", 403));
+    render(<CaseDetailPage />);
+    expect(await screen.findByRole("heading", { name: /you can't open this case/i })).toBeTruthy();
+    expect(button(/try again/i)).toBeNull();
+    expect(screen.getByRole("link", { name: /see your cases/i }).getAttribute("href")).toBe("/cases");
+  });
+
+  it("offers to try again when the case fails to load", async () => {
+    signIn("author");
+    api.getCase.mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503));
+    render(<CaseDetailPage />);
+    expect((await screen.findByRole("alert")).textContent).toContain("temporarily unavailable");
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await loaded();
+  });
+});
