@@ -149,6 +149,7 @@ jobs:
               tests/integration/test_under_18.py
               tests/integration/test_session_refresh.py
               tests/integration/test_otp_attempt_limit.py
+              tests/integration/test_review_sign_in.py
           - shard: posts-feed
             paths: >-
               tests/integration/test_posts.py
