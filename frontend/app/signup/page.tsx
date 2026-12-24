@@ -175,7 +175,7 @@ export default function SignupPage() {
                 autoComplete="off"
                 autoFocus
               />
-              <p className="auth-hint">No code? Ask a member you know. Every member is vouched in by another.</p>
+              <p className="auth-hint">No code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</p>
             </div>
 
             <div ref={googleBtnRef} className="auth-google auth-google--stacked">
