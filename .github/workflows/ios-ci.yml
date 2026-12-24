@@ -100,7 +100,14 @@ jobs:
           mkdir -p screenshots
           xcodebuild test-without-building -project HealAll.xcodeproj -scheme HealAll \
             -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath build/tests.xcresult \
-            -parallel-testing-enabled NO 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|TEST" 
+            -parallel-testing-enabled NO 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|TEST"
+
+      - name: What was on screen when a test failed
+        if: failure()
+        working-directory: ios
+        run: |
+          grep -A 220 'SCREEN AT FAILURE' test.log | cut -c1-220 || true
+          grep -vE ' 200 OK| 201 Created' "$RUNNER_TEMP/api.log" | tail -60 || true
 
       - name: Shrink the screenshots
         if: always()

@@ -12,7 +12,9 @@ final class HealAllUITests: XCTestCase {
     }
 
     override func tearDown() {
-        if testRun?.hasSucceeded == false { snap("failed-\(name.filter { $0.isLetter || $0.isNumber })") }
+        guard testRun?.hasSucceeded == false else { return }
+        snap("failed-\(name.filter { $0.isLetter || $0.isNumber })", audited: false)
+        print("SCREEN AT FAILURE\n\(app.debugDescription)")
     }
 
     // MARK: Tests, in the order they run
@@ -127,8 +129,15 @@ final class HealAllUITests: XCTestCase {
             "aps": ["alert": ["title": "New message", "body": "Ravi sent you a message"], "sound": "default"],
             "url": "/messages",
         ])
-        let banner = springboard.otherElements["NotificationShortLookView"].firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Ravi sent you a message'")).firstMatch
+        if !banner.waitForExistence(timeout: 10) {
+            // A slow machine can miss the banner. It is still in Notification Center.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+        }
+        if !banner.waitForExistence(timeout: 10) { print("SCREEN AT FAILURE\n\(springboard.debugDescription)") }
+        XCTAssertTrue(banner.exists, "The notification never arrived")
         snap("50-notification", of: XCUIScreen.main)
         banner.tap()
         XCTAssertTrue(app.navigationBars["Messages"].waitForExistence(timeout: 15))
@@ -143,7 +152,7 @@ final class HealAllUITests: XCTestCase {
         type("Kabir Sen", into: app.textFields["Full name"])
         type(email, into: app.textFields["Email"])
         type("9\(String(Int(Date.now.timeIntervalSince1970)).suffix(9))", into: app.textFields["Mobile number"])
-        app.swipeUp()
+        scroll(to: app.buttons["city-row"])
         pickCity("Kolkata")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Age'")).firstMatch.tap()
         app.buttons["25-34"].tap()
@@ -224,7 +233,8 @@ final class HealAllUITests: XCTestCase {
         app.buttons["Choose from your photos"].tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20))
-        photo.tap()
+        // The picker is another process, which reports its photos as not tappable.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Change your photo"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 4)
         XCTAssertFalse(text(containing: "couldn't").exists)
@@ -270,7 +280,11 @@ final class HealAllUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<20 where !(element.exists && element.isHittable) {
+            // A short drag, so nothing is scrolled past, that starts above the keyboard.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        }
         XCTAssertTrue(element.exists && element.isHittable, "Couldn't scroll to \(element)")
     }
 
@@ -299,7 +313,14 @@ final class HealAllUITests: XCTestCase {
         return try result.get()
     }
 
-    private func snap(_ name: String, of screen: XCUIScreenshotProviding? = nil) {
+    /// Runs Apple's accessibility audit on the screen, then saves a picture of it.
+    private func snap(_ name: String, of screen: XCUIScreenshotProviding? = nil, audited: Bool = true) {
+        if screen == nil, audited {
+            try? app.performAccessibilityAudit { issue in
+                print("TEST AUDIT \(name): \(issue.compactDescription) | \(issue.element?.debugDescription.prefix(160) ?? "")")
+                return true
+            }
+        }
         let shot = (screen ?? app).screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name

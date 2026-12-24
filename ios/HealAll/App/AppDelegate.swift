@@ -48,9 +48,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 /// Handles the "Ask for help" and "Messages" Home Screen quick actions.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
-    func windowScene(_ scene: UIWindowScene, performActionFor item: UIApplicationShortcutItem) async -> Bool {
+    func windowScene(
+        _ scene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
         Self.open(item)
-        return true
+        completionHandler(true)
     }
 
     static func open(_ item: UIApplicationShortcutItem) {
