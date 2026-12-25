@@ -31,6 +31,12 @@
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--border-strong, #e5e7eb);
+  /* Leaflet gives its panes and zoom buttons z-index 400 to 1000. Keep them
+     inside the map so they never cover the sticky "Send for approval" and
+     "I can help" bars on phones. */
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
 }
 .map-picker-loading {
   display: grid;

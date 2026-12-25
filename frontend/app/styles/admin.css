@@ -271,3 +271,19 @@ a.attention-tile:hover { box-shadow: var(--shadow-card-hover); }
 @media (max-width: 480px) {
   .queue-card__actions button { flex: 1 1 100%; }
 }
+
+/* ── Invites ── */
+.mod-tone--success { background: var(--primary-soft); color: var(--primary-ink); }
+.invite-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.invite-form label { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-small); font-weight: var(--fw-bold); }
+.invite-form input { width: 160px; }
+.invite-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.invite-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--divider); }
+.invite-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.invite-card__code { font-size: 15px; font-weight: var(--fw-bold); letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.invite-card__meta { margin: 0; font-size: var(--fs-small); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.invite-card__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .invite-form input { width: 100%; }
+  .invite-form label, .invite-form button { flex: 1 1 100%; }
+}

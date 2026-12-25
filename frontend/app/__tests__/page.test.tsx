@@ -513,3 +513,16 @@ describe("CSS module import removal", () => {
     expect(cards.length).toBeGreaterThanOrEqual(2);
   });
 });
+// ---------------------------------------------------------------------------
+// Invite copy matches who can create invites today (admins only)
+// ---------------------------------------------------------------------------
+
+describe("Invite copy", () => {
+  beforeEach(() => renderPage());
+
+  it("points people without a code to the HealAll team, not to members", () => {
+    expect(screen.queryByText(/Ask an existing member/i)).not.toBeInTheDocument();
+    const link = screen.getAllByRole("link", { name: "hello@healallindia.com" })[0];
+    expect(link).toHaveAttribute("href", "mailto:hello@healallindia.com");
+  });
+});
