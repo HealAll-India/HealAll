@@ -136,6 +136,7 @@ jobs:
             paths: >-
               tests/test_google_auth.py
               tests/test_rate_limits.py
+              tests/test_msg91_otp.py
               tests/test_auth_identifiers.py
               tests/test_security_tokens.py
               tests/test_age_limit.py
