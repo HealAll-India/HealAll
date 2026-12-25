@@ -2,7 +2,8 @@ name: api-deploy
 
 # Ships the API to AWS Lambda (stack healall-api-prod, Mumbai) on every merge
 # to main that touches the backend. Uses a short-lived OIDC role, no AWS keys.
-# Off until the repo variable API_DEPLOY_ENABLED is "true".
+# On by default; set the repo variable API_DEPLOY_ENABLED to "false" to pause it.
+# It stops before building anything if the app secret has not been filled yet.
 # One-time setup: infra/aws/bootstrap/README.md.
 
 on:
@@ -29,18 +30,17 @@ concurrency:
 
 jobs:
   deploy:
-    if: vars.API_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    if: vars.API_DEPLOY_ENABLED != 'false' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       AWS_REGION: ap-south-1
       ENVIRONMENT: prod
       SKIP_MIGRATIONS: ${{ inputs.skip_migrations && '1' || '0' }}
-      # Only what migrations need. The function's own secrets live in Secrets
-      # Manager (infra/aws/api/put-secrets.sh), not in GitHub.
-      APP_SECRET_KEY: ${{ secrets.APP_SECRET_KEY }}
-      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # APP_SECRET_KEY, JWT_SECRET_KEY and DATABASE_URL (what migrations need)
+      # come from the app secret in Secrets Manager, set by
+      # infra/aws/api/put-secrets.sh, so they live in one place. See the
+      # "Read migration settings" step.
       # Lets the smoke test through the Cloudflare-only check once it is on.
       ORIGIN_VERIFY_SECRET: ${{ secrets.ORIGIN_VERIFY_SECRET }}
       MSG91_TEMPLATE_ID_OTP: ${{ secrets.MSG91_TEMPLATE_ID_OTP }}
@@ -56,6 +56,42 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_API_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
+
+      # Masked in the log. Any of the three set as a GitHub secret wins, for a
+      # one-off override; the rest come from the app secret, which is only read
+      # when it is needed. Python, because $(...) in bash drops trailing newlines.
+      - name: Read migration settings from the app secret
+        env:
+          GH_APP_SECRET_KEY: ${{ secrets.APP_SECRET_KEY }}
+          GH_JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          GH_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        shell: python
+        run: |
+          import json, os, secrets, subprocess, sys
+
+          secret_id = f"healall-api-{os.environ['ENVIRONMENT']}/app"
+          names = ("APP_SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL")
+          values = {name: os.environ.get(f"GH_{name}", "") for name in names}
+
+          if not all(values.values()):
+              read = ["aws", "secretsmanager", "get-secret-value", "--secret-id", secret_id,
+                      "--query", "SecretString", "--output", "text"]
+              result = subprocess.run(read, stdout=subprocess.PIPE, text=True)
+              if result.returncode != 0:
+                  sys.exit(f"::error::Could not read {secret_id}.")
+              app_secret = json.loads(result.stdout)
+              values = {name: value or app_secret.get(name) or "" for name, value in values.items()}
+
+          for name, value in values.items():
+              if not value:
+                  sys.exit(f"::error::{name} is not in {secret_id}. Fill it with infra/aws/api/put-secrets.sh, then re-run.")
+              # The runner decodes these three in commands, so encode them first or
+              # it masks a different string. It masks each line of a value too.
+              mask = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::add-mask::{mask}", flush=True)
+              delimiter = f"EOF_{secrets.token_hex(16)}"
+              with open(os.environ["GITHUB_ENV"], "a", newline="") as env_file:
+                  env_file.write(f"{name}<<{delimiter}\n{value}\n{delimiter}\n")
 
       - name: Validate template
         run: aws cloudformation validate-template --template-body file://infra/aws/api/healall-api.yml >/dev/null
