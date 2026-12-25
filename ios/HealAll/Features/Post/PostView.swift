@@ -122,12 +122,12 @@ struct PostView: View {
                     .padding(.vertical, 10)
                     .background(Theme.sunken, in: .rect(cornerRadius: 20))
                     .accessibilityIdentifier("comment")
-                if !draft.trimmed.isEmpty {
-                    AsyncButton { await comment() } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
-                    }
-                    .accessibilityLabel("Post comment")
+                // Always there, so the field never resizes while someone types.
+                AsyncButton { await comment() } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
                 }
+                .disabled(draft.trimmed.isEmpty)
+                .accessibilityLabel("Post comment")
             }
             if !isMine(post) && !commenting && post.status == "active" {
                 AsyncButton { await offer(post) } label: {

@@ -12,7 +12,7 @@ final class HealAllUITests: XCTestCase {
     }
 
     override func tearDown() {
-        guard testRun?.hasSucceeded == false else { return }
+        guard let testRun, testRun.totalFailureCount > 0 else { return }
         snap("failed-\(name.filter { $0.isLetter || $0.isNumber })", audited: false)
         print("SCREEN AT FAILURE\n\(app.debugDescription)")
     }
@@ -225,7 +225,8 @@ final class HealAllUITests: XCTestCase {
             code = try? helper("code?email=\(email)")
             if code == nil { Thread.sleep(forTimeInterval: 0.5) }
         }
-        type(try XCTUnwrap(code, "No sign-in code was sent to \(email)"), into: field)
+        field.tap()
+        field.typeText(try XCTUnwrap(code, "No sign-in code was sent to \(email)")) // The sixth digit submits it.
     }
 
     private func changePhoto() throws {
@@ -270,6 +271,10 @@ final class HealAllUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 5), "No field to type \(text) into")
         target.tap()
         target.typeText(text)
+        let arrived = expectation(
+            for: NSPredicate { field, _ in ((field as? XCUIElement)?.value as? String)?.contains(text) == true },
+            evaluatedWith: target)
+        wait(for: [arrived], timeout: 10)
     }
 
     /// Taps the switch itself: a tap on its label doesn't change it.

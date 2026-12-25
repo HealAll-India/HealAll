@@ -98,6 +98,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p screenshots
+          # Skip the keyboard's first-use tip, which covers the keys.
+          xcrun simctl spawn "$DEVICE" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true
           xcodebuild test-without-building -project HealAll.xcodeproj -scheme HealAll \
             -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath build/tests.xcresult \
             -parallel-testing-enabled NO 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|TEST"
