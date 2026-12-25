@@ -46,7 +46,7 @@ private struct CaseLine: View {
         let status = StatusMeta.helpCase(item.status)
         HStack {
             Label(status.label, systemImage: status.icon).labelStyle(TightLabelStyle()).foregroundStyle(status.tint)
-            Text(Format.plural(item.helperCount, "helper")).foregroundStyle(.secondary)
+            Text(Format.plural(item.helperCount, "helper")).foregroundStyle(Theme.muted)
         }
         .font(.footnote)
     }
@@ -84,7 +84,7 @@ struct CaseView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.post.title).font(.headline)
                     CaseLine(item: item)
-                    Text(StatusMeta.helpCase(item.status).detail).font(.footnote).foregroundStyle(.secondary)
+                    Text(StatusMeta.helpCase(item.status).detail).font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
             if let owner = item.owner { LabeledContent("Looked after by", value: owner.name) }
@@ -100,7 +100,7 @@ struct CaseView: View {
                     Text(note.body)
                     Text("\(note.author.name), \(Format.relative(note.createdAt))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             HStack {

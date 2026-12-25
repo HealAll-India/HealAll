@@ -50,7 +50,7 @@ struct InboxView: View {
                     Text(request.fromMember.name).font(.headline)
                     Text(request.postTitle.map { "Wants to help with \u{201C}\($0)\u{201D}" } ?? "Wants to talk with you")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             HStack {
@@ -80,9 +80,9 @@ struct InboxView: View {
                         Spacer()
                         Text(Format.relative(conversation.lastMessage?.createdAt ?? conversation.createdAt))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
-                    Text(preview(conversation)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text(preview(conversation)).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(2)
                 }
             }
             .padding(.vertical, 4)

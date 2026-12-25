@@ -19,7 +19,7 @@ struct VerifyView: View {
             LazyVStack(spacing: 14) {
                 Text("A request goes live once \(queue.value?.threshold ?? 3) verified members approve it. Check that it's real, clear and safe.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let message { Notice(text: message, icon: "checkmark.circle.fill", tint: Theme.primary) }
                 ErrorNotice(text: error)
@@ -68,11 +68,11 @@ struct VerifyView: View {
                 UrgencyBadge(urgency: item.urgency)
                 CategoryBadge(category: item.category)
                 Spacer()
-                Text(Format.relative(item.submittedAt)).font(.caption).foregroundStyle(.secondary)
+                Text(Format.relative(item.submittedAt)).font(.caption).foregroundStyle(Theme.muted)
             }
             Text(item.title).font(.headline)
             Text(item.description).font(.subheadline)
-            Label(item.city, systemImage: "mappin.and.ellipse").font(.footnote).foregroundStyle(.secondary)
+            Label(item.city, systemImage: "mappin.and.ellipse").font(.footnote).foregroundStyle(Theme.muted)
             HStack {
                 NavigationLink(value: Route.member(item.author.id)) {
                     HStack {
@@ -84,7 +84,7 @@ struct VerifyView: View {
                 Spacer()
                 Text("\(item.votes.approve) of \(item.votes.threshold) approvals")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
             AsyncButton { await vote(item, "approve", reason: nil) } label: { Label("Approve", systemImage: "checkmark") }
                 .buttonStyle(.healPrimary)

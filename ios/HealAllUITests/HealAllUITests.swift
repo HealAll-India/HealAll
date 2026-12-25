@@ -316,9 +316,11 @@ final class HealAllUITests: XCTestCase {
     /// Runs Apple's accessibility audit on the screen, then saves a picture of it.
     private func snap(_ name: String, of screen: XCUIScreenshotProviding? = nil, audited: Bool = true) {
         if screen == nil, audited {
-            try? app.performAccessibilityAudit { issue in
+            // Only the checks that leave the screen as it is: the text-size ones resize and scroll it.
+            try? app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .trait]) { issue in
                 print("TEST AUDIT \(name): \(issue.compactDescription) | \(issue.element?.debugDescription.prefix(160) ?? "")")
-                return true
+                // Contrast is judged through glass bars and scrolled-under text, so it is reported, not failed.
+                return issue.auditType == .contrast
             }
         }
         let shot = (screen ?? app).screenshot()

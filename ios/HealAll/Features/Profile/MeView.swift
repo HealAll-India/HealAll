@@ -95,7 +95,7 @@ struct MeView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(profile.name).font(.title3.weight(.semibold))
                     VerifiedBadge(level: profile.verificationLevel)
-                    Text(profile.city).font(.subheadline).foregroundStyle(.secondary)
+                    Text(profile.city).font(.subheadline).foregroundStyle(Theme.muted)
                 }
             }
             .padding(.vertical, 6)

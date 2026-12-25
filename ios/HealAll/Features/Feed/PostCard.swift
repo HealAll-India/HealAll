@@ -10,29 +10,45 @@ struct PostCard: View {
                 UrgencyBadge(urgency: post.urgency)
                 CategoryBadge(category: post.category)
                 Spacer()
-                Text(Format.relative(post.createdAt)).font(.caption).foregroundStyle(.secondary)
+                Text(Format.relative(post.createdAt)).font(.caption).foregroundStyle(Theme.muted)
             }
             Text(post.title).font(.headline).foregroundStyle(.primary).multilineTextAlignment(.leading)
             Text(post.description)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
-            HStack(spacing: 8) {
-                Avatar(name: post.author.name, size: 26)
-                Text(post.author.name).font(.footnote.weight(.medium)).lineLimit(1)
-                Spacer(minLength: 8)
-                Label(post.city, systemImage: "mappin.and.ellipse")
-                    .labelStyle(TightLabelStyle())
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            // Side by side, or stacked when the text is too large for that.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    author
+                    Spacer(minLength: 8)
+                    city
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    author
+                    city
+                }
             }
         }
         .card()
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("post-card")
+    }
+
+    private var author: some View {
+        HStack(spacing: 8) {
+            Avatar(name: post.author.name, size: 26)
+            Text(post.author.name).font(.footnote.weight(.medium))
+        }
+    }
+
+    private var city: some View {
+        Label(post.city, systemImage: "mappin.and.ellipse")
+            .labelStyle(TightLabelStyle())
+            .font(.footnote)
+            .foregroundStyle(Theme.muted)
     }
 }
 
@@ -52,11 +68,11 @@ struct PostHeader: View {
                 UrgencyBadge(urgency: urgency)
                 CategoryBadge(category: category)
                 Spacer()
-                Text(Format.relative(date)).font(.caption).foregroundStyle(.secondary)
+                Text(Format.relative(date)).font(.caption).foregroundStyle(Theme.muted)
             }
             Text(title).font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
             Text(text).font(.body).textSelection(.enabled)
-            Label(city, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(.secondary)
+            Label(city, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(Theme.muted)
             Divider()
             HStack(spacing: 10) {
                 Avatar(name: author.name)

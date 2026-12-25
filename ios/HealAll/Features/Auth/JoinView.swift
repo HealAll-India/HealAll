@@ -31,7 +31,7 @@ struct JoinView: View {
                 } header: {
                     Text("Invite code")
                 } footer: {
-                    Text("No code? Ask a member you know. Every member is vouched for by another.")
+                    Text("No code? Ask the HealAll team at \(AppConfig.supportEmail).")
                 }
                 Section("About you") {
                     TextField("Full name", text: $form.name).textContentType(.name)

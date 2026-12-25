@@ -35,7 +35,7 @@ struct MemberView: View {
                 Avatar(name: profile.name, url: profile.avatarUrl, size: 96)
                 Text(profile.name).font(.system(.title2, design: .serif, weight: .semibold))
                 VerifiedBadge(level: profile.verificationLevel)
-                if let city = profile.city { Text(city).font(.subheadline).foregroundStyle(.secondary) }
+                if let city = profile.city { Text(city).font(.subheadline).foregroundStyle(Theme.muted) }
                 if let bio = profile.bio?.nilIfEmpty { Text(bio).multilineTextAlignment(.center) }
                 if !profile.skills.isEmpty { SkillTags(skills: profile.skills) }
             }
@@ -103,7 +103,7 @@ struct MyRequestsView: View {
                                 Label(status.label, systemImage: status.icon)
                                     .labelStyle(TightLabelStyle())
                                     .foregroundStyle(status.tint)
-                                Text(Format.relative(post.createdAt)).foregroundStyle(.secondary)
+                                Text(Format.relative(post.createdAt)).foregroundStyle(Theme.muted)
                             }
                             .font(.footnote)
                         }

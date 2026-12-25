@@ -8,6 +8,9 @@ enum Theme {
     static let sunken = dynamic(0xF4F1EA, 0x262A25)
     static let border = dynamic(0xE8E4DA, 0x343932)
 
+    /// Supporting text. The system's grey is too faint for small print.
+    static let muted = dynamic(0x484D45, 0xB6BCB2)
+
     static let primary = dynamic(0x15803D, 0x4ADE80)
     /// Behind white text, so it stays dark in both appearances.
     static let primaryFill = dynamic(0x15803D, 0x15803D)

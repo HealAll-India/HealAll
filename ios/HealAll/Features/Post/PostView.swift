@@ -83,7 +83,7 @@ struct PostView: View {
             if let commentsError {
                 ErrorNotice(text: commentsError)
             } else if visibleComments.isEmpty {
-                Text("No comments yet. Ask a question or share a lead.").font(.subheadline).foregroundStyle(.secondary)
+                Text("No comments yet. Ask a question or share a lead.").font(.subheadline).foregroundStyle(Theme.muted)
             }
             ForEach(visibleComments) { comment in
                 CommentRow(comment: comment).contextMenu { commentMenu(comment) }
@@ -139,7 +139,7 @@ struct PostView: View {
                 if offered {
                     Text("You can chat as soon as \(post.author.name.firstWord) accepts.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -243,7 +243,7 @@ struct CommentRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(comment.author.name).font(.subheadline.weight(.semibold))
-                    Text(Format.relative(comment.createdAt)).font(.caption).foregroundStyle(.secondary)
+                    Text(Format.relative(comment.createdAt)).font(.caption).foregroundStyle(Theme.muted)
                 }
                 Text(comment.body).font(.subheadline)
             }
@@ -271,11 +271,11 @@ private struct PostLocation: View {
                 if let address = post.address { Text(address).font(.subheadline) }
                 Text([post.city, post.pincode].compactMap { $0 }.joined(separator: ", "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                 if !post.showsExactLocation {
                     Text("Approximate area. The exact address goes only to the people on the case.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
                 if let coordinate { map(coordinate) }
             }

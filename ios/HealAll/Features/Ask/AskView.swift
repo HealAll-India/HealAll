@@ -124,7 +124,7 @@ struct PostFields: View {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: meta.icon).font(.title3).foregroundStyle(meta.tint)
                 Text(meta.label).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Text(meta.hint).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                Text(meta.hint).font(.caption).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
             .padding(12)

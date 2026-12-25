@@ -37,7 +37,7 @@ struct CityRow: View {
             HStack {
                 Text("City").foregroundStyle(.primary)
                 Spacer()
-                Text(city.nilIfEmpty ?? "Choose").foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                Text(city.nilIfEmpty ?? "Choose").foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.tertiary)
             }
         }

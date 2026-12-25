@@ -37,8 +37,12 @@ struct VerifiedBadge: View {
                     .labelStyle(TightLabelStyle())
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.primary)
+                    // A full-size tap target around a small badge, without moving its neighbours.
+                    .padding(.vertical, 15)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .padding(.vertical, -15)
             .alert(level == 1 ? "Verified" : "ID verified", isPresented: $explaining) {
             } message: {
                 Text(level == 1
@@ -94,7 +98,7 @@ struct CrisisNote: View {
             .tint(Theme.danger)
             Text("Tele-MANAS is India's free counselling line, open all day and night.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

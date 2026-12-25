@@ -93,7 +93,7 @@ struct FeedView: View {
                 Text("\(Format.plural(session.voteCount, "request")) \(session.voteCount == 1 ? "needs" : "need") your vote")
                     .font(.subheadline.weight(.medium))
                 Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.muted)
             }
             .padding(14)
             .background(Theme.primarySoft, in: .rect(cornerRadius: 14))

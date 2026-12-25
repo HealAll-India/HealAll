@@ -51,7 +51,7 @@ struct GuestHome: View {
                 .font(.system(.title2, design: .serif, weight: .semibold))
             Text("Ask for help, or give some. Every request is checked by members before it shows here.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
         }
         .card()
     }

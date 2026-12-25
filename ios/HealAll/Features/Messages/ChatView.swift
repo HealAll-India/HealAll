@@ -30,7 +30,7 @@ struct ChatView: View {
                 case .loaded(let all) where all.isEmpty:
                     Text("Say hello. Only the two of you can read this chat.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .padding(40)
                 case .loaded(let all):
                     ForEach(Array(all.enumerated()), id: \.element.id) { index, message in
@@ -38,7 +38,7 @@ struct ChatView: View {
                             message.createdAt, inSameDayAs: all[index - 1].createdAt) {
                             Text(Format.day(message.createdAt))
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .padding(.vertical, 10)
                         }
                         bubble(message)
@@ -86,7 +86,7 @@ struct ChatView: View {
                             }
                         }
                     }
-                Text(message.createdAt, style: .time).font(.caption2).foregroundStyle(.secondary)
+                Text(message.createdAt, style: .time).font(.caption2).foregroundStyle(Theme.muted)
             }
             if !mine { Spacer(minLength: 60) }
         }
