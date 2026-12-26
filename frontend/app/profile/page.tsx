@@ -6,6 +6,7 @@ import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "luci
 
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
+import { BlockedMembersCard } from "@/components/profile/blocked-members-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { Avatar } from "@/components/ui/avatar";
@@ -356,6 +357,8 @@ export default function ProfilePage() {
           </section>
 
           <NotificationsCard />
+
+          <BlockedMembersCard token={token} />
 
           <nav className="card prof-links" aria-label="About HealAll">
             <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>

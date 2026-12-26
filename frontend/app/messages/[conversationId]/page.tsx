@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, CircleAlert, Lock, SendHorizontal } from "lucide-react";
+import { Ban, ChevronLeft, CircleAlert, Lock, SendHorizontal } from "lucide-react";
 
+import { MemberSafety } from "@/components/messages/member-safety";
 import { MessageList } from "@/components/messages/message-list";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { Avatar } from "@/components/ui/avatar";
@@ -52,6 +53,7 @@ function Thread({ token, conversationId, myId }: ThreadProps) {
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [blockedNow, setBlockedNow] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -127,6 +129,7 @@ function Thread({ token, conversationId, myId }: ThreadProps) {
 
   const name = conversation?.other_member?.name ?? "HealAll member";
   const ended = Boolean(conversation?.ended_at);
+  const otherId = conversation?.other_member?.id;
 
   return (
     <main className="thread">
@@ -141,6 +144,9 @@ function Thread({ token, conversationId, myId }: ThreadProps) {
               <h1 className="thread__name">{name}</h1>
               {ended ? <p className="thread__meta">Conversation ended</p> : null}
             </div>
+            {otherId && !blockedNow ? (
+              <MemberSafety token={token} memberId={otherId} name={name} onBlocked={() => setBlockedNow(true)} />
+            ) : null}
           </>
         ) : (
           <span className="thread__who" aria-hidden="true">
@@ -188,7 +194,12 @@ function Thread({ token, conversationId, myId }: ThreadProps) {
         {messages.length > 0 ? <MessageList messages={messages} myId={myId} otherName={name} /> : null}
       </div>
 
-      {conversation && ended ? (
+      {conversation && blockedNow ? (
+        <p className="thread__ended" role="status">
+          <Ban size={16} aria-hidden="true" />
+          You blocked {name}. You can unblock them from your profile.
+        </p>
+      ) : conversation && ended ? (
         <p className="thread__ended">
           <Lock size={16} aria-hidden="true" />
           This conversation has ended. You can still read it.
