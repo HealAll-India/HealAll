@@ -59,17 +59,16 @@ def check_schema() -> None:
             print("     differs in:", sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))[:40])
 
 
-def check_answers() -> None:
-    for _ in range(3):
-        status, body, seconds = call("GET", "/health")
-        expect("health", status == 200, f"HTTP {status} in {seconds:.1f} s")
-
+def check_public_feed() -> None:
     status, feed, seconds = call("GET", "/v1/public/posts?page=1")
     fields = {"items", "page", "total", "has_next"}
     good = status == 200 and isinstance(feed, dict) and fields <= feed.keys()
     expect("public requests", good, f"HTTP {status} in {seconds:.1f} s")
     if good:
         print(f"     {len(feed['items'])} on the first page, {feed['total']} in all")
+        if not feed["items"]:
+            print("note fields: no open requests, so there is nothing to check them on")
+            return
         needed = {"id", "title", "description", "category", "urgency", "city", "status", "author", "created_at"}
         author = {"id", "name", "verification_level"}
         whole = all(needed <= post.keys() and author <= post["author"].keys() for post in feed["items"])
@@ -78,6 +77,8 @@ def check_answers() -> None:
         leaked = {key for post in feed["items"] for key in private & (post.keys() | post["author"].keys())}
         expect("private fields", not leaked, "none shown to visitors" if not leaked else f"shown: {sorted(leaked)}")
 
+
+def check_refusals() -> None:
     # Every refusal has to carry the error format the app reads its messages from.
     for name, method, path, body, token, wanted in [
         ("feed without signing in", "GET", "/v1/feed", None, None, {401, 403}),
@@ -93,7 +94,11 @@ def check_answers() -> None:
         expect(name, status in wanted and readable, f"HTTP {status}, {'readable' if readable else 'NO readable'} message")
 
 
+for _ in range(3):
+    http, _, took = call("GET", "/health")
+    expect("health", http == 200, f"HTTP {http} in {took:.1f} s")
 check_schema()
-check_answers()
+check_public_feed()
+check_refusals()
 print(f"\n{len(problems)} problem(s): {problems}" if problems else "\nEverything matches.")
 sys.exit(bool(problems))
