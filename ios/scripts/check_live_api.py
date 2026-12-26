@@ -68,6 +68,7 @@ def check_public_feed() -> None:
         print(f"     {len(feed['items'])} on the first page, {feed['total']} in all")
         if not feed["items"]:
             print("note fields: no open requests, so there is nothing to check them on")
+            print("note the site's public totals:", call("GET", "/v1/public/stats")[1])
             return
         needed = {"id", "title", "description", "category", "urgency", "city", "status", "author", "created_at"}
         author = {"id", "name", "verification_level"}
