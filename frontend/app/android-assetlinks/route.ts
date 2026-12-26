@@ -1,10 +1,10 @@
-import { buildAssetLinks, DEFAULT_ANDROID_PACKAGE, parseFingerprints } from "@/lib/android/asset-links";
+import { allFingerprints, buildAssetLinks, DEFAULT_ANDROID_PACKAGE } from "@/lib/android/asset-links";
 
 // Served at /.well-known/assetlinks.json through a rewrite in next.config.ts.
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  const fingerprints = parseFingerprints(process.env.ANDROID_SHA256_CERT_FINGERPRINTS);
+  const fingerprints = allFingerprints(process.env.ANDROID_SHA256_CERT_FINGERPRINTS);
   if (fingerprints.length === 0) {
     return new Response("Not found", { status: 404 });
   }
