@@ -37,7 +37,7 @@ pywebpush>=2.0.3
 
 # Observability
 structlog>=24.4.0
-sentry-sdk[fastapi]>=2.18.0
+sentry-sdk[fastapi]>=2.18.0,<3
 
 # HTTP, auth and observability (also in pyproject.toml)
 slowapi>=0.1.9
