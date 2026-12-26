@@ -139,3 +139,8 @@ button.prof-avatar__edit:disabled { cursor: progress; opacity: 0.8; }
 .delete-account__open { width: fit-content; }
 .delete-account__actions { gap: 8px; }
 .prof-page .notif-card { margin-bottom: 0; }
+
+/* Blocked members */
+.prof-blocked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.prof-blocked__row { display: flex; align-items: center; gap: 12px; }
+.prof-blocked__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium, 500); }

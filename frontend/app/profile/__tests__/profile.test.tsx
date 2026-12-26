@@ -16,6 +16,9 @@ const users = vi.hoisted(() => ({
   updatePrivacy: vi.fn(),
   addSkill: vi.fn(),
   deleteMyAccount: vi.fn(),
+  listBlockedUsers: vi.fn(async () => []),
+  getPublicProfile: vi.fn(),
+  unblockUser: vi.fn(),
 }));
 vi.mock("@/lib/api/users", () => users);
 
