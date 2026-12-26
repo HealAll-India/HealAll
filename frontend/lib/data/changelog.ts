@@ -30,7 +30,10 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Joining now asks you to confirm that you're 18 or over and agree to the Terms and Community guidelines." },
       { tag: "fix", text: "HealAll is back online after the move to our new servers in Mumbai." },
       { tag: "fix", text: "Google sign-in now works on slow connections, including in the Android app." },
-      { tag: "fix", text: "The home page and the sign-up page no longer scroll sideways on phones." }
+      { tag: "feature", text: "Redesigned invite and case pages for staff, matching the rest of the staff tools." },
+      { tag: "fix", text: "The home page and the sign-up page no longer scroll sideways on phones." },
+      { tag: "fix", text: "The map on the Ask form no longer slides over the top bar when you scroll." },
+      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." }
     ]
   },
   {
