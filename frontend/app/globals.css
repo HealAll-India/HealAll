@@ -224,6 +224,9 @@
 }
 .pdf-scroll__rail::-webkit-scrollbar { display: none; }
 .pdf-page {
+  /* Contains the cards' screen-reader text; without it that text sits
+     outside the scroller and makes the whole page scroll sideways. */
+  position: relative;
   flex: 0 0 220px; height: 290px; border-radius: 12px;
   background: #fff; border: 1px solid var(--border, #e5e7eb);
   box-shadow: 0 2px 8px rgba(0,0,0,.06);
