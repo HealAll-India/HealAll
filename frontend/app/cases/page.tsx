@@ -2,78 +2,56 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, CircleAlert, FolderOpen, HandHelping, MapPin, RefreshCw } from "lucide-react";
+import { CircleAlert, RefreshCw, Users } from "lucide-react";
 
-import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
+import { CaseCard } from "@/components/cases/case-card";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { listCases } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
-import { plural } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseResponse } from "@/lib/types/api";
-import { caseStatusMeta } from "@/lib/ui/post-meta";
 
 const PER_PAGE = 20;
 
-function CaseCard({ item, meId }: { item: CaseResponse; meId?: string }) {
-  const status = caseStatusMeta(item.status);
-  const StatusIcon = status.Icon;
-  const mine = meId !== undefined && item.owner?.id === meId;
-  return (
-    <li>
-      <Link href={`/cases/${item.id}`} className="case-row">
-        <span className="case-row__main">
-          <span className="case-row__badges">
-            <span className={`mod-badge mod-tone--${status.tone}`}>
-              <StatusIcon size={14} aria-hidden="true" />
-              {status.label}
-            </span>
-            <CategoryBadge category={item.post.category} />
-            <UrgencyBadge urgency={item.post.urgency} />
-          </span>
-          <span className="case-row__title">{item.post.title}</span>
-          <span className="case-row__meta">
-            <span>
-              <MapPin size={14} aria-hidden="true" /> {item.post.city}
-            </span>
-            <span>
-              <HandHelping size={14} aria-hidden="true" /> {item.helper_count} {plural(item.helper_count, "helper")}
-            </span>
-            <span>{mine ? "Your request" : item.owner ? `Asked by ${item.owner.name}` : null}</span>
-          </span>
-        </span>
-        <ChevronRight className="case-row__chevron" size={20} aria-hidden="true" />
-      </Link>
-    </li>
-  );
+/** What the list holds for these roles, as `list_cases_for_user` picks it. */
+function subtitleFor(roles: string[]): string {
+  if (roles.includes("admin") || roles.includes("head_admin")) return "Every approved request. You see them all as an admin.";
+  if (roles.includes("case_verifier")) return "Approved requests you asked for, are helping with, or verified.";
+  return "Approved requests you asked for or are helping with.";
+}
+
+interface Loaded {
+  items: CaseResponse[];
+  page: number;
+  hasNext: boolean;
 }
 
 export default function CasesPage() {
   const hydrated = useHydrated();
   const token = useAuthStore((s) => s.accessToken);
-  const meId = useAuthStore((s) => s.user?.id);
+  const user = useAuthStore((s) => s.user);
 
-  const [items, setItems] = useState<CaseResponse[] | null>(null);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasNext, setHasNext] = useState(false);
+  // null until the first page has loaded.
+  const [data, setData] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(
-    async (nextPage: number) => {
+  const loadPage = useCallback(
+    async (page: number) => {
       if (!token) return;
-      setError(null);
       try {
-        const res = await listCases(token, nextPage, PER_PAGE);
-        setItems((prev) => (nextPage === 1 || !prev ? res.items : [...prev, ...res.items]));
-        setTotal(res.total);
-        setHasNext(res.has_next);
-        setPage(nextPage);
+        const res = await listCases(token, page, PER_PAGE);
+        setError(null);
+        setData((prev) => {
+          if (page === 1 || prev === null) return { items: res.items, page, hasNext: res.has_next };
+          // A case that moved between pages while reading must not show twice.
+          const seen = new Set(prev.items.map((c) => c.id));
+          return { items: [...prev.items, ...res.items.filter((c) => !seen.has(c.id))], page, hasNext: res.has_next };
+        });
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "We couldn't load your cases.");
       }
@@ -82,28 +60,37 @@ export default function CasesPage() {
   );
 
   useEffect(() => {
-    // Initial fetch; load() sets state after the request resolves.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (token) void load(1);
-  }, [token, load]);
+    void loadPage(1);
+  }, [loadPage]);
 
-  if (!hydrated) return null;
-  if (!token) return <AuthRequired />;
-
-  function refresh() {
-    setItems(null);
-    void load(1);
+  async function loadMore() {
+    if (!data || loadingMore) return;
+    setLoadingMore(true);
+    await loadPage(data.page + 1);
+    setLoadingMore(false);
   }
 
+  function retry() {
+    setError(null);
+    if (data) void loadMore();
+    else void loadPage(1);
+  }
+
+  function refresh() {
+    setError(null);
+    setData(null);
+    void loadPage(1);
+  }
+
+  if (!hydrated) return null;
+  if (!token || !user) return <AuthRequired />;
+
   return (
-    <main className="page">
+    <main className="page cases-page">
       <PageHeader
         title="Cases"
-        subtitle={
-          items && total > 0
-            ? `${total} ${plural(total, "case")} you're part of, as the person asking or as a helper.`
-            : "Requests you asked for or are helping with."
-        }
+        subtitle={subtitleFor(user.roles)}
         actions={
           <button type="button" className="ghost btn-sm" onClick={refresh}>
             <RefreshCw size={16} aria-hidden="true" />
@@ -112,56 +99,37 @@ export default function CasesPage() {
         }
       />
 
+      {data === null && !error ? <ListSkeleton label="Loading cases" /> : null}
+
+      {data && data.items.length === 0 ? (
+        <EmptyState
+          Icon={Users}
+          title="No cases yet"
+          action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
+        >
+          When a request you posted is approved, it becomes a case. You can follow its progress here.
+        </EmptyState>
+      ) : null}
+
+      {data && data.items.length > 0 ? (
+        <ul className="case-list" aria-label="Cases, latest activity first">
+          {data.items.map((item) => (
+            <li key={item.id}><CaseCard item={item} viewer={user} /></li>
+          ))}
+        </ul>
+      ) : null}
+
       {error ? (
         <div className="notice notice--error" role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>{error}</p>
-          <button type="button" className="ghost btn-sm" onClick={refresh}>
-            Try again
-          </button>
+          <button type="button" className="ghost btn-sm" onClick={retry}>Try again</button>
         </div>
-      ) : items === null ? (
-        <div role="status" aria-live="polite" className="case-list">
-          <span className="sr-only">Loading your cases…</span>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} width="100%" />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <EmptyState
-          Icon={FolderOpen}
-          title="No cases yet"
-          action={
-            <Link href="/feed" className="btn-secondary">
-              Browse requests
-            </Link>
-          }
-        >
-          A case opens when a request goes live. Offer help on a request in the feed and it shows up here.
-        </EmptyState>
-      ) : (
-        <>
-          <ul className="case-list">
-            {items.map((item) => (
-              <CaseCard key={item.id} item={item} meId={meId} />
-            ))}
-          </ul>
-          {hasNext ? (
-            <button
-              type="button"
-              className="ghost case-list__more"
-              disabled={loadingMore}
-              onClick={async () => {
-                setLoadingMore(true);
-                await load(page + 1);
-                setLoadingMore(false);
-              }}
-            >
-              {loadingMore ? "Loading…" : "Show more"}
-            </button>
-          ) : null}
-        </>
-      )}
+      ) : data?.hasNext ? (
+        <button type="button" className="ghost cases-page__more" onClick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading…" : "Show more cases"}
+        </button>
+      ) : null}
     </main>
   );
 }

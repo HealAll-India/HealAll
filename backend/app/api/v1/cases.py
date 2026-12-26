@@ -45,6 +45,7 @@ def _to_case_response(
     post,
     helper_count: int,
     owner: User | None,
+    viewer_is_helper: bool,
 ) -> CaseResponse:
     owner_info = None
     if owner:
@@ -67,6 +68,7 @@ def _to_case_response(
         owner=owner_info,
         status=case.status,
         helper_count=helper_count,
+        viewer_is_helper=viewer_is_helper,
         closure_requested_by=case.closure_requested_by,
         closure_requested_at=case.closure_requested_at,
         closed_at=case.closed_at,
@@ -92,6 +94,7 @@ async def list_my_cases(
 
     owner_ids = [case.owner_id for case, _post in rows if case.owner_id is not None]
     owner_map = await _load_user_map(db, owner_ids)
+    helping_on = await case_service.helper_case_ids(db, [case.id for case, _post in rows], current_user)
 
     items = [
         _to_case_response(
@@ -99,6 +102,7 @@ async def list_my_cases(
             post=post,
             helper_count=helper_counts.get(case.id, 0),
             owner=owner_map.get(case.owner_id) if case.owner_id else None,
+            viewer_is_helper=case.id in helping_on,
         )
         for case, post in rows
     ]
@@ -135,6 +139,7 @@ async def get_case(
         post=post,
         helper_count=helper_count,
         owner=owner,
+        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], current_user),
     )
 
 
@@ -168,6 +173,7 @@ async def update_case(
         post=post,
         helper_count=helper_count,
         owner=owner,
+        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], current_user),
     )
 
 
@@ -383,4 +389,5 @@ async def reopen_case(
         post=post,
         helper_count=helper_count,
         owner=owner,
+        viewer_is_helper=detail_case.id in await case_service.helper_case_ids(db, [detail_case.id], current_user),
     )

@@ -43,6 +43,8 @@ class CaseResponse(BaseModel):
     owner: CaseOwnerInfo | None
     status: str
     helper_count: int
+    # Whether the member asking is an active helper on this case.
+    viewer_is_helper: bool
     closure_requested_by: UUID | None = None
     closure_requested_at: datetime | None = None
     closed_at: datetime | None = None

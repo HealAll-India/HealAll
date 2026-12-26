@@ -1,69 +1,133 @@
-import { act, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CaseResponse, UserInfo } from "@/lib/types/api";
-
-vi.mock("next/link", () => ({
-  default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
-}));
+import type { CaseListResponse, CaseResponse, UserInfo } from "@/lib/types/api";
 
 const api = vi.hoisted(() => ({ listCases: vi.fn() }));
 vi.mock("@/lib/api/cases", () => api);
 
 import CasesPage from "@/app/cases/page";
 
-function item(over: Partial<CaseResponse> = {}): CaseResponse {
+const ME = { id: "me", name: "Priya Sharma", roles: ["help_seeker"] } as UserInfo;
+
+function item(id: string, overrides: Partial<CaseResponse> = {}): CaseResponse {
   return {
-    id: "c1",
-    post: { id: "p1", title: "Need O+ blood", category: "urgent", urgency: "critical", city: "Pune", author_id: "u2" },
-    owner: { id: "u2", name: "Ravi Kumar" } as CaseResponse["owner"],
+    id,
+    post: { id: `p-${id}`, title: `Case ${id}`, category: "on_ground", urgency: "critical", city: "Pune", author_id: "x" },
+    owner: null,
     status: "active",
-    helper_count: 1,
+    helper_count: 0,
+    viewer_is_helper: false,
     closure_requested_by: null,
     closure_requested_at: null,
     closed_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    ...over,
+    ...overrides,
   };
+}
+
+function page(items: CaseResponse[], n = 1, has_next = false): CaseListResponse {
+  return { items, page: n, per_page: 20, total: items.length, has_next };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useAuthStore.getState().setSession("t", { id: "me", name: "Asha Rao", roles: ["member"] } as UserInfo);
+  useAuthStore.getState().clearSession();
+  useAuthStore.getState().setSession("t", ME);
 });
 
 describe("CasesPage", () => {
-  it("shows real case statuses in words", async () => {
-    api.listCases.mockResolvedValue({ items: [item(), item({ id: "c2", status: "closure_requested" })], page: 1, per_page: 20, total: 2, has_next: false });
-    await act(async () => render(<CasesPage />));
-    expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.getByText("Closing")).toBeInTheDocument();
-    expect(screen.getAllByText(/1 helper/).length).toBe(2);
-    expect(screen.getAllByRole("link", { name: /Need O\+ blood/ })[0]).toHaveAttribute("href", "/cases/c1");
+  it("names every real status in words and says what your part is", async () => {
+    api.listCases.mockResolvedValue(
+      page([
+        item("1", { post: { ...item("1").post, author_id: "me" } }),
+        item("2", { status: "closure_requested", viewer_is_helper: true, helper_count: 1 }),
+        item("3", { status: "closed", helper_count: 3 }),
+        item("4", { status: "reopened" }),
+      ]),
+    );
+    render(<CasesPage />);
+
+    const cards = within(await screen.findByRole("list", { name: /cases/i })).getAllByRole("article");
+    expect(cards[0].textContent).toContain("Active");
+    expect(cards[0].textContent).toContain("Your request");
+    expect(cards[0].textContent).toContain("No helpers yet");
+    expect(cards[1].textContent).toContain("Closing");
+    expect(cards[1].textContent).toContain("You're helping");
+    expect(cards[1].textContent).toContain("1 helper");
+    expect(cards[2].textContent).toContain("Closed");
+    expect(cards[2].textContent).toContain("3 helpers");
+    expect(cards[3].textContent).toContain("Reopened");
+    expect(within(cards[0]).getByRole("link").getAttribute("href")).toBe("/cases/1");
   });
 
-  it("says when the request is yours", async () => {
-    api.listCases.mockResolvedValue({ items: [item({ owner: { id: "me", name: "Asha Rao" } as CaseResponse["owner"] })], page: 1, per_page: 20, total: 1, has_next: false });
-    await act(async () => render(<CasesPage />));
-    expect(screen.getByText("Your request")).toBeInTheDocument();
+  it("keeps the urgency alarm off closed cases", async () => {
+    api.listCases.mockResolvedValue(page([item("1"), item("2", { status: "closed" })]));
+    render(<CasesPage />);
+    expect(await screen.findAllByText("Critical")).toHaveLength(1);
   });
 
-  it("offers more when there are more pages", async () => {
-    api.listCases.mockResolvedValue({ items: [item()], page: 1, per_page: 20, total: 30, has_next: true });
-    await act(async () => render(<CasesPage />));
-    expect(screen.getByRole("button", { name: "Show more" })).toBeInTheDocument();
+  it("loads the next page, without repeating a case that moved between pages", async () => {
+    api.listCases
+      .mockResolvedValueOnce(page([item("1"), item("2")], 1, true))
+      .mockResolvedValueOnce(page([item("2"), item("3")], 2, false));
+    render(<CasesPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+    await screen.findByText("Case 3");
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
+    expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
   });
 
-  it("shows an empty state with a way to the feed", async () => {
-    api.listCases.mockResolvedValue({ items: [], page: 1, per_page: 20, total: 0, has_next: false });
-    await act(async () => render(<CasesPage />));
-    expect(screen.getByText("No cases yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse requests" })).toHaveAttribute("href", "/feed");
+  it("keeps what's loaded when the next page fails, and retries that page", async () => {
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503))
+      .mockResolvedValueOnce(page([item("2")], 2, false));
+    render(<CasesPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("temporarily unavailable");
+    expect(screen.getByText("Case 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await screen.findByText("Case 2");
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
+  });
+
+  it("tells the coordinator apart from the person who asked", async () => {
+    const asked = item("1").post;
+    api.listCases.mockResolvedValue(
+      page([
+        item("1", { owner: { ...ME }, post: { ...asked, author_id: "someone-else" }, helper_count: 1 }),
+        item("2", { owner: null, post: { ...asked, author_id: "me" }, helper_count: 3 }),
+      ]),
+    );
+    render(<CasesPage />);
+    const cards = await screen.findAllByRole("article");
+    expect(cards[0].textContent).not.toContain("Your request");
+    expect(within(cards[0]).getByText("1 helper")).toBeTruthy();
+    expect(cards[1].textContent).toContain("Your request");
+    expect(within(cards[1]).getByText("3 helpers")).toBeTruthy();
+  });
+
+  it("refreshes from the first page", async () => {
+    api.listCases.mockResolvedValueOnce(page([item("1")])).mockResolvedValueOnce(page([item("9")]));
+    render(<CasesPage />);
+    await screen.findByText("Case 1");
+    fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
+    await screen.findByText("Case 9");
+    expect(screen.queryByText("Case 1")).toBeNull();
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 1, 20);
+  });
+
+  it("explains where cases come from when there are none", async () => {
+    api.listCases.mockResolvedValue(page([]));
+    render(<CasesPage />);
+    expect(await screen.findByRole("heading", { name: /no cases yet/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /browse open requests/i }).getAttribute("href")).toBe("/feed");
   });
 });

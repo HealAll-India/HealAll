@@ -122,6 +122,21 @@ async def _get_helper_counts(db: AsyncSession, case_ids: list[UUID]) -> dict[UUI
     return {row[0]: row[1] for row in result.all()}
 
 
+async def helper_case_ids(db: AsyncSession, case_ids: list[UUID], user: User) -> set[UUID]:
+    """Which of ``case_ids`` the user is helping on right now (withdrawn doesn't count)."""
+    if not case_ids:
+        return set()
+
+    result = await db.execute(
+        select(CaseHelper.case_id).where(
+            CaseHelper.case_id.in_(case_ids),
+            CaseHelper.user_id == user.id,
+            CaseHelper.status == CaseHelperStatus.ACTIVE.value,
+        )
+    )
+    return set(result.scalars().all())
+
+
 async def list_cases_for_user(
     db: AsyncSession,
     current_user: User,

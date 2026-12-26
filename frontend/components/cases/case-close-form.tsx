@@ -1,0 +1,94 @@
+"use client";
+
+import { FormEvent, useId, useState } from "react";
+
+import type { CasePart } from "@/lib/ui/case-access";
+
+/** The API's own limits (`CloseCaseRequest.closure_remarks`). */
+const MIN_LENGTH = 5;
+const MAX_LENGTH = 4000;
+
+const OUTCOMES = [
+  { value: "resolved",  label: "Help was given",          hint: "The request was met." },
+  { value: "withdrawn", label: "No longer needed",        hint: "The person who asked doesn't need this now." },
+  { value: "stale",     label: "It went quiet",           hint: "Nothing has happened for a while." },
+  { value: "invalid",   label: "Not a genuine request",   hint: "It broke the rules or wasn't real." },
+] as const;
+
+export type CaseOutcome = (typeof OUTCOMES)[number]["value"];
+
+interface Props {
+  part: CasePart;
+  /** Staff close at once; everyone else asks a verifier to. */
+  closesDirectly: boolean;
+  onSubmit: (outcome: CaseOutcome, remarks: string) => Promise<boolean>;
+  onCancel: () => void;
+}
+
+/** How a case ended, in the closer's words. */
+export function CaseCloseForm({ part, closesDirectly, onSubmit, onCancel }: Props) {
+  const remarksId = useId();
+  const hintId = useId();
+  const [outcome, setOutcome] = useState<CaseOutcome>("resolved");
+  const [remarks, setRemarks] = useState("");
+  const [busy, setBusy] = useState(false);
+  const text = remarks.trim();
+
+  // Nobody needs to call their own request fake.
+  const outcomes = part === "author" ? OUTCOMES.filter((o) => o.value !== "invalid") : OUTCOMES;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (text.length < MIN_LENGTH || busy) return;
+    setBusy(true);
+    const ok = await onSubmit(outcome, text);
+    // On success the page swaps this form out.
+    if (!ok) setBusy(false);
+  }
+
+  return (
+    <form className="case-close" onSubmit={submit}>
+      <fieldset className="case-close__outcomes">
+        <legend>How did it end?</legend>
+        {outcomes.map((o) => (
+          <label key={o.value} className="case-close__outcome">
+            <input
+              type="radio"
+              name="outcome"
+              value={o.value}
+              checked={outcome === o.value}
+              onChange={() => setOutcome(o.value)}
+            />
+            <span>
+              {o.label}
+              <small>{o.hint}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="case-close__remarks">
+        <label htmlFor={remarksId}>What happened?</label>
+        <textarea
+          id={remarksId}
+          rows={3}
+          maxLength={MAX_LENGTH}
+          value={remarks}
+          aria-describedby={hintId}
+          onChange={(e) => setRemarks(e.target.value)}
+        />
+        <p id={hintId} className="case-section__hint">
+          A sentence is enough, at least {MIN_LENGTH} characters.{" "}
+          {closesDirectly ? "The case closes straight away." : "A verifier reads this before the case closes."}
+        </p>
+      </div>
+
+      <div className="case-close__actions">
+        <button type="submit" disabled={text.length < MIN_LENGTH || busy}>
+          {busy ? "Sending…" : closesDirectly ? "Close case" : "Ask to close"}
+        </button>
+        <button type="button" className="ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </form>
+  );
+}
