@@ -51,6 +51,10 @@ builds ignore it and always use `https://api.healallindia.com`.
 `.github/workflows/ios-ci.yml` does all of this on every pull request that
 touches `ios/`, and keeps screenshots of each screen for a week.
 
+To check the live site instead, run that workflow by hand with **live** ticked.
+It stays signed out and only reads: it browses the site in the simulator, and
+compares the live API with the code in the repo.
+
 ## Release
 
 Not set up yet: it needs a paid Apple Developer membership, a signing team, and
