@@ -89,7 +89,7 @@ export default function HomePage() {
               <Link href="/signup">
                 <button className="btn-lg">Join HealAll →</button>
               </Link>
-              <Link href="/login">
+              <Link href="/signup">
                 <button className="ghost btn-lg">I have an invite</button>
               </Link>
             </div>

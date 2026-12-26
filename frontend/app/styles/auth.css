@@ -88,3 +88,6 @@ label.auth-check--consent a { font-weight: 600; }
 .auth-form button.auth-actions__back { width: auto; flex: 0 0 auto; padding: 0 16px; }
 .auth-form button.auth-actions__go { flex: 1; }
 .auth-switch { justify-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-top: -8px; font-size: var(--fs-small); font-weight: 600; color: var(--primary-ink); }
+
+/* Long button labels wrap inside the card instead of widening it on small phones. */
+.auth-card .btn-block { white-space: normal; text-align: center; }
