@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
+import { TermsConsent } from "@/components/auth/terms-consent";
 import type { AgeRange, UserRole } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 
@@ -241,6 +242,8 @@ export default function SignupPage() {
                   Offer help to others
                 </label>
               </fieldset>
+
+              <TermsConsent />
 
               <div className="row auth-actions">
                 <button

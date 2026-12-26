@@ -81,6 +81,9 @@ button.auth-link:not(:disabled):hover { background: none; color: var(--primary);
 .auth-roles legend { float: left; width: 100%; margin-bottom: 4px; font-size: var(--fs-small); font-weight: 600; }
 label.auth-check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 500; }
 label.auth-check input { width: 20px; height: 20px; }
+label.auth-check--consent { align-items: flex-start; font-weight: 400; line-height: 1.45; }
+label.auth-check--consent input { flex: none; margin-top: 2px; }
+label.auth-check--consent a { font-weight: 600; }
 .auth-actions { gap: 8px; flex-wrap: nowrap; }
 .auth-form button.auth-actions__back { width: auto; flex: 0 0 auto; padding: 0 16px; }
 .auth-form button.auth-actions__go { flex: 1; }
