@@ -12,6 +12,7 @@ import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
+import { TermsConsent } from "@/components/auth/terms-consent";
 
 export default function OtpSignupPage() {
   const router = useRouter();
@@ -115,6 +116,7 @@ export default function OtpSignupPage() {
               Offer help to others
             </label>
           </fieldset>
+          <TermsConsent />
           <button disabled={loading} type="submit">
             {loading ? "Creating your account…" : "Create account"}
           </button>
