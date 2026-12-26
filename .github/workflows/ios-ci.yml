@@ -16,6 +16,11 @@ on:
       - 'ios/**'
       - '.github/workflows/ios-ci.yml'
   workflow_dispatch:
+    inputs:
+      live:
+        description: Check the live API instead, signed out and read-only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,7 +30,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  live-api:
+    if: inputs.live
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_SECRET_KEY: ci-test-app-secret-key-not-for-production
+      JWT_SECRET_KEY: ci-test-jwt-secret-key-not-for-production
+      DATABASE_URL: postgresql+asyncpg://unused:unused@localhost:5432/unused
+      SENTRY_DSN: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: python -m pip install --quiet -e backend --prefer-binary
+      - run: PYTHONPATH=backend python ios/scripts/check_live_api.py https://api.healallindia.com
+
+  live-app:
+    if: inputs.live
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Browse the live site in the simulator, signed out
+        working-directory: ios
+        env:
+          TEST_RUNNER_LIVE: "1"
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E 'iPhone .* Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project HealAll.xcodeproj -scheme HealAll -destination "id=$DEVICE" \
+            -only-testing:HealAllUITests/LiveSiteTests 2>&1 | grep -E "error:|Test Case|TEST LIVE|Executed|TEST "
+
   test:
+    if: ${{ !inputs.live }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
