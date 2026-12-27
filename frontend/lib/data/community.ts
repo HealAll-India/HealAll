@@ -2,11 +2,13 @@
  * HealAll's WhatsApp group.
  *
  * Anything written here is public: this repository is open, and the link is
- * sent to every visitor. While it is empty, nothing shows anywhere: /community
- * is a 404, and the icon, the home page card, the footer, the Me tab and the
- * sitemap leave it out.
+ * sent to every visitor. The group has admin approval on, so the link only lets
+ * people ask to join: keep approval on for as long as the link is here.
+ *
+ * While the link is empty, nothing shows anywhere: /community is a 404, and the
+ * icon, the home page card, the footer, the Me tab and the sitemap leave it out.
  */
-export const COMMUNITY_GROUP_LINK: string = "";
+export const COMMUNITY_GROUP_LINK: string = "https://chat.whatsapp.com/KmVCwOVbNXiDg0Khis7Df7";
 
 /**
  * The plain invite address in a WhatsApp group link, without the tracking that

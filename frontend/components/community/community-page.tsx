@@ -51,7 +51,7 @@ export function CommunityPage({ invite }: { invite: string }) {
           >
             Join on WhatsApp
           </a>
-          <p className="community__small">Opens WhatsApp. HealAll isn&apos;t run or endorsed by WhatsApp.</p>
+          <p className="community__small">Opens WhatsApp. An admin approves each request to join. HealAll isn&apos;t run or endorsed by WhatsApp.</p>
         </section>
       </header>
 
@@ -92,8 +92,8 @@ export function CommunityPage({ invite }: { invite: string }) {
 
       <p className="community__foot">
         Please also read our <Link href="/#community-guidelines">Community guidelines</Link> and{" "}
-        <Link href="/child-safety">Child safety standards</Link>. Something wrong in the group? Email{" "}
-        <a href="mailto:hello@healallindia.com?subject=WhatsApp%20group">hello@healallindia.com</a>.
+        <Link href="/child-safety">Child safety standards</Link>. Something wrong in the group? Message a group
+        admin on WhatsApp.
       </p>
     </main>
   );
