@@ -69,3 +69,13 @@ main.news-page { width: 100%; max-width: 720px; gap: 20px; }
   .news-card, .news-form { padding: 16px; }
   .news-card__title { font-size: 20px; }
 }
+/* Small phones, signed out: both icons, Sign in and Join fit next to the logo. */
+@media (max-width: 399px) {
+  .topbar__inner:has(.topbar__news):has(.btn-ghost) { padding-left: 12px; gap: 4px; }
+  .topbar__inner:has(.topbar__news):has(.btn-ghost) .topbar__actions { gap: 4px; }
+  .topbar__inner:has(.topbar__news):has(.btn-ghost) .topbar__brand { gap: 6px; }
+  .topbar__inner:has(.topbar__news):has(.btn-ghost) .topbar__wordmark { font-size: 17px; }
+}
+@media (max-width: 355px) {
+  .topbar__inner:has(.topbar__news):has(.btn-ghost) .topbar__wordmark { display: none; }
+}

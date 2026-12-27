@@ -11,4 +11,4 @@ export const ANNOUNCEMENTS_LIVE: boolean = false;
  * Whether people who aren't signed in see the button and can read the page.
  * The API needs ANNOUNCEMENTS_PUBLIC on too, or it refuses them.
  */
-export const ANNOUNCEMENTS_PUBLIC: boolean = false;
+export const ANNOUNCEMENTS_PUBLIC: boolean = true;

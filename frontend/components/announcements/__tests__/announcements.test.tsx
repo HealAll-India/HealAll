@@ -15,6 +15,9 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api/announcements", () => api);
 
+const flags = vi.hoisted(() => ({ ANNOUNCEMENTS_LIVE: true, ANNOUNCEMENTS_PUBLIC: true }));
+vi.mock("@/lib/data/announcements", () => flags);
+
 import { AnnouncementsPage } from "../announcements-page";
 import { LinkedText } from "../linked-text";
 
@@ -49,8 +52,19 @@ beforeEach(() => {
 });
 
 describe("reading announcements", () => {
-  it("asks visitors to sign in and calls nothing", async () => {
+  it("lets visitors read, with nothing to mark or manage", async () => {
+    api.listAnnouncements.mockResolvedValue(list([news("a")]));
     await open();
+    expect(screen.getByText("Title a")).toBeInTheDocument();
+    expect(api.listAnnouncements).toHaveBeenCalledWith(null);
+    expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("asks visitors to sign in when it's for members only", async () => {
+    flags.ANNOUNCEMENTS_PUBLIC = false;
+    await open();
+    flags.ANNOUNCEMENTS_PUBLIC = true;
     expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
     expect(api.listAnnouncements).not.toHaveBeenCalled();
   });
@@ -218,6 +232,13 @@ describe("the switches", () => {
   it("on for members only: visitors get no button", async () => {
     await shell(true, false, false);
     expect(link()).toBeNull();
+  });
+
+  it.each([[true, true], [true, false], [false, true]])("sitemap with live %s and public %s", async (live, isPublic) => {
+    await shell(live, isPublic, false);
+    vi.doMock("@/lib/api/public", () => ({ getPublicFeed: vi.fn().mockRejectedValue(new Error("x")) }));
+    const urls = (await (await import("@/app/sitemap")).default()).map((entry) => entry.url);
+    expect(urls.includes("https://healallindia.com/announcements")).toBe(live && isPublic);
   });
 
   it("on for everyone: visitors get the button without a count", async () => {
