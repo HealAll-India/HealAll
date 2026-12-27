@@ -27,6 +27,7 @@ from app.core.exceptions import (
 )
 from app.core.limiter import limiter
 from app.core.origin_guard import OriginGuardMiddleware
+from app.core.sentry_scrub import drop_identity_data
 from app.schemas.common import ErrorInfo, ErrorResponse, HealthResponse
 
 # Configure logging
@@ -59,6 +60,8 @@ def create_app() -> FastAPI:
             environment=settings.APP_ENV,
             traces_sample_rate=0.1,
             send_default_pii=False,
+            before_send=drop_identity_data,
+            before_send_transaction=drop_identity_data,
         )
 
     app = FastAPI(

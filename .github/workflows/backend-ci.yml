@@ -157,6 +157,8 @@ jobs:
               tests/integration/test_public.py
               tests/integration/test_uploads.py
               tests/test_upload_limits.py
+              tests/test_aadhaar_qr.py
+              tests/integration/test_identity.py
           - shard: cases-messages
             paths: >-
               tests/test_health.py
@@ -238,11 +240,6 @@ jobs:
       EMAIL_SMTP_USER: ""
       EMAIL_SMTP_PASSWORD: ""
       EMAIL_FROM: noreply@healall.in
-
-      # Aadhaar — stub provider, no real credentials needed
-      AADHAAR_PROVIDER: stub
-      AADHAAR_API_KEY: ""
-      AADHAAR_API_URL: ""
 
       # Sentry — disabled in CI
       SENTRY_DSN: ""

@@ -8,7 +8,7 @@ class VerificationLevel(int, Enum):
 
     UNVERIFIED = 0  # Not verified
     PHONE_EMAIL_VERIFIED = 1  # Phone + email verified
-    ID_VERIFIED = 2  # Government ID verified (Aadhaar)
+    ID_VERIFIED = 2  # Government ID checked (Aadhaar QR or another ID)
     REQUEST_VERIFIED = 3  # Has verified help requests (deprecated - not used)
 
 

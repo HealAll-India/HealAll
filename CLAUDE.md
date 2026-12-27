@@ -42,6 +42,12 @@ Fixtures live in `backend/tests/conftest.py`.
 - Flag off or no key → `GET /v1/moderation/triage/config` returns `enabled: false` and the UI renders nothing. Report list sorts crisis/AI-urgent first only while enabled.
 - Tests stub `triage_llm._post_chat`; never hit a real provider in tests.
 
+**ID verification is optional and keeps results, not IDs.** `services/identity_service.py`, `aadhaar_qr.py`, `name_match.py`, routes in `api/v1/identity.py`, tables `identity_checks` and `identity_file_opens` (migration 014). Off unless `ID_VERIFICATION_ENABLED=true`; the Aadhaar option also needs UIDAI's certificates in `app/certs/uidai/` (see its README). Rules:
+- Never accept, store or log an Aadhaar number or a copy of an Aadhaar. The browser reads the signed Secure QR; the API checks UIDAI's signature in memory and keeps only the last 4 digits. The old XML QR holds the full number: refuse it.
+- No feature may require an ID. Withdrawal (`DELETE /v1/identity`) must keep working even when the feature is off.
+- Other IDs arrive as a picture with the number covered, are opened by admins only (each opening is a row), and are deleted before a decision is saved.
+- Consent wording lives on the ID page; when it changes, bump `CONSENT_VERSION` in `identity_service.py` and `lib/identity/consent.ts` together.
+
 **Security guards — don't remove.** See `docs/CODE_REVIEW.md` for the full list. Key files: `api/v1/posts.py` (visibility check, soft-delete guard), `services/report_service.py` (self-report guard), `services/moderation_service.py` (role-hierarchy check), `services/case_service.py` (closure state guard). Touch these files → verify guards intact.
 
 ---
@@ -140,6 +146,7 @@ Set in `infra/aws/api/.env.prod` (gitignored; template `.env.example`); `infra/a
 | `SENTRY_DSN` | from sentry.io Python/FastAPI project |
 | `MSG91_API_KEY` + `MSG91_TEMPLATE_ID_OTP` | msg91 dashboard |
 | `AI_TRIAGE_ENABLED` | `true` to turn on AI report triage (default `false`; also needs a key below) |
+| `ID_VERIFICATION_ENABLED` | `true` to turn on optional ID verification (default `false`; the Aadhaar option also needs certificates, see above) |
 | `GROQ_API_KEY` | console.groq.com API key (primary triage provider) |
 | `GROQ_MODEL` | optional, default `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` | optional, aistudio.google.com key (fallback provider via OpenAI-compatible endpoint) |

@@ -72,26 +72,3 @@ async def presign_post_attachment(
         bucket=settings.S3_BUCKET_MEDIA,
         expires_in=_EXPIRES_IN,
     )
-
-
-@router.post("/identity-document", response_model=PresignedUploadResponse)
-async def presign_identity_document(
-    body: PresignedUploadRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> PresignedUploadResponse:
-    """Return a presigned PUT URL for uploading an identity document (Aadhaar).
-
-    Uploads go to the identity-ephemeral bucket — shorter retention, stricter ACL.
-    """
-    safe_name = validate_upload("identity_document", body.content_type, body.size_bytes)
-    key = upload_service.identity_document_key(str(current_user.id), safe_name)
-    url = upload_service.generate_presigned_put(
-        settings.S3_BUCKET_IDENTITY, key, body.content_type, _EXPIRES_IN, content_length=body.size_bytes
-    )
-    return PresignedUploadResponse(
-        upload_url=url,
-        object_key=key,
-        bucket=settings.S3_BUCKET_IDENTITY,
-        expires_in=_EXPIRES_IN,
-    )
