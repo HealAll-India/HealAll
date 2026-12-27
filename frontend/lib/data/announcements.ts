@@ -5,7 +5,7 @@
  * nothing shows anywhere: /announcements is a 404, and the top bar button and
  * the Me tab leave it out.
  */
-export const ANNOUNCEMENTS_LIVE: boolean = false;
+export const ANNOUNCEMENTS_LIVE: boolean = true;
 
 /**
  * Whether people who aren't signed in see the button and can read the page.

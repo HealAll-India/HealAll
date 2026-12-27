@@ -1,0 +1,44 @@
+# Scratch branch only, never merged: drives the announcements page in Chrome
+# against a real API and database with made-up people. No secrets.
+name: announcements-e2e
+on:
+  push:
+    branches: [test/announcements-e2e]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env: { POSTGRES_USER: healall, POSTGRES_PASSWORD: changeme, POSTGRES_DB: healall }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U healall" --health-interval 5s --health-retries 5
+    env:
+      APP_ENV: development
+      APP_SECRET_KEY: ci-test-app-secret-key-not-for-production
+      JWT_SECRET_KEY: ci-test-jwt-secret-key-not-for-production
+      DATABASE_URL: postgresql+asyncpg://healall:changeme@localhost:5432/healall
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: pip install -q -e . && alembic upgrade head && PYTHONPATH=. python ../e2e/seed.py
+        working-directory: backend
+      - run: (nohup uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &)
+        working-directory: backend
+      - run: npm ci --silent && npx next build && (nohup npx next start > /tmp/web.log 2>&1 &)
+        working-directory: frontend
+      - run: npm init -y > /dev/null && npm i --silent playwright-core && sleep 3 && node run.mjs
+        working-directory: e2e
+      - if: failure()
+        run: tail -40 /tmp/api.log /tmp/web.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: e2e/shots, retention-days: 3, if-no-files-found: ignore }
