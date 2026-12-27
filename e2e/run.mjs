@@ -74,10 +74,24 @@ const d = await as("member", 1366, 850, false);
 await d.goto(`${SITE}/announcements`); await d.getByRole("article").first().waitFor(); await shot(d, "desktop-page");
 const me = await as("member", 390, 844, true);
 await me.goto(`${SITE}/profile`); await me.getByRole("navigation", { name: "About HealAll" }).getByRole("link", { name: "Announcements" }).waitFor();
+for (const w of [390, 375, 360, 320]) {
+  const v = await as(null, w, 760, true);
+  await v.goto(`${SITE}/login`);
+  await v.getByRole("link", { name: "Announcements", exact: true }).waitFor();
+  await v.getByRole("link", { name: "Join", exact: true }).first().waitFor();
+  const right = await v.$eval(".topbar__actions", (e) => e.lastElementChild.getBoundingClientRect().right);
+  if (right > w) problems.push(`top bar runs ${right - w}px past the edge at ${w}`);
+  await shot(v, `visitor-login-${w}`);
+}
 const v = await as(null, 390, 844, true);
-await v.goto(`${SITE}/announcements`); await v.getByText("Sign in to continue").waitFor();
-assert.equal(await news(v).count(), 0, "visitors get no button");
-await shot(v, "visitor");
+await v.goto(`${SITE}/login`);
+await news(v).click();
+await v.getByText("The case page has a new look").waitFor();
+assert.equal(await v.getByText("New", { exact: true }).count(), 0);
+assert.equal(await v.getByRole("button", { name: /Edit|Delete|New announcement/ }).count(), 0);
+await shot(v, "visitor-page");
+const vd = await as(null, 1366, 850, false);
+await vd.goto(`${SITE}/login`); await news(vd).waitFor(); await shot(vd, "visitor-desktop-login");
 await browser.close();
 console.log("PROBLEMS", JSON.stringify(problems, null, 1));
 process.exit(problems.length ? 1 : 0);
