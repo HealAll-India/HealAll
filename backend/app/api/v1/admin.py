@@ -13,11 +13,13 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.admin import (
     AdminStatsResponse,
+    SignupModeRequest,
+    SignupModeResponse,
     Under18CloseResponse,
     Under18SummaryResponse,
     Under18WarnResponse,
 )
-from app.services import admin_service, under_18_service
+from app.services import admin_service, signup_service, under_18_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -66,3 +68,24 @@ async def close_under_18(
     if result.files:
         await after_response(background_tasks, under_18_service.remove_files, result.files)
     return Under18CloseResponse(closed=result.closed)
+
+
+@router.get("/signup", response_model=SignupModeResponse)
+async def get_signup_mode(
+    current_user: Annotated[User, Depends(require_any_role(_ADMIN_ROLES))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> SignupModeResponse:
+    """Whether people need an invite code to join. Requires ADMIN or HEAD_ADMIN."""
+    return SignupModeResponse(**asdict(await signup_service.status(db)))
+
+
+@router.put("/signup", response_model=SignupModeResponse)
+async def set_signup_mode(
+    mode: SignupModeRequest,
+    current_user: Annotated[User, Depends(require_any_role(_HEAD_ADMIN))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> SignupModeResponse:
+    """Open sign-up to everyone, or make it invite-only again. Requires HEAD_ADMIN."""
+    await signup_service.set_invite_required(db, current_user, mode.invite_required)
+    await db.commit()
+    return SignupModeResponse(**asdict(await signup_service.status(db)))

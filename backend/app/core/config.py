@@ -117,6 +117,11 @@ class Settings(BaseSettings):
     # Gateway directly. Unset (local dev, Railway): no check.
     ORIGIN_VERIFY_SECRET: str | None = None
 
+    # Accounts a day that can be made without an invite code once a head admin
+    # opens sign-up. Each one costs an email (Resend's free plan sends 100 a
+    # day, sign-in codes included) and may need a moderator.
+    OPEN_SIGNUP_DAILY_LIMIT: int = Field(default=50, ge=0)
+
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)
 

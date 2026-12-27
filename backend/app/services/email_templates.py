@@ -269,6 +269,38 @@ def otp_email(otp_code: str, purpose: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Sign-up that couldn't finish
+# ---------------------------------------------------------------------------
+
+
+def signup_help_email() -> tuple[str, str]:
+    """Returns (subject, html_body) when the phone number typed already has an account.
+
+    Never says which detail matched: whoever typed it may not own that number.
+    """
+    hero = (
+        "<h1 style=\"margin:0;font-family:'DM Sans',Arial,sans-serif;"
+        'font-size:26px;font-weight:800;color:#ffffff;line-height:1.2;">'
+        "We couldn't finish your sign-up"
+        "</h1>"
+    )
+    paragraph = (
+        "<p style=\"margin:0 0 16px;font-family:'DM Sans',Arial,sans-serif;"
+        'font-size:15px;color:#374151;line-height:1.7;">'
+    )
+    body = (
+        f"{paragraph}We couldn't make a HealAll account with the details you entered.</p>\n"
+        f"{paragraph}If you've joined before, "
+        '<a href="https://healallindia.com/login" style="color:#16a34a;font-weight:700;">sign in</a> '
+        "with the email you used then.</p>\n"
+        f"{paragraph}If you haven't, write to "
+        '<a href="mailto:hello@healallindia.com" style="color:#16a34a;font-weight:700;">hello@healallindia.com</a> '
+        "and we'll help.</p>\n"
+    )
+    return "About your HealAll sign-up", _base(hero, body, "We couldn't finish your sign-up.")
+
+
+# ---------------------------------------------------------------------------
 # Welcome email
 # ---------------------------------------------------------------------------
 

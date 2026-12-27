@@ -1,6 +1,6 @@
 """Schemas for admin-only endpoints."""
 
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -34,3 +34,17 @@ class Under18WarnResponse(BaseModel):
 
 class Under18CloseResponse(BaseModel):
     closed: int
+
+
+class SignupModeRequest(BaseModel):
+    invite_required: bool
+
+
+class SignupModeResponse(BaseModel):
+    """How sign-up works now, and how busy open sign-up is."""
+
+    invite_required: bool
+    changed_at: datetime | None
+    changed_by: str | None
+    joined_last_24h: int
+    daily_limit: int

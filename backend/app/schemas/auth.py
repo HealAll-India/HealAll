@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, EmailStr, Field, field_validator
 
 from app.core.constants import AgeRange, UserRole, reject_under_18
 
@@ -40,6 +40,15 @@ def normalize_phone_or_email(value: str) -> str:
 PhoneOrEmail = Annotated[str, AfterValidator(normalize_phone_or_email)]
 
 
+def _blank_to_none(value: object) -> object:
+    """An empty invite box means no code."""
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+# Whether a code is needed is signup_service's decision, not the schema's.
+InviteCodeInput = Annotated[str | None, BeforeValidator(_blank_to_none), Field(min_length=5, max_length=20)]
+
+
 class SignupRequest(BaseModel):
     """Signup request."""
 
@@ -48,7 +57,7 @@ class SignupRequest(BaseModel):
     email: EmailStr
     city: str = Field(..., min_length=2, max_length=100)
     age_range: Annotated[AgeRange, AfterValidator(reject_under_18)]
-    invite_code: str = Field(..., min_length=5, max_length=20)
+    invite_code: InviteCodeInput = None
     roles: list[UserRole] = Field(..., min_length=1)
 
     @field_validator("roles")
@@ -65,8 +74,9 @@ class SignupRequest(BaseModel):
 class SignupResponse(BaseModel):
     """Signup response.
 
-    ``id`` is ``None`` when the email already had an account: the response
-    must not reveal whose account it is.
+    ``id`` is ``None`` when the email already had an account, and for every
+    sign-up without an invite code: the response must not reveal who has an
+    account.
     """
 
     id: UUID | None = None
@@ -150,7 +160,7 @@ class GoogleSignupRequest(BaseModel):
     Backend verifies token, creates user, returns JWT immediately.
     """
 
-    invite_code: str = Field(..., min_length=5, max_length=20)
+    invite_code: InviteCodeInput = None
     id_token: str = Field(..., min_length=10)
     # Server-issued single-use nonce echoed back from the Google ID token.
     # Optional during deploy skew; the route enforces it once present.

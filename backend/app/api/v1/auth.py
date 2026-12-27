@@ -29,7 +29,7 @@ from app.schemas.auth import (
     VerifyOTPRequest,
     VerifyOTPResponse,
 )
-from app.services import auth_service, invite_service, notification_service
+from app.services import auth_service, invite_service, notification_service, signup_service
 
 # Celery tasks available for when worker service is deployed on Railway:
 # from app.worker.tasks import send_otp_email as celery_send_otp_email
@@ -92,13 +92,16 @@ async def signup(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> SignupResponse:
     """
-    Register a new user (invite-only).
+    Register a new user. Sends OTP to email for verification.
 
-    Requires a valid invite code. Sends OTP to email for verification.
+    Requires a valid invite code unless a head admin has opened sign-up.
     """
-    # Check the invite first so the steps below can't be used without one to
+    # Check this first so the steps below can't be used without an invite to
     # probe which emails and phone numbers have accounts.
-    await invite_service.check_invite(db, signup_data.invite_code)
+    await signup_service.check_may_sign_up(db, signup_data.invite_code)
+    # Without an invite anyone can call this, so every answer below must look
+    # the same whether or not the email or phone number has an account.
+    without_invite = signup_data.invite_code is None
 
     existing_user = await auth_service.get_user_by_email(db, signup_data.email)
     if existing_user:
@@ -118,13 +121,28 @@ async def signup(
             message=SIGNUP_OTP_SENT,
         )
 
+    if without_invite and await auth_service.check_phone_exists(db, signup_data.phone):
+        # Say so only in the inbox they typed. The unused code keeps the
+        # per-address send limit, and /verify-otp, the same as a fresh signup.
+        await auth_service.create_otp(db, signup_data.email, purpose="signup")
+        await db.commit()
+        await after_response(background_tasks, notification_service.send_signup_help_email, signup_data.email)
+        return SignupResponse(
+            id=None,
+            name=signup_data.name,
+            verification_level=0,
+            pending_verification=["email"],
+            message=SIGNUP_OTP_SENT,
+        )
+
     if await auth_service.check_phone_exists(db, signup_data.phone):
         # Keep this as a hard duplicate: SMS login is not active yet, and a
         # phone collision may be another person's account. Only reachable
         # with a valid invite code.
         raise DuplicateException("Phone number already registered")
 
-    await invite_service.validate_and_use_invite(db, signup_data.invite_code)
+    if signup_data.invite_code:
+        await invite_service.validate_and_use_invite(db, signup_data.invite_code)
     user = await auth_service.create_user(db, signup_data)
 
     # TEMP: Phone OTP bypassed — SMS/WhatsApp verification coming soon.
@@ -148,7 +166,7 @@ async def signup(
         pending.append("email")
 
     return SignupResponse(
-        id=user.id,
+        id=None if without_invite else user.id,
         name=user.name,
         verification_level=user.verification_level,
         pending_verification=pending,

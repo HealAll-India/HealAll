@@ -66,6 +66,12 @@ class PublicCommentResponse(BaseModel):
     created_at: datetime
 
 
+class PublicSignupMode(BaseModel):
+    """Whether the sign-up form must ask for an invite code."""
+
+    invite_required: bool
+
+
 class LandingStatsResponse(BaseModel):
     helped: int
     verified_members: int

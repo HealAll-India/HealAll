@@ -21,8 +21,9 @@ from app.schemas.public import (
     PublicCommentResponse,
     PublicFeedResponse,
     PublicPostDetail,
+    PublicSignupMode,
 )
-from app.services import public_service
+from app.services import public_service, signup_service
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -36,6 +37,16 @@ async def get_landing_stats(
     """Aggregated counts for the landing-page stats card."""
     data = await public_service.get_landing_stats(db)
     return LandingStatsResponse(**data)
+
+
+@router.get("/signup", response_model=PublicSignupMode)
+@limiter.limit("120/minute")
+async def get_signup_mode(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PublicSignupMode:
+    """Whether joining needs an invite code right now."""
+    return PublicSignupMode(invite_required=await signup_service.invite_required(db))
 
 
 @router.get("/posts", response_model=PublicFeedResponse)

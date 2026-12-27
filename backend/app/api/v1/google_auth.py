@@ -20,7 +20,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserInfo,
 )
-from app.services import auth_service, google_auth_service, invite_service, notification_service
+from app.services import auth_service, google_auth_service, invite_service, notification_service, signup_service
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -84,10 +84,11 @@ async def google_signup(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TokenResponse:
     """
-    Register a new user via Google OAuth (invite-only).
+    Register a new user via Google OAuth.
 
     Verifies Google ID token server-side. Existing users are logged in; new
-    users must have a valid invite code and are created fully verified.
+    users need a valid invite code unless sign-up is open, and are created
+    fully verified.
     """
     # Verify Google ID token (fetches Google's public keys; runs in executor)
     google_payload = await _verify_with_nonce(signup_data.id_token, signup_data.nonce)
@@ -97,9 +98,12 @@ async def google_signup(
     user = await google_auth_service.resolve_existing_google_user(db, google_payload)
     created_user = False
     if user is None:
+        # First, so a phone number can't be probed without being allowed to join.
+        await signup_service.check_may_sign_up(db, signup_data.invite_code)
         if await google_auth_service.get_user_by_phone(db, signup_data.phone):
             raise DuplicateException("Phone number already registered")
-        await invite_service.validate_and_use_invite(db, signup_data.invite_code)
+        if signup_data.invite_code:
+            await invite_service.validate_and_use_invite(db, signup_data.invite_code)
         user = await google_auth_service.create_google_user(db, signup_data, google_payload)
         created_user = True
 
