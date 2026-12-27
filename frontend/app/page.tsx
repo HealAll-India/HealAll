@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthRedirect } from "@/components/auth/auth-redirect";
+import { HomeCommunity } from "@/components/community/home-community";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
 import { HomeFilm } from "@/components/landing/home-film";
 import { LiveStats } from "@/components/landing/live-stats";
@@ -145,6 +146,7 @@ export default function HomePage() {
       </section>
 
       <HomeFilm />
+      <HomeCommunity />
 
       {/* ── Community Guidelines ── */}
       <section id="community-guidelines" className="hsec">
