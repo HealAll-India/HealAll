@@ -125,7 +125,7 @@ export default function LoginPage() {
       const noAccount = err instanceof ApiError && err.status === 404 && err.message === "User not found";
       setError(
         noAccount
-          ? `No HealAll account uses ${identifier.trim()}. Check it, or join with an invite.`
+          ? `No HealAll account uses ${identifier.trim()}. Check it, or sign up.`
           : apiMessage(err, "Sign-in failed. Please try again."),
       );
       setBusy(false);
@@ -260,7 +260,7 @@ export default function LoginPage() {
         ) : null}
 
         <p className="auth-footer">
-          New here? HealAll is invite-only. <Link href="/signup">Join with an invite</Link>
+          New here? <Link href="/signup">Sign up</Link>
         </p>
       </div>
     </main>

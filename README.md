@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Made in India](https://img.shields.io/badge/Made%20in-India%20🇮🇳-FF9933?style=for-the-badge)](https://healallindia.com)
 
-**India's invite-only mutual-aid platform. Real people. Real help. Real community.**
+**India's mutual-aid platform. Real people. Real help. Real community.**
 
 [🌍 Visit HealAll](https://healallindia.com) • [📖 Docs](docs/) • [🐛 Report Bug](https://github.com/anupam8nith/HealAll/issues) • [💡 Request Feature](https://github.com/anupam8nith/HealAll/issues) • [🤝 Contribute](#-contributing--we-want-you)
 
@@ -19,9 +19,9 @@
 
 ## 🙏 What is HealAll?
 
-HealAll is an **invite-only mutual-aid platform built for India**. When someone needs blood at 2am, emergency shelter after a flood, medicine money for a sick parent, or simply a job connection — HealAll is where the community shows up.
+HealAll is a **mutual-aid platform built for India**. When someone needs blood at 2am, emergency shelter after a flood, medicine money for a sick parent, or simply a job connection — HealAll is where the community shows up.
 
-Unlike social media algorithms that bury real needs under viral content, HealAll is built around **intentional community**. Every member is invited by someone they know. Every post is verified before going live. Every request for help reaches people who genuinely care — not just followers.
+Unlike social media algorithms that bury real needs under viral content, HealAll is built around **intentional community**. Every post is verified before going live. Every request for help reaches people who genuinely care — not just followers.
 
 We believe that the most powerful social safety net isn't the government or an NGO. It's your neighbours, batchmates, colleagues, and community members — if only they had a structured, trusted way to help each other. That's HealAll.
 

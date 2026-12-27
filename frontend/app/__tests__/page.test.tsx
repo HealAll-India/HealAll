@@ -202,7 +202,7 @@ describe("Community Guidelines — PDF scroll rail", () => {
       screen.getByText(/Verified members get the ✓ pill/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Vouch responsibly: your name backs theirs/i)
+      screen.getByText(/Pretending to be someone else gets an account removed/i)
     ).toBeInTheDocument();
   });
 

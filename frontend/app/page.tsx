@@ -18,7 +18,7 @@ const LANDING_JSON_LD = [
     "url": SITE_URL,
     "logo": `${SITE_URL}/favicon-512.png`,
     "description":
-      "India's invite-only mutual-aid community. Verified members helping each other with blood, medicine, shelter, food, fees, and mentorship.",
+      "India's mutual-aid community. Neighbours helping each other with blood, medicine, shelter, food, fees, and mentorship.",
     "areaServed": { "@type": "Country", "name": "India" },
     "sameAs": [
       "https://github.com/HealAll-India/HealAll"
@@ -78,24 +78,24 @@ export default function HomePage() {
         <div className="land__grid">
           {/* Left: headline + CTAs */}
           <div>
-            <span className="land__eyebrow">🔒 Invite-only · India</span>
+            <span className="land__eyebrow">🇮🇳 Made for India · 18 and over</span>
             <h1 className="land__h1">
               Real neighbours.<br />
               <span className="grad">Real help.</span><br />
               Right when you need it.
             </h1>
             <p className="land__lede">
-              HealAll is India&apos;s invite-only mutual-aid platform. Blood, medicine, shelter, food, fees, mentorship. Verified members showing up for each other.
+              HealAll is India&apos;s mutual-aid community. Blood, medicine, shelter, food, fees, mentorship. Neighbours showing up for each other.
             </p>
             <div className="land__ctas">
               <Link href="/signup">
                 <button className="btn-lg">Join HealAll →</button>
               </Link>
-              <Link href="/signup">
-                <button className="ghost btn-lg">I have an invite</button>
+              <Link href="/login">
+                <button className="ghost btn-lg">Sign in</button>
               </Link>
             </div>
-            <div className="land__lock"><span aria-hidden="true">🔒</span><span>Invite-only · need a code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
+            <div className="land__lock"><span aria-hidden="true">🔒</span><span>Free, and for people 18 and over. Questions? Write to <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
 
             <LiveStats />
 
@@ -131,7 +131,7 @@ export default function HomePage() {
         {/* How it works */}
         <div className="land__how">
           {[
-            { step: "Step 1", big: "🔐", title: "Join by invite", text: "Trust is the product. Every member joins with an invite code from the HealAll team. Your real name, your real city." },
+            { step: "Step 1", big: "👋", title: "Join for free", text: "Sign up with Google or your email. No invite code needed. Your real name, your real city." },
             { step: "Step 2", big: "🆘", title: "Ask for what you need", text: "Be specific. Blood by 6 PM. Insulin by Tuesday. Shelter for a week. Verified members nearby see it instantly." },
             { step: "Step 3", big: "🤝", title: "Help shows up", text: "Real people offering real help. DM, coordinate, get it done. Then pay it forward when it's your turn." },
           ].map(h => (
@@ -177,7 +177,7 @@ export default function HomePage() {
           <div className="pdf-scroll" role="region" aria-label="Guidelines preview cards">
             <div className="pdf-scroll__rail">
               {[
-                { n: "01 · Identity", title: "Be a verified neighbour", intro: "Every member is vouched in by another. Show your real name, your real city.", bullets: ["One account per person, no anonymous handles.", "Verified members get the ✓ pill. L2 / L3 unlock more.", "Vouch responsibly: your name backs theirs."] },
+                { n: "01 · Identity", title: "Be a verified neighbour", intro: "Trust starts with who you are. Show your real name, your real city.", bullets: ["One account per person, no anonymous handles.", "Verified members get the ✓ pill. L2 / L3 unlock more.", "Pretending to be someone else gets an account removed."] },
                 { n: "02 · Honesty",  title: "Help honestly",           intro: "Offering help is a commitment. Don't ghost. Don't promise what you can't deliver.", bullets: ["Reply to DMs within 24 hours or remove your offer.", "No money requests until trust is built.", "Report any pressure tactics. We act fast."] },
                 { n: "03 · Safety",   title: "Money & meetings",        intro: "HealAll never asks for payment on your behalf. Verify before sending money.", bullets: ["Meet first responders in public, daylight if possible.", "Keep receipts and screenshots of every transfer.", "Flag off-platform payment pressure immediately."] },
                 { n: "04 · Conduct",  title: "Keep it human",           intro: "We're a neighbourhood, not a startup. Speak how you would in a WhatsApp group.", bullets: ["No solicitation, no proselytising, no political campaigns.", "No mass DMs. Quality over volume.", "Disagree without being a jerk. Block, don't escalate."] },

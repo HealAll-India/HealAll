@@ -19,7 +19,7 @@ export default function TermsPage() {
 
       <Section title="1. About HealAll">
         <p>
-          HealAll is an invite-only mutual-aid platform that connects people across India who need
+          HealAll is a mutual-aid platform that connects people across India who need
           help with people who can offer it, across categories like emotional support, mentorship,
           skill sharing, navigation, and on-ground assistance.
         </p>
@@ -32,7 +32,7 @@ export default function TermsPage() {
       <Section title="2. Eligibility">
         <ul>
           <li>You must be at least 18 years old. HealAll is not for anyone under 18, even with a parent&apos;s consent, and we close an account once we learn it belongs to someone under 18.</li>
-          <li>You must have a valid invite code to create an account.</li>
+          <li>You can join without an invite code while sign-up is open to everyone. We may limit new sign-ups, pause them, or ask for an invite code at any time.</li>
           <li>You must provide accurate information during registration.</li>
           <li>One account per person. Creating duplicate accounts may result in suspension.</li>
         </ul>

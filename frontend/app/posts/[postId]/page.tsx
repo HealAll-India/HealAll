@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
       title: confirmedGone ? "Post not available · HealAll" : "HealAll",
       description: confirmedGone
         ? "This help request is no longer publicly visible."
-        : "India's invite-only mutual-aid community.",
+        : "India's mutual-aid community.",
       ...(confirmedGone ? { robots: { index: false, follow: false } } : {})
     };
   }

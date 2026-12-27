@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="1. Who We Are">
         <p>
-          HealAll is an invite-only mutual-aid platform connecting people across India who need help with
+          HealAll is a mutual-aid platform connecting people across India who need help with
           people who can offer it. We operate at{" "}
           <a href="https://healallindia.com" style={{ color: "#16a34a" }}>healallindia.com</a>.
         </p>
@@ -31,7 +31,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li><strong>Account details:</strong> Full name, phone number, email address, city, age range</li>
           <li><strong>Roles:</strong> Whether you are seeking help, offering help, or both</li>
-          <li><strong>Invite code:</strong> Used to verify you were invited to join</li>
+          <li><strong>Invite code (if you have one):</strong> Used to check that the code is valid. We also record whether you joined with a code, to help keep the community safe</li>
           <li><strong>Profile information:</strong> Bio, skills, avatar image (optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
           <li><strong>Post location (optional):</strong> The address, pincode or map pin you add to a help request, and your device location if you choose &ldquo;use my location&rdquo; on the map</li>

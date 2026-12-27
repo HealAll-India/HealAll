@@ -12,11 +12,11 @@ export function AuthRequired() {
         action={
           <>
             <Link href="/login" className="btn-primary">Sign in</Link>
-            <Link href="/signup" className="btn-ghost">I have an invite</Link>
+            <Link href="/signup" className="btn-ghost">Sign up</Link>
           </>
         }
       >
-        HealAll is invite-only. Sign in to see requests from verified members and offer help.
+        Sign in to see requests from other members and offer help.
       </EmptyState>
     </div>
   );
