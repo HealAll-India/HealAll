@@ -58,3 +58,8 @@ export function formatCount(n: number): string {
 export function plural(n: number, one: string, many: string = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "Palm Grove Heights, Pune, Maharashtra", or just the city. */
+export function placeLine({ society, city }: { society?: string | null; city: string }): string {
+  return society ? `${society}, ${city}` : city;
+}

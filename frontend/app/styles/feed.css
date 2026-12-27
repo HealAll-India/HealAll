@@ -23,7 +23,8 @@ main.feed-page { padding: 20px 16px 32px; }
   gap: 8px;
 }
 .feed-field { position: relative; display: block; min-width: 0; margin: 0; }
-.feed-field--search { grid-column: 1 / -1; }
+.feed-field--search,
+.feed-field--society { grid-column: 1 / -1; }
 .feed-field__icon {
   position: absolute;
   left: 14px;

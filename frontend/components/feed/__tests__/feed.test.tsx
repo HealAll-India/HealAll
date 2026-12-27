@@ -65,7 +65,7 @@ describe("toFeedQuery", () => {
   it("sends only the filters that are set, trimmed", () => {
     expect(toFeedQuery(EMPTY_FILTERS)).toEqual({ page: 1, per_page: 20 });
     expect(
-      toFeedQuery({ city: " Pune ", category: "mentorship", urgency: "high", search: "  gate prep " }, 3),
+      toFeedQuery({ city: " Pune ", society: "", category: "mentorship", urgency: "high", search: "  gate prep " }, 3),
     ).toEqual({ page: 3, per_page: 20, city: "Pune", category: "mentorship", urgency: "high", search: "gate prep" });
   });
 
@@ -105,6 +105,23 @@ describe("useFeed", () => {
 
     expect(result.current.items?.map((p) => p.id)).toEqual(["new"]);
     expect(result.current.loading).toBe(false);
+  });
+});
+
+describe("useFeed societies", () => {
+  it("drops the society when the city changes", () => {
+    vi.mocked(getFeed).mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useFeed("token"));
+    act(() => result.current.setFilter({ city: "Pune" }));
+    act(() => result.current.setFilter({ society: "Lotus Court" }));
+    expect(getFeed).toHaveBeenLastCalledWith("token", {
+      page: 1,
+      per_page: 20,
+      city: "Pune",
+      society: "Lotus Court",
+    });
+    act(() => result.current.setFilter({ city: "Nashik" }));
+    expect(result.current.filters.society).toBe("");
   });
 });
 
@@ -208,6 +225,19 @@ describe("FeedControls", () => {
     expect(options).toEqual(["All cities", "Agra", "Chennai", "Pune"]);
   });
 
+  it("filters by society only inside a chosen city that has some", () => {
+    const onChange = vi.fn();
+    const props = { searchInput: "", cities: ["Pune"], onSearchInput: () => {}, onSearchSubmit: () => {}, onChange };
+    const societies = [{ name: "Palm Grove Heights", count: 2 }];
+    const { rerender } = render(<FeedControls {...props} filters={EMPTY_FILTERS} societies={societies} />);
+    expect(screen.queryByLabelText("Society")).toBeNull();
+    rerender(<FeedControls {...props} filters={{ ...EMPTY_FILTERS, city: "Pune" }} societies={[]} />);
+    expect(screen.queryByLabelText("Society")).toBeNull();
+    rerender(<FeedControls {...props} filters={{ ...EMPTY_FILTERS, city: "Pune" }} societies={societies} />);
+    fireEvent.change(screen.getByLabelText("Society"), { target: { value: "Palm Grove Heights" } });
+    expect(onChange).toHaveBeenCalledWith({ society: "Palm Grove Heights" });
+  });
+
   it("marks the active category chip as pressed", () => {
     const onChange = vi.fn();
     render(
@@ -236,6 +266,12 @@ describe("RequestCard", () => {
     expect(screen.getByRole("link", { name: "Need O- blood tonight" }).getAttribute("href")).toBe("/posts/p1");
     expect(screen.getByRole("link", { name: "I can help" }).getAttribute("href")).toBe("/posts/p1#help");
     expect(screen.getByText("2h ago")).toBeTruthy();
+  });
+
+  it("shows the society, and that it's for someone else", () => {
+    render(<RequestCard post={post({ society: "Lotus Court", for_someone_else: true })} />);
+    expect(screen.getByText("Lotus Court, Bengaluru")).toBeTruthy();
+    expect(screen.getByText("For someone else")).toBeTruthy();
   });
 
   it("hides the urgency badge for normal and low urgency", () => {
