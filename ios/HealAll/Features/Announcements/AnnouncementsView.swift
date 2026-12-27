@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The megaphone above the feed, with how many announcements are unread.
+/// The megaphone above the feed. Members also see how many are unread.
 struct AnnouncementsButton: View {
     @Environment(SessionStore.self) private var session
 
@@ -64,13 +64,13 @@ struct AnnouncementsView: View {
 
     private func load() async {
         do {
-            let page = try await API.announcements()
+            let page = try await API.announcements(signedIn: session.isSignedIn)
             error = nil
             newIDs.formUnion(page.items.filter(\.isNew).map(\.id))
             news = .loaded(page.items)
             nextPage = page.hasNext ? 2 : nil
             // If this fails, the count only shows again next time.
-            if let latest = page.latestAt, (try? await API.sawAnnouncements(through: latest)) != nil {
+            if session.isSignedIn, let latest = page.latestAt, (try? await API.sawAnnouncements(through: latest)) != nil {
                 session.newsCount = 0
             }
         } catch {
@@ -82,7 +82,7 @@ struct AnnouncementsView: View {
     private func loadMore() async {
         guard let number = nextPage, let shown = news.value else { return }
         do {
-            let page = try await API.announcements(page: number)
+            let page = try await API.announcements(page: number, signedIn: session.isSignedIn)
             error = nil
             newIDs.formUnion(page.items.filter(\.isNew).map(\.id))
             // One posted meanwhile pushes the last one of a page onto the next.

@@ -207,8 +207,8 @@ enum API {
 
     // MARK: Announcements
 
-    static func announcements(page: Int = 1) async throws -> AnnouncementPage {
-        try await client.get("/v1/announcements", query: ["page": String(page)])
+    static func announcements(page: Int = 1, signedIn: Bool) async throws -> AnnouncementPage {
+        try await client.get("/v1/announcements", query: ["page": String(page)], signedIn: signedIn)
     }
 
     static func unreadAnnouncements() async throws -> Int {
