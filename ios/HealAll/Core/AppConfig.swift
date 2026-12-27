@@ -16,6 +16,11 @@ enum AppConfig {
     static let siteURL = URL(string: "https://healallindia.com")!
     static let supportEmail = "hello@healallindia.com"
 
+    /// Whether the website's community page, which leads to the WhatsApp group,
+    /// is live. Turn on together with COMMUNITY_GROUP_LINK in
+    /// frontend/lib/data/community.ts: until then the page is a 404.
+    static let communityIsOpen = false
+
     static func page(_ path: String) -> URL { siteURL.appending(path: path) }
 
     static func postURL(_ id: UUID) -> URL { page("posts/\(id.uuidString.lowercased())") }
