@@ -46,7 +46,10 @@ def _blank_to_none(value: object) -> object:
 
 
 # Whether a code is needed is signup_service's decision, not the schema's.
-InviteCodeInput = Annotated[str | None, BeforeValidator(_blank_to_none), Field(min_length=5, max_length=20)]
+InviteCodeInput = Annotated[
+    Annotated[str, Field(min_length=5, max_length=20)] | None,
+    BeforeValidator(_blank_to_none),
+]
 
 
 class SignupRequest(BaseModel):

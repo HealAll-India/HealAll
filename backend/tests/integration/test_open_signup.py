@@ -248,6 +248,6 @@ async def test_uninvited_members_cannot_approve_requests_until_id_verified(
     assert (await client.get("/v1/community-verification/queue", headers=_auth(uninvited))).status_code == 403
     assert (await client.post(url, json=vote, headers=_auth(uninvited))).status_code == 403
     checked = await _member(db_session, joined_without_invite=True, verification_level=2)
-    assert (await client.post(url, json=vote, headers=_auth(checked))).status_code == 200
+    assert (await client.post(url, json=vote, headers=_auth(checked))).status_code == 201
     invited = await _member(db_session)
-    assert (await client.post(url, json=vote, headers=_auth(invited))).status_code == 200
+    assert (await client.post(url, json=vote, headers=_auth(invited))).status_code == 201
