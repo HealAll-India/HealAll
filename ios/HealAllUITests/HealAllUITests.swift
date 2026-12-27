@@ -322,7 +322,9 @@ final class HealAllUITests: XCTestCase {
     private func flip(_ toggle: XCUIElement) {
         let inner = toggle.switches.firstMatch
         (inner.exists ? inner : toggle).tap()
-        XCTAssertEqual(toggle.value as? String, "1")
+        // A slow machine reports the new value a moment later.
+        let on = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
+        wait(for: [on], timeout: 5)
     }
 
     private func scroll(to element: XCUIElement) {
