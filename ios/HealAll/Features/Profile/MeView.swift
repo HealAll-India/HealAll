@@ -25,6 +25,10 @@ struct MeView: View {
             Section {
                 NavigationLink(value: Route.myRequests) { Label("My requests", systemImage: "doc.text") }
                 NavigationLink(value: Route.cases) { Label("Cases I'm part of", systemImage: "person.2") }
+                if let news = session.newsCount {
+                    NavigationLink(value: Route.announcements) { Label("Announcements", systemImage: "megaphone") }
+                        .badge(news)
+                }
             }
             Section {
                 NavigationLink { NotificationSettingsView() } label: { Label("Notifications", systemImage: "bell") }

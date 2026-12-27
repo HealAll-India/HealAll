@@ -38,6 +38,7 @@ struct FeedView: View {
         .navigationTitle("Requests")
         .searchable(text: $search, prompt: "Search requests")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { AnnouncementsButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Urgency", selection: $urgency) {
