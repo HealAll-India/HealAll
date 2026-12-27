@@ -12,8 +12,10 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
+import { BotCheck } from "@/components/auth/bot-check";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
+import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import type { AgeRange, UserRole } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 
@@ -38,6 +40,8 @@ export default function SignupPage() {
   // backend verifies + consumes it to block replay. The button waits for it
   // and is keyed by it, and the same nonce is sent with the signup POST.
   const { ready: nonceReady, nonce: googleNonce, refresh: refreshNonce } = useGoogleNonce();
+
+  const { required: inviteRequired, siteKey, recheck: recheckInvite } = useInviteRequired();
 
   useEffect(() => {
     const el = googleBtnRef.current;
@@ -65,6 +69,11 @@ export default function SignupPage() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
 
+  // People with a code skip Cloudflare's bot check.
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [checkRound, setCheckRound] = useState(0);
+  const needsBotCheck = siteKey !== null && !inviteRequired && !inviteCode.trim();
+
   function toggleRole(role: "help_seeker" | "helper", checked: boolean) {
     setRoles(prev => {
       const s = new Set(prev);
@@ -74,7 +83,7 @@ export default function SignupPage() {
   }
 
   function handleGoogleSuccess(credential: string, nonce: string | null) {
-    if (!inviteCode.trim()) {
+    if (inviteRequired && !inviteCode.trim()) {
       setError("Enter an invite code first");
       return;
     }
@@ -122,7 +131,8 @@ export default function SignupPage() {
       const normalizedPhone = `+91${local10}`;
 
       const res = await googleSignup({
-        invite_code: inviteCode,
+        invite_code: inviteCode.trim() || undefined,
+        bot_check_token: needsBotCheck ? botToken ?? undefined : undefined,
         id_token: googleData.id_token,
         nonce: googleData.nonce,
         phone: normalizedPhone,
@@ -139,8 +149,18 @@ export default function SignupPage() {
         setGoogleData(null);
         setStep("invite");
         refreshNonce();
+      } else if (/invite|a person/i.test(message)) {
+        // The code or the bot check didn't work, or a code is needed again. The server has used
+        // this Google sign-in, so go back to the first step.
+        setGoogleData(null);
+        setStep("invite");
+        refreshNonce();
+        recheckInvite();
       }
       setError(googleErrorText(message, "Signup failed. Please try again."));
+      // The check's token works once.
+      setBotToken(null);
+      setCheckRound((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -157,10 +177,12 @@ export default function SignupPage() {
         {step === "invite" && (
           <>
             <h1 className="auth-title">Join HealAll</h1>
-            <p className="auth-subtitle">India&apos;s invite-only mutual-aid community, for people 18 and over.</p>
+            <p className="auth-subtitle">
+              India&apos;s {inviteRequired ? "invite-only " : ""}mutual-aid community, for people 18 and over.
+            </p>
 
             <div className="auth-form">
-              <label htmlFor="signup-invite">Invite code</label>
+              <label htmlFor="signup-invite">{inviteRequired ? "Invite code" : "Invite code (optional)"}</label>
               <input
                 id="signup-invite"
                 value={inviteCode}
@@ -168,9 +190,13 @@ export default function SignupPage() {
                 placeholder="HEAL-XXXXXX"
                 autoCapitalize="characters"
                 autoComplete="off"
-                autoFocus
+                autoFocus={inviteRequired}
               />
-              <p className="auth-hint">No code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</p>
+              {inviteRequired ? (
+                <p className="auth-hint">No code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</p>
+              ) : (
+                <p className="auth-hint">You don&apos;t need a code. If someone gave you one, add it here.</p>
+              )}
             </div>
 
             <div ref={googleBtnRef} className="auth-google auth-google--stacked">
@@ -240,6 +266,10 @@ export default function SignupPage() {
 
               <TermsConsent />
 
+              {needsBotCheck && siteKey ? (
+                <BotCheck key={checkRound} siteKey={siteKey} onToken={setBotToken} />
+              ) : null}
+
               <div className="row auth-actions">
                 <button
                   type="button"
@@ -248,7 +278,7 @@ export default function SignupPage() {
                 >
                   <ChevronLeft size={18} aria-hidden="true" /> Back
                 </button>
-                <button type="submit" disabled={loading} className="auth-actions__go">
+                <button type="submit" disabled={loading || (needsBotCheck && !botToken)} className="auth-actions__go">
                   {loading ? "Creating your account…" : "Join HealAll"}
                 </button>
               </div>

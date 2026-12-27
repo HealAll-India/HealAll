@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { CircleAlert, Copy, Plus, RefreshCw, Ticket } from "lucide-react";
 
+import { SignupModeCard } from "@/components/admin/signup-mode-card";
 import { StaffOnly } from "@/components/admin/staff-only";
 import { canOpenStaffPage } from "@/components/layout/nav-config";
 import { AuthRequired } from "@/components/ui/auth-required";
@@ -157,7 +158,7 @@ export default function InvitesPage() {
     <main className="page admin-page">
       <PageHeader
         title="Invites"
-        subtitle="HealAll is invite-only. Create a code for each new member."
+        subtitle="Choose who can join, and create codes for new members."
         actions={
           allowed ? (
             <button type="button" className="ghost btn-sm" onClick={() => void load()}>
@@ -172,6 +173,8 @@ export default function InvitesPage() {
         <StaffOnly who="admins" />
       ) : (
         <div className="admin-sections">
+          <SignupModeCard canChange={roles.includes("head_admin")} />
+
           <form className="invite-form" onSubmit={handleCreate}>
             <label>
               Number of uses
