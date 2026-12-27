@@ -1,11 +1,12 @@
-"""Web push schemas."""
+"""Web push and iPhone push schemas."""
 
 import re
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.models.push import AUTH_MAX_LENGTH, ENDPOINT_MAX_LENGTH, P256DH_MAX_LENGTH
+from app.models.push import AUTH_MAX_LENGTH, ENDPOINT_MAX_LENGTH, IOS_TOKEN_MAX_LENGTH, P256DH_MAX_LENGTH
 
 # The browsers' push services. The API posts to a subscription's endpoint, so
 # any other host would let a member point the server at an address of their
@@ -80,3 +81,10 @@ class PushUnsubscribeRequest(BaseModel):
     saved before a host left the allowlist can still be removed."""
 
     endpoint: str = Field(min_length=1, max_length=ENDPOINT_MAX_LENGTH)
+
+
+class IOSDeviceRequest(BaseModel):
+    """An iPhone's APNs token, in hex, and which of Apple's two services issued it."""
+
+    token: str = Field(min_length=64, max_length=IOS_TOKEN_MAX_LENGTH, pattern=r"^[0-9a-f]+$")
+    environment: Literal["sandbox", "production"]

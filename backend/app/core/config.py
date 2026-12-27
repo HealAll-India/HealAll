@@ -137,6 +137,13 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str | None = None
     VAPID_SUBJECT: str = "mailto:hello@healallindia.com"
 
+    # iPhone push notifications (APNs). Off until all three are set: a key made
+    # once in the Apple Developer account (Keys > Apple Push Notifications).
+    APNS_KEY_ID: str | None = None
+    APNS_TEAM_ID: str | None = None
+    APNS_PRIVATE_KEY: str | None = None
+    APNS_BUNDLE_ID: str = "com.healallindia.app"
+
     @property
     def ai_triage_active(self) -> bool:
         """True only when the flag is on and a provider key is configured."""
@@ -146,6 +153,11 @@ class Settings(BaseSettings):
     def push_enabled(self) -> bool:
         """True only when both VAPID keys are configured."""
         return bool(self.VAPID_PUBLIC_KEY and self.VAPID_PRIVATE_KEY)
+
+    @property
+    def apns_enabled(self) -> bool:
+        """True only when the whole APNs key is configured."""
+        return bool(self.APNS_KEY_ID and self.APNS_TEAM_ID and self.APNS_PRIVATE_KEY)
 
     @property
     def allowed_origins(self) -> list[str]:
