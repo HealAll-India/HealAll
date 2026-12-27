@@ -159,7 +159,9 @@ async def submit_other_id(
 
 
 async def withdraw(db: AsyncSession, user_id: UUID) -> datetime:
-    """Take consent back: the file, the record and the badge all go.
+    """Take consent back: the file, the check and the badge all go.
+
+    The log of who opened a picture stays; it says nothing about the ID.
 
     Works even while the feature is off. Returns when it was done.
     """

@@ -82,7 +82,7 @@ async def submit_other_id(
 
 @router.delete("")
 async def withdraw(current_user: Member, db: Database) -> dict[str, datetime]:
-    """Withdraw consent and delete everything kept about the caller's ID."""
+    """Withdraw consent and delete the caller's ID check and any picture."""
     deleted_at = await identity_service.withdraw(db, current_user.id)
     await db.commit()
     return {"deleted_at": deleted_at}
