@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # APP_ALLOWED_ORIGINS list is honored).
     APP_ALLOWED_ORIGIN_REGEX: str = ""
 
+    # Whether people who aren't signed in can read announcements. The website has
+    # its own switch for showing them the button (lib/data/announcements.ts).
+    ANNOUNCEMENTS_PUBLIC: bool = True
+
     # Database
     DATABASE_URL: PostgresDsn
 
