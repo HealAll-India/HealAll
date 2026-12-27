@@ -28,13 +28,19 @@ struct GuestHome: View {
             .background(Theme.background)
             .navigationTitle("HealAll")
             .navigationDestination(for: PostSummary.ID.self) { GuestPostView(id: $0) { sheet = .signIn } }
+            .navigationDestination(for: Route.self) { $0.screen }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { AnnouncementsButton() }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { AboutView() } label: { Label("About", systemImage: "info.circle") }
                 }
             }
             .refreshable { await load() }
             .task(id: category) { await load() }
+            .task {
+                // Shows the button once the server has announcements for visitors.
+                if (try? await API.announcements(signedIn: false)) != nil, !session.isSignedIn { session.newsCount = 0 }
+            }
             .safeAreaInset(edge: .bottom) { actions }
         }
         .sheet(item: $sheet) { sheet in
