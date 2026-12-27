@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CircleAlert, Clock } from "lucide-react";
 
-import { getGoogleNonce, googleLogin, login, resendOtp } from "@/lib/api/auth";
+import { googleLogin, login, resendOtp } from "@/lib/api/auth";
+import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -48,23 +49,9 @@ export default function LoginPage() {
 
   // Server-issued single-use nonce. GIS embeds it in the returned ID token;
   // the backend verifies + consumes it to block replay.
-  const [googleNonce, setGoogleNonce] = useState<string | null>(null);
+  const { ready: nonceReady, nonce: googleNonce, refresh: refreshNonce } = useGoogleNonce();
   const googleBoxRef = useRef<HTMLDivElement>(null);
   const [googleWidth, setGoogleWidth] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getGoogleNonce()
-      .then((res) => {
-        if (active) setGoogleNonce(res.nonce);
-      })
-      .catch(() => {
-        // Non-fatal: backend treats a missing nonce as "verify token only".
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const el = googleBoxRef.current;
@@ -146,16 +133,19 @@ export default function LoginPage() {
     }
   }
 
-  async function handleGoogle(credential: string) {
+  async function handleGoogle(credential: string, nonce: string | null) {
     setError(null);
     setBusy(true);
     try {
-      const res = await googleLogin({ id_token: credential, nonce: googleNonce ?? undefined });
+      // The nonce this button was built with, so it matches the token.
+      const res = await googleLogin({ id_token: credential, nonce: nonce ?? undefined });
       setSession(res.access_token, res.user);
       router.push("/feed");
     } catch (err) {
-      setError(apiMessage(err, "Google sign-in failed. Please try again."));
+      setError(googleErrorText(apiMessage(err, ""), "Google sign-in failed. Please try again."));
       setBusy(false);
+      // The server has used that nonce; the next try needs a new button.
+      refreshNonce();
     }
   }
 
@@ -186,9 +176,10 @@ export default function LoginPage() {
         {step === "identify" ? (
           <>
             <div ref={googleBoxRef} className="auth-google">
-              {googleWidth ? (
+              {googleWidth && nonceReady ? (
                 <GoogleLogin
-                  onSuccess={(cr) => cr.credential && handleGoogle(cr.credential)}
+                  key={googleNonce ?? "no-nonce"}
+                  onSuccess={(cr) => cr.credential && handleGoogle(cr.credential, googleNonce)}
                   onError={() => setError("Google sign-in failed. Please try again.")}
                   text="signin_with"
                   shape="rectangular"

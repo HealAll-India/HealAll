@@ -7,11 +7,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft } from "lucide-react";
 
-import { getGoogleNonce, googleSignup } from "@/lib/api/auth";
+import { googleSignup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
+import { TermsConsent } from "@/components/auth/terms-consent";
+import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import type { AgeRange, UserRole } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 
@@ -32,24 +34,10 @@ export default function SignupPage() {
 
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const [googleBtnWidth, setGoogleBtnWidth] = useState<number | null>(null);
-  // Server-issued single-use nonce — GIS embeds it in the ID token; backend
-  // verifies + consumes it to block replay. Captured into googleData at
-  // button-click time and sent with the eventual signup POST.
-  const [googleNonce, setGoogleNonce] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getGoogleNonce()
-      .then((res) => {
-        if (active) setGoogleNonce(res.nonce);
-      })
-      .catch(() => {
-        if (active) setGoogleNonce(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Server-issued single-use nonce. GIS embeds it in the ID token; the
+  // backend verifies + consumes it to block replay. The button waits for it
+  // and is keyed by it, and the same nonce is sent with the signup POST.
+  const { ready: nonceReady, nonce: googleNonce, refresh: refreshNonce } = useGoogleNonce();
 
   useEffect(() => {
     const el = googleBtnRef.current;
@@ -85,7 +73,7 @@ export default function SignupPage() {
     });
   }
 
-  function handleGoogleSuccess(credential: string) {
+  function handleGoogleSuccess(credential: string, nonce: string | null) {
     if (!inviteCode.trim()) {
       setError("Enter an invite code first");
       return;
@@ -96,7 +84,7 @@ export default function SignupPage() {
         id_token: credential,
         email: payload.email ?? "",
         name: payload.name ?? "",
-        nonce: googleNonce ?? undefined,
+        nonce: nonce ?? undefined,
       });
       setError(null);
       setStep("phone");
@@ -145,7 +133,14 @@ export default function SignupPage() {
       setSession(res.access_token, res.user);
       router.push("/feed");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Signup failed. Please try again.");
+      const message = err instanceof ApiError ? err.message : "";
+      if (/nonce|session expired/i.test(message)) {
+        // The server has used this Google sign-in; start it again.
+        setGoogleData(null);
+        setStep("invite");
+        refreshNonce();
+      }
+      setError(googleErrorText(message, "Signup failed. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -175,13 +170,14 @@ export default function SignupPage() {
                 autoComplete="off"
                 autoFocus
               />
-              <p className="auth-hint">No code? Ask a member you know. Every member is vouched in by another.</p>
+              <p className="auth-hint">No code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</p>
             </div>
 
             <div ref={googleBtnRef} className="auth-google auth-google--stacked">
-              {googleBtnWidth ? (
+              {googleBtnWidth && nonceReady ? (
                 <GoogleLogin
-                  onSuccess={cr => cr.credential && handleGoogleSuccess(cr.credential)}
+                  key={googleNonce ?? "no-nonce"}
+                  onSuccess={cr => cr.credential && handleGoogleSuccess(cr.credential, googleNonce)}
                   onError={() => setError("Google sign-in failed. Please try again.")}
                   text="continue_with"
                   shape="rectangular"
@@ -241,6 +237,8 @@ export default function SignupPage() {
                   Offer help to others
                 </label>
               </fieldset>
+
+              <TermsConsent />
 
               <div className="row auth-actions">
                 <button

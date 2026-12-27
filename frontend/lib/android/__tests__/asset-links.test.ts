@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAssetLinks, parseFingerprints } from "@/lib/android/asset-links";
+import { allFingerprints, buildAssetLinks, parseFingerprints, TEST_BUILD_FINGERPRINTS } from "@/lib/android/asset-links";
 
 const A = Array.from({ length: 32 }, () => "AB").join(":");
 const B = Array.from({ length: 32 }, () => "0f").join(":");
@@ -28,5 +28,17 @@ describe("buildAssetLinks", () => {
         target: { namespace: "android_app", package_name: "com.healallindia.app", sha256_cert_fingerprints: [A] },
       },
     ]);
+  });
+});
+
+describe("allFingerprints", () => {
+  it("lists the published test build even with no env value", () => {
+    expect(allFingerprints(undefined)).toEqual([...TEST_BUILD_FINGERPRINTS]);
+    expect(TEST_BUILD_FINGERPRINTS.every((f) => parseFingerprints(f).length === 1)).toBe(true);
+  });
+
+  it("puts env fingerprints first and never repeats one", () => {
+    const test = TEST_BUILD_FINGERPRINTS[0];
+    expect(allFingerprints(`${A}, ${test}`)).toEqual([A, test]);
   });
 });

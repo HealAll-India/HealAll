@@ -158,6 +158,7 @@ jobs:
               echo "- Upload key SHA-256: \`$sha\` (one of the values for ANDROID_SHA256_CERT_FINGERPRINTS)"
             else
               echo "- Signed with a throwaway key: a build check only, not for Play."
+              echo "- The APK installs as a test app. A Play build can't update it: uninstall it first."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f android.keystore
@@ -169,4 +170,6 @@ jobs:
             ${{ steps.prep.outputs.dir }}/app-release-bundle.aab
             ${{ steps.prep.outputs.dir }}/app-release-signed.apk
           if-no-files-found: error
-          retention-days: ${{ steps.key.outputs.release == 'true' && 30 || 3 }}
+          # A hand-run build (a test app or a Play release) stays for 90 days, the
+          # longest GitHub allows here. PR and push checks stay for 3.
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 90 || 3 }}
