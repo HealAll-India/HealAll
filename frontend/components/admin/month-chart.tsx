@@ -26,7 +26,7 @@ export function MonthChart({ title, hint, points }: Props) {
   const last = points.length - 1;
 
   return (
-    <figure className="month-chart">
+    <figure className={`month-chart${points.length > 6 ? " month-chart--dense" : ""}`}>
       <figcaption className="month-chart__caption">
         <span className="month-chart__title">{title}</span>
         {hint ? <span className="month-chart__hint">{hint}</span> : null}

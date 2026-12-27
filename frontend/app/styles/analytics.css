@@ -83,7 +83,7 @@
 .month-chart__slot:nth-child(n + 4):nth-last-child(-n + 3) .month-chart__tip { left: auto; right: 0; transform: none; }
 @media (max-width: 480px) {
   /* Every other month's name, always keeping the latest. */
-  .month-chart__slot:nth-last-child(2n):not(:nth-child(-n + 2):nth-last-child(-n + 6)) .month-chart__month { visibility: hidden; }
+  .month-chart--dense .month-chart__slot:nth-last-child(2n) .month-chart__month { visibility: hidden; }
 }
 
 /* ── Plan limits ── */

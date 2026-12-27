@@ -138,8 +138,8 @@ function Report({ data }: { data: UsageAnalyticsResponse }) {
           />
         </ul>
         <p className="analytics-note">
-          Photos on requests take {megabytes(data.photo_bytes).toLowerCase().replace("mb", "MB")}. The limits are the free
-          plans of Resend and Neon. This page can&apos;t see database hours (Neon), Redis commands (Upstash) or AWS
+          Photos on requests take {megabytes(data.photo_bytes).toLowerCase().replace("mb", "MB")}. The limits are what Resend&apos;s
+          and Neon&apos;s free plans allow. This page can&apos;t see database hours (Neon), Redis commands (Upstash) or AWS
           spending: check those on each provider&apos;s site.
         </p>
       </section>
