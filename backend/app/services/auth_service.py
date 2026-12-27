@@ -155,10 +155,15 @@ async def verify_otp_code(
         raise ExpiredException("OTP has expired. Please request a new one.")
 
     # Reserve this guess atomically before checking it, so parallel requests
-    # cannot each read the same count and all slip under the limit.
+    # cannot each read the same count and all slip under the limit. A code
+    # another request used in the meantime no longer matches.
     reserved = await db.execute(
         update(OTPAttempt)
-        .where(OTPAttempt.id == otp_attempt.id, OTPAttempt.attempts < OTP_MAX_ATTEMPTS)
+        .where(
+            OTPAttempt.id == otp_attempt.id,
+            OTPAttempt.attempts < OTP_MAX_ATTEMPTS,
+            OTPAttempt.verified_at.is_(None),
+        )
         .values(attempts=OTPAttempt.attempts + 1)
         .returning(OTPAttempt.attempts)
         .execution_options(synchronize_session=False)
