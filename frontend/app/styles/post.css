@@ -231,3 +231,5 @@ button.pd-report__toggle:not(:disabled):hover { background: var(--surface-sunken
 @media (min-width: 900px) {
   .pd-actionbar__btn { width: auto; }
 }
+
+.pd-remove-society { align-self: flex-start; max-width: 100%; white-space: normal; }
