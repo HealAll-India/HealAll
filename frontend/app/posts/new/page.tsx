@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ShieldCheck } from "lucide-react";
 
-import { createPost, submitPost } from "@/lib/api/posts";
+import { createPost, deletePost, submitPost } from "@/lib/api/posts";
 import { ApiError } from "@/lib/api/client";
 import { useSocieties } from "@/lib/hooks/use-societies";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -57,6 +57,14 @@ export default function NewPostPage() {
 
     try {
       const created = await createPost(token, payload);
+      const lostSociety = Boolean(payload.society?.trim()) && !created.society;
+      const lostWhoFor = Boolean(payload.on_behalf_of) && !created.for_someone_else;
+      if (lostSociety || lostWhoFor) {
+        // An API from before these fields drops them without saying so. Never send that version.
+        await deletePost(token, created.id).catch(() => undefined);
+        setError("HealAll is being updated, so your request wasn't sent. Please try again in a few minutes.");
+        return;
+      }
       if (submitNow) {
         await submitPost(token, created.id);
         setMessage("Sent. Verified members will review your request.");
