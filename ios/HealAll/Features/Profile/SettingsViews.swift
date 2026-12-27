@@ -145,7 +145,10 @@ struct AboutView: View {
             if AppConfig.communityIsOpen {
                 Section {
                     Button { page = WebPage(url: AppConfig.page("community")) } label: {
-                        Label { Text("Community on WhatsApp") } icon: { Image("WhatsApp").accessibilityHidden(true) }
+                        Label { Text("Community on WhatsApp") } icon: {
+                            // WhatsApp's own logo file, unchanged. It has no size of its own.
+                            Image("WhatsApp").resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
+                        }
                     }
                 } footer: {
                     Text("Others in the group will see your phone number.")
