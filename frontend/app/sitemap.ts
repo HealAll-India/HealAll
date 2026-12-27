@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 
 import { getPublicFeed } from "@/lib/api/public";
+import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
+import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 
 const SITE_URL = "https://healallindia.com";
 
@@ -45,6 +47,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "hourly", priority: 1.0 },
     { url: `${SITE_URL}/contributors`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    ...(COMMUNITY_IS_OPEN
+      ? [{ url: `${SITE_URL}/community`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 }]
+      : []),
+    ...(ANNOUNCEMENTS_LIVE && ANNOUNCEMENTS_PUBLIC
+      ? [{ url: `${SITE_URL}/announcements`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.6 }]
+      : []),
     { url: `${SITE_URL}/changelog`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
     { url: `${SITE_URL}/privacy-policy`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },

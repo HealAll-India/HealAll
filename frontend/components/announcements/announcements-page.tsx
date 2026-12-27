@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { CircleAlert, Megaphone, Plus } from "lucide-react";
+
+import { AuthRequired } from "@/components/ui/auth-required";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Flash } from "@/components/ui/flash";
+import { PageHeader } from "@/components/ui/page-header";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { type AnnouncementDraft, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/lib/api/announcements";
+import { ApiError } from "@/lib/api/client";
+import { ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useAuthStore } from "@/lib/stores/auth-store";
+import type { Announcement } from "@/lib/types/api";
+
+import { AnnouncementCard } from "./announcement-card";
+import { AnnouncementForm } from "./announcement-form";
+import { useAnnouncements } from "./use-announcements";
+
+/** Who may post, edit and delete. The API checks the same roles and is the real guard. */
+const ADMIN_ROLES = ["admin", "head_admin"];
+
+export function AnnouncementsPage() {
+  const hydrated = useHydrated();
+  const token = useAuthStore((s) => s.accessToken);
+  if (!hydrated) return null;
+  if (!token && !ANNOUNCEMENTS_PUBLIC) return <AuthRequired />;
+  return <Announcements token={token} />;
+}
+
+function Announcements({ token }: { token: string | null }) {
+  const isAdmin = useAuthStore((s) => s.user?.roles?.some((role) => ADMIN_ROLES.includes(role)) ?? false);
+  const { items, hasMore, error, loadingMore, reload, loadMore } = useAnnouncements(token);
+  // The id being edited, "new", or null when no form is open.
+  const [form, setForm] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  /** Runs an admin's change, then shows the list as the API now has it. */
+  async function change(action: (token: string) => Promise<unknown>, message: string) {
+    if (!token) return;
+    setDone(null);
+    setFailed(null);
+    await action(token);
+    setForm(null);
+    setDone(message);
+    await reload();
+  }
+
+  /** The same for a card's own buttons, which have nowhere to show an error. */
+  async function changeFromCard(action: (token: string) => Promise<unknown>, message: string) {
+    try {
+      await change(action, message);
+    } catch (err) {
+      setFailed(err instanceof ApiError ? err.message : "That didn't work. Please try again.");
+    }
+  }
+
+  function card(item: Announcement) {
+    if (isAdmin && form === item.id) {
+      return (
+        <AnnouncementForm
+          editing={item}
+          onCancel={() => setForm(null)}
+          onSave={(draft: AnnouncementDraft) => change((t) => updateAnnouncement(t, item.id, draft), "Changes saved.")}
+        />
+      );
+    }
+    return (
+      <AnnouncementCard
+        item={item}
+        manage={
+          isAdmin
+            ? {
+                onEdit: () => setForm(item.id),
+                onPin: () =>
+                  changeFromCard(
+                    (t) => updateAnnouncement(t, item.id, { pinned: !item.pinned }),
+                    item.pinned ? "Unpinned." : "Pinned to the top.",
+                  ),
+                onDelete: () => changeFromCard((t) => deleteAnnouncement(t, item.id), "Announcement deleted."),
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
+  return (
+    <main className="page news-page">
+      <PageHeader
+        title="Announcements"
+        subtitle="News from the HealAll team."
+        actions={
+          isAdmin && form !== "new" ? (
+            <button type="button" onClick={() => setForm("new")}>
+              <Plus size={18} aria-hidden="true" /> New announcement
+            </button>
+          ) : null
+        }
+      />
+
+      {isAdmin && form === "new" ? (
+        <AnnouncementForm
+          onCancel={() => setForm(null)}
+          onSave={(draft) => change((t) => createAnnouncement(t, draft), "Posted.")}
+        />
+      ) : null}
+
+      {error ? (
+        <div className="notice notice--error" role="alert">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>{error}</p>
+          <button type="button" className="ghost btn-sm" onClick={() => void reload()}>Try again</button>
+        </div>
+      ) : null}
+
+      {items === null ? (
+        error ? null : <ListSkeleton count={2} label="Loading announcements" />
+      ) : items.length === 0 ? (
+        <EmptyState Icon={Megaphone} title="No announcements yet">
+          When the HealAll team has news, you&apos;ll find it here.
+        </EmptyState>
+      ) : (
+        <ul className="news-list">
+          {items.map((item) => (
+            <li key={item.id}>{card(item)}</li>
+          ))}
+        </ul>
+      )}
+
+      {hasMore ? (
+        <button type="button" className="ghost news-page__more" disabled={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore ? "Loading…" : "Show older"}
+        </button>
+      ) : null}
+      <Flash success={done} error={failed} />
+    </main>
+  );
+}

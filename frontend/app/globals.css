@@ -20,6 +20,8 @@
 @import "./styles/legal.css";
 @import "./styles/install.css";
 @import "./styles/film.css";
+@import "./styles/community.css";
+@import "./styles/announcements.css";
 
 /* Impact strip */
 .impact-strip {
