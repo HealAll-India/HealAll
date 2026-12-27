@@ -28,11 +28,11 @@ from app.services import case_service, post_service
 router = APIRouter(prefix="/posts", tags=["posts"])
 
 
-def _post_to_response(post, author: User, *, exact_location: bool = True) -> PostResponse:
+def _post_to_response(post, author: User, *, exact_location: bool = True, own: bool = True) -> PostResponse:
     """Build a PostResponse from ORM models.
 
     With ``exact_location=False`` the street address is dropped and the pin is
-    rounded to area level.
+    rounded to area level. ``own=False`` leaves out who the request is for.
     """
     return PostResponse(
         id=post.id,
@@ -43,6 +43,9 @@ def _post_to_response(post, author: User, *, exact_location: bool = True) -> Pos
         city=post.city,
         address=post.address if exact_location else None,
         pincode=post.pincode,
+        society=post.society,
+        for_someone_else=post.on_behalf_of is not None,
+        on_behalf_of=post.on_behalf_of if own else None,
         latitude=post.latitude if exact_location else area_coordinate(post.latitude),
         longitude=post.longitude if exact_location else area_coordinate(post.longitude),
         location_precision="exact" if exact_location else "area",
@@ -98,7 +101,7 @@ async def get_post(
         raise NotFoundException("Post not found") from None
 
     exact = await case_service.can_see_exact_location(db, post, current_user)
-    return _post_to_response(post, author, exact_location=exact)
+    return _post_to_response(post, author, exact_location=exact, own=post.author_id == current_user.id)
 
 
 @router.patch("/{post_id}", response_model=PostResponse)
@@ -132,6 +135,18 @@ async def delete_post(
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
+
+
+@router.delete("/{post_id}/society", response_model=PostResponse)
+async def remove_society(
+    post_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PostResponse:
+    """Take the society off your own post, also once it is live."""
+    post = await post_service.remove_society(db, post_id, current_user.id)
+    await db.commit()
+    return _post_to_response(post, current_user)
 
 
 @router.post("/{post_id}/submit", response_model=PostResponse)
@@ -174,6 +189,8 @@ async def get_my_posts(
                 urgency=post.urgency,
                 city=post.city,
                 pincode=post.pincode,
+                society=post.society,
+                for_someone_else=post.on_behalf_of is not None,
                 status=post.status,
                 author=AuthorInfo(
                     id=current_user.id,
