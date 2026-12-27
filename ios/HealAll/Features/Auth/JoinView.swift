@@ -12,6 +12,8 @@ struct JoinView: View {
     @State private var agreed = false
     /// Stays true if the API can't say, so the form never offers what the server would refuse.
     @State private var inviteRequired = true
+    /// Sign-up is open, but the bot check for joining without a code only runs on the website.
+    @State private var joinsOnWebsite = false
     @State private var codeSent = false
     @State private var error: String?
     @State private var page: WebPage?
@@ -28,6 +30,13 @@ struct JoinView: View {
         return code.count >= 5 || (!inviteRequired && code.isEmpty)
     }
 
+    private var codeHint: String {
+        if joinsOnWebsite { return "No code? Join on our website, then sign in here." }
+        return inviteRequired
+            ? "No code? Ask the HealAll team at \(AppConfig.supportEmail)."
+            : "You don't need a code. If someone gave you one, add it here."
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -39,9 +48,12 @@ struct JoinView: View {
                 } header: {
                     Text(inviteRequired ? "Invite code" : "Invite code (optional)")
                 } footer: {
-                    Text(inviteRequired
-                        ? "No code? Ask the HealAll team at \(AppConfig.supportEmail)."
-                        : "You don't need a code. If someone gave you one, add it here.")
+                    Text(codeHint)
+                }
+                if joinsOnWebsite {
+                    Section {
+                        Button("Join without a code on our website") { page = WebPage(url: AppConfig.page("signup")) }
+                    }
                 }
                 Section("About you") {
                     TextField("Full name", text: $form.name).textContentType(.name)
@@ -119,6 +131,8 @@ struct JoinView: View {
     }
 
     private func checkInvite() async {
-        inviteRequired = (try? await API.inviteRequired()) ?? true
+        let mode = try? await API.signupMode()
+        joinsOnWebsite = mode?.inviteRequired == false && mode?.botCheckSiteKey != nil
+        inviteRequired = mode?.inviteRequired ?? true || joinsOnWebsite
     }
 }
