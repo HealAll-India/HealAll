@@ -19,7 +19,7 @@ from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, 
 from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import user_service
+from app.services import text_filter, user_service
 
 DECLINE_COOLDOWN_DAYS = 7
 PREVIEW_CHARS = 140
@@ -346,6 +346,8 @@ async def send_message(
 
     if conversation.ended_at is not None:
         raise InvalidStateException("Conversation has ended")
+
+    text_filter.check(body)
 
     message = Message(
         conversation_id=conversation.id,
