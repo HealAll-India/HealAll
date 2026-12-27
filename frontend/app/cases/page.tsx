@@ -38,26 +38,31 @@ export default function CasesPage() {
   if (!hydrated) return null;
   if (!token || !user) return <AuthRequired />;
   // Keyed, so nobody sees the list of whoever was signed in before them.
-  return <CaseList key={user.id} token={token} user={user} />;
+  return <CaseList key={user.id} user={user} />;
 }
 
-function CaseList({ token, user }: { token: string; user: UserInfo }) {
+function CaseList({ user }: { user: UserInfo }) {
   // null until the first page has loaded.
   const [data, setData] = useState<Loaded | null>(null);
   // Any page. One at a time, so "Show more" can't count on from a list that's being replaced.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ text: string; page: number } | null>(null);
 
+  const viewerId = user.id;
+
   // Goes up with every fresh start. Answers to an older one are dropped.
   const round = useRef(0);
 
   const loadPage = useCallback(
     async (page: number) => {
+      // Read when needed: a sign-in renews every few minutes, and that must not start the list over.
+      const { accessToken, user: current } = useAuthStore.getState();
+      if (!accessToken || current?.id !== viewerId) return;
       if (page === 1) round.current += 1;
       const mine = round.current;
       setLoading(true);
       try {
-        const res = await listCases(token, page, PER_PAGE);
+        const res = await listCases(accessToken, page, PER_PAGE);
         if (mine !== round.current) return;
         setError(null);
         setData((prev) => {
@@ -72,7 +77,7 @@ function CaseList({ token, user }: { token: string; user: UserInfo }) {
       }
       setLoading(false);
     },
-    [token],
+    [viewerId],
   );
 
   useEffect(() => {

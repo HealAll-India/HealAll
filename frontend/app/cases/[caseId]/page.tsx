@@ -56,6 +56,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
   const [left, setLeft] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
 
   // Counts loads, so that a slow old one can't overwrite a newer one.
@@ -79,6 +80,12 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     void load();
   }, [load]);
 
+  async function retry() {
+    setRetrying(true);
+    await load();
+    setRetrying(false);
+  }
+
   /** Runs one change and reports how it went. */
   async function act(change: () => Promise<void>, success: string, failure: string): Promise<boolean> {
     setBusy(true);
@@ -98,14 +105,17 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   }
 
   if (noAccess && left) {
+    // Focused, so a screen reader says what happened: the button they pressed is gone.
     return (
-      <EmptyState
-        Icon={HandHelping}
-        title="You've stopped helping on this case"
-        action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
-      >
-        Thank you for the time you gave it.
-      </EmptyState>
+      <div tabIndex={-1} ref={(el) => el?.focus()}>
+        <EmptyState
+          Icon={HandHelping}
+          title="You've stopped helping on this case"
+          action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
+        >
+          Thank you for the time you gave it.
+        </EmptyState>
+      </div>
     );
   }
 
@@ -116,7 +126,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
         title="You can't open this case"
         action={<Link href="/cases" className="btn-secondary">See your cases</Link>}
       >
-        Only the people on a case can see it. You may have left it, or the request was removed.
+        Cases are private. You may have left this one, or the request was removed.
       </EmptyState>
     );
   }
@@ -125,20 +135,23 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     <div className="notice notice--error" role="alert">
       <CircleAlert size={18} aria-hidden="true" />
       <p>{loadError}</p>
-      <button type="button" className="ghost btn-sm" onClick={() => void load()}>Try again</button>
+      <button type="button" className="ghost btn-sm" onClick={() => void retry()} disabled={retrying}>
+        {retrying ? "Trying…" : "Try again"}
+      </button>
     </div>
   ) : null;
 
   if (!item) return loadNotice ?? <ListSkeleton count={2} label="Loading case" />;
 
   const access = caseAccess(item, viewer);
-  // An answer to a request to close names the one shown here, not one that replaced it since.
-  const askedAt = (item.status === "closure_requested" && item.closure_requested_at) || undefined;
+  // The request to close shown here, if any. Staff can't decide past one that came in since.
+  const askedAt = item.status === "closure_requested" ? item.closure_requested_at : null;
 
   const offer = () =>
     act(
       async () => {
         await offerHelp(token, caseId);
+        setLeft(false);
         await load();
       },
       "You're on this case now.",
@@ -232,7 +245,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <CaseTeam item={item} access={access} busy={busy} onOffer={offer} onLeave={leave} />
 
-      <CaseNotes notes={notes} onAdd={addNote} onRetry={() => void load()} />
+      <CaseNotes notes={notes} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 
       {access.canClose && closing ? (
         <section className="card case-section" aria-labelledby="case-close-title">

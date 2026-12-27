@@ -1,6 +1,8 @@
 """Case lifecycle endpoints."""
 
 from dataclasses import asdict
+from datetime import datetime
+from types import EllipsisType
 from typing import Annotated
 from uuid import UUID
 
@@ -326,6 +328,13 @@ async def list_case_notes(
     ]
 
 
+def _seen_request(payload: CloseCaseRequest | ReopenCaseRequest | None) -> datetime | None | EllipsisType:
+    """The request to close the client says it showed: null means none, left out means it didn't say."""
+    if payload is None or "closure_requested_at" not in payload.model_fields_set:
+        return ...
+    return payload.closure_requested_at
+
+
 @router.post("/{case_id}/close", response_model=CaseClosureResponse)
 async def close_case(
     case_id: UUID,
@@ -342,7 +351,7 @@ async def close_case(
         closure_remarks=payload.closure_remarks,
         impact_story=payload.impact_story,
         impact_consent=payload.impact_consent,
-        requested_at=payload.closure_requested_at,
+        seen_request=_seen_request(payload),
     )
     try:
         await db.commit()
@@ -375,7 +384,7 @@ async def reopen_case(
         db=db,
         case_id=case_id,
         current_user=current_user,
-        requested_at=payload.closure_requested_at if payload else None,
+        seen_request=_seen_request(payload),
     )
 
     detail_case, post, helper_count = await case_service.get_case_detail(

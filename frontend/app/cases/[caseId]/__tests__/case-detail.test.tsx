@@ -75,11 +75,18 @@ describe("CaseDetailPage", () => {
     expect(button(/reopen/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Stop helping" }));
+    // Focus moves to the safe answer, and back when they change their mind.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep helping" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep helping" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Stop helping" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop helping" }));
     expect(api.withdrawHelp).not.toHaveBeenCalled();
     api.getCase.mockRejectedValue(new ApiError("You don't have access to this case", 403));
     fireEvent.click(within(screen.getByRole("group", { name: /stop helping/i })).getByRole("button", { name: "Stop helping" }));
 
-    expect(await screen.findByRole("heading", { name: /you've stopped helping/i })).toBeTruthy();
+    const done = await screen.findByRole("heading", { name: /you've stopped helping/i });
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(done)).toBe(true);
     expect(api.withdrawHelp).toHaveBeenCalledWith("t", "k1", "h");
   });
 
@@ -95,6 +102,13 @@ describe("CaseDetailPage", () => {
     expect(await screen.findByRole("button", { name: /join as a helper/i })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /you've stopped helping/i })).toBeNull();
     expect(screen.getByRole("heading", { name: "Groceries for my neighbour" })).toBeTruthy();
+
+    // Back on it: nobody asked to leave again.
+    api.offerHelp.mockResolvedValue({});
+    api.getCase.mockResolvedValue(detail({ viewer_is_helper: true }));
+    fireEvent.click(screen.getByRole("button", { name: /join as a helper/i }));
+    expect(await screen.findByRole("button", { name: "Stop helping" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /stop helping/i })).toBeNull();
   });
 
   it("lets the author ask to close, with an outcome and a reason the API accepts", async () => {
@@ -182,6 +196,17 @@ describe("CaseDetailPage", () => {
     expect(api.closeCase.mock.calls[0][2]).toMatchObject({ closure_requested_at: "2026-12-27T10:00:00.123456Z" });
   });
 
+  it("tells the API when staff close a case without having seen a request to close it", async () => {
+    signIn("s", "admin");
+    api.closeCase.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: /close this case/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: /happened|why|reason|remarks/i }), { target: { value: "Confirmed by phone." } });
+    fireEvent.click(screen.getByRole("button", { name: /^close/i }));
+    await waitFor(() => expect(api.closeCase.mock.calls[0][2]).toHaveProperty("closure_requested_at", null));
+  });
+
   it("lets staff join, and shows a closed case as finished", async () => {
     signIn("s", "admin");
     api.offerHelp.mockResolvedValue({});
@@ -260,6 +285,20 @@ describe("CaseDetailPage", () => {
     expect(await screen.findByText("Note added.")).toBeTruthy();
     expect(field.value).toBe("");
     expect(within(screen.getByRole("list", { name: /notes/i })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("keeps what you go on typing while a note is saved", async () => {
+    signIn("author");
+    let saved: (n: CaseNoteResponse) => void = () => {};
+    api.addCaseNote.mockImplementation(() => new Promise((resolve) => { saved = resolve; }));
+    render(<CaseDetailPage />);
+    await loaded();
+    const field = screen.getByLabelText("Add a note") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Rice came." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    fireEvent.change(field, { target: { value: "Rice came. Milk tomorrow." } });
+    await act(async () => saved(note("n1", "Rice came.")));
+    expect(field.value).toBe("Rice came. Milk tomorrow.");
   });
 
   it("tells someone who isn't on the case so, without a pointless retry", async () => {

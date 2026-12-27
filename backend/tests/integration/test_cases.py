@@ -8,7 +8,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.case import Case, CaseStatus
+from app.models.case import Case, CaseClosure, CaseStatus
 from app.models.invite import InviteCode
 from app.models.post import Post, PostStatus
 
@@ -306,6 +306,7 @@ async def test_add_case_note(
     """POST /v1/cases/{id}/notes adds a note for a case team member."""
     seeker_id = await _get_seeker_user_id(db_session)
     _post, case = await _seed_case(db_session, seeker_id)
+    before = case.updated_at
 
     payload = {
         "body": "First progress note for this case.",
@@ -320,6 +321,9 @@ async def test_add_case_note(
     assert data["hours_contributed"] == 1.5
     assert data["case_id"] == str(case.id)
     assert "author" in data
+    # The list sorts by this, so a new note brings the case up.
+    await db_session.refresh(case)
+    assert case.updated_at > before
 
 
 @pytest.mark.asyncio
@@ -455,7 +459,7 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
         assert (await client.post(f"{url}/close", json=payload, headers=seeker_headers)).status_code == 200
         return (await client.get(url, headers=other_user_headers)).json()["closure_requested_at"]
 
-    async def confirm(requested_at: str) -> int:
+    async def confirm(requested_at: str | None) -> int:
         payload = {
             "resolution_type": "resolved",
             "closure_remarks": "Confirmed by phone.",
@@ -463,7 +467,7 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
         }
         return (await client.post(f"{url}/close", json=payload, headers=other_user_headers)).status_code
 
-    async def turn_down(requested_at: str) -> int:
+    async def turn_down(requested_at: str | None) -> int:
         payload = {"closure_requested_at": requested_at}
         return (await client.post(f"{url}/reopen", json=payload, headers=other_user_headers)).status_code
 
@@ -475,11 +479,43 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
     second = await ask("Something went wrong, please close.")
     assert await confirm(first) == 409
     assert await turn_down(first) == 409
+    # From a page opened before anyone asked: its reason hasn't been read.
+    assert await confirm(None) == 409
+    assert await turn_down(None) == 409
     assert (await client.get(url, headers=other_user_headers)).json()["status"] == "closure_requested"
 
     assert await confirm(second) == 200
     # Closed by now, so "Keep it open" from an old page must not open it again.
     assert await turn_down(second) == 409
+    # Nothing is waiting, and none was seen: an ordinary reopen, then an ordinary close.
+    assert await turn_down(None) == 200
+    assert await confirm(None) == 200
+
+
+@pytest.mark.asyncio
+async def test_a_request_from_before_the_times_matched_still_shows_its_reason(
+    db_session: AsyncSession, seeker_headers: dict[str, str]
+):
+    """Those rows were stored a moment before the time on the case."""
+    from app.models.user import User as UserModel
+    from app.services import case_service
+
+    seeker = await db_session.get(UserModel, await _get_seeker_user_id(db_session))
+    _post, case = await _seed_case(db_session, seeker.id)
+    asked = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
+    for age, remarks in ((timedelta(days=2), "An older one."), (timedelta(milliseconds=8), "All done.")):
+        db_session.add(
+            CaseClosure(
+                case_id=case.id,
+                closed_by=seeker.id,
+                resolution_type="resolved",
+                remarks=remarks,
+                created_at=asked - age,
+            )
+        )
+    case.status, case.closure_requested_by, case.closure_requested_at = "closure_requested", seeker.id, asked
+    await db_session.flush()
+    assert (await case_service.pending_closure_request(db_session, case, seeker)).remarks == "All done."
 
 
 @pytest.mark.asyncio

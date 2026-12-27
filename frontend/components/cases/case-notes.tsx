@@ -16,10 +16,11 @@ interface Props {
   notes: CaseNoteResponse[] | null;
   onAdd: (body: string) => Promise<boolean>;
   onRetry: () => void;
+  retrying: boolean;
 }
 
 /** The case team's private log: write a note, then every note, newest first. */
-export function CaseNotes({ notes, onAdd, onRetry }: Props) {
+export function CaseNotes({ notes, onAdd, onRetry, retrying }: Props) {
   const inputId = useId();
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,8 @@ export function CaseNotes({ notes, onAdd, onRetry }: Props) {
     setBusy(true);
     const ok = await onAdd(text);
     setBusy(false);
-    if (ok) setBody("");
+    // Keeps what they went on typing while it was sent.
+    if (ok) setBody((now) => (now.trim() === text ? "" : now));
   }
 
   return (
@@ -39,7 +41,7 @@ export function CaseNotes({ notes, onAdd, onRetry }: Props) {
       <div>
         <h2 id="case-notes-title" className="case-section__title">Notes</h2>
         <p className="case-section__hint">
-          <Lock size={14} aria-hidden="true" /> Only the people on this case and HealAll admins can read these.
+          <Lock size={14} aria-hidden="true" /> Only the people on this case, the verifiers who checked it and HealAll admins can read these.
         </p>
       </div>
 
@@ -62,7 +64,9 @@ export function CaseNotes({ notes, onAdd, onRetry }: Props) {
         <div className="notice notice--error" role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>We couldn&apos;t load the notes.</p>
-          <button type="button" className="ghost btn-sm" onClick={onRetry}>Try again</button>
+          <button type="button" className="ghost btn-sm" onClick={onRetry} disabled={retrying}>
+            {retrying ? "Trying…" : "Try again"}
+          </button>
         </div>
       ) : notes.length === 0 ? (
         <p className="case-section__hint">No notes yet. The first one helps everyone see where things stand.</p>

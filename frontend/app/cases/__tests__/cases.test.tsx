@@ -138,38 +138,25 @@ describe("CasesPage", () => {
     expect(screen.queryByRole("button", { name: /show more|loading/i })).toBeNull();
   });
 
-  it("can still show more after the sign-in renews while the next page loads", async () => {
-    api.listCases
-      .mockResolvedValueOnce(page([item("1")], 1, true))
-      .mockImplementationOnce(() => new Promise(() => {}))
-      .mockResolvedValueOnce(page([item("1")], 1, true));
-    render(<CasesPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
-    await act(async () => useAuthStore.getState().setSession("t2", ME));
-
-    const more = (await screen.findByRole("button", { name: /show more/i })) as HTMLButtonElement;
-    expect(more.disabled).toBe(false);
-    expect(api.listCases).toHaveBeenLastCalledWith("t2", 1, 20);
-  });
-
-  it("waits for the renewed first page before it offers more", async () => {
-    let finishFirst: (p: unknown) => void = () => {};
+  it("keeps every page, and the one on its way, when the sign-in renews", async () => {
+    let finishThird: (p: unknown) => void = () => {};
     api.listCases
       .mockResolvedValueOnce(page([item("1")], 1, true))
       .mockResolvedValueOnce(page([item("2")], 2, true))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
-      .mockResolvedValueOnce(page([item("2")], 2, true));
+      .mockImplementationOnce(() => new Promise((resolve) => { finishThird = resolve; }))
+      .mockResolvedValueOnce(page([item("4")], 4, false));
     render(<CasesPage />);
     fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
     await screen.findByText("Case 2");
-    await act(async () => useAuthStore.getState().setSession("t2", ME));
-
-    const more = screen.getByRole("button", { name: /loading/i }) as HTMLButtonElement;
-    expect(more.disabled).toBe(true);
-    await act(async () => finishFirst(page([item("1")], 1, true)));
     fireEvent.click(screen.getByRole("button", { name: /show more/i }));
-    await screen.findByText("Case 2");
-    expect(api.listCases).toHaveBeenLastCalledWith("t2", 2, 20);
+    await act(async () => useAuthStore.getState().setSession("t2", ME));
+    await act(async () => finishThird(page([item("3")], 3, true)));
+
+    for (const title of ["Case 1", "Case 2", "Case 3"]) expect(screen.getByText(title)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /show more/i }));
+    await screen.findByText("Case 4");
+    expect(api.listCases).toHaveBeenLastCalledWith("t2", 4, 20);
+    expect(api.listCases).toHaveBeenCalledTimes(4);
   });
 
   it("never shows one account's cases to the next, nor after signing out", async () => {

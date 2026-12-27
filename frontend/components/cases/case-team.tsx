@@ -26,7 +26,6 @@ const YOUR_PART: Record<CaseAccess["part"], string> = {
 
 /** Who is on the case, the viewer's own part in it, and joining or leaving. */
 export function CaseTeam({ item, access, busy, onOffer, onLeave }: Props) {
-  const [confirming, setConfirming] = useState(false);
   const none = item.status === "closed" ? "No helpers" : "No helpers yet";
   const helpers = item.helper_count > 0 ? plural(item.helper_count, "helper") : none;
 
@@ -60,22 +59,44 @@ export function CaseTeam({ item, access, busy, onOffer, onLeave }: Props) {
         </button>
       ) : null}
 
-      {access.canLeave && !confirming ? (
-        <button type="button" className="ghost case-section__action" onClick={() => setConfirming(true)}>
-          Stop helping
-        </button>
-      ) : null}
-      {access.canLeave && confirming ? (
-        <div className="notice notice--warning case-leave" role="group" aria-label="Stop helping on this case?">
-          <p>
-            <strong>Stop helping on this case?</strong> You won&apos;t see its notes any more, unless you&apos;re also on it in another role.
-          </p>
-          <div className="case-close__actions">
-            <button type="button" className="danger" onClick={onLeave} disabled={busy}>Stop helping</button>
-            <button type="button" className="ghost" onClick={() => setConfirming(false)} disabled={busy}>Keep helping</button>
-          </div>
-        </div>
-      ) : null}
+      {access.canLeave ? <LeaveCase busy={busy} onLeave={onLeave} /> : null}
     </section>
+  );
+}
+
+/** On the page only while you can leave, so an old question never comes back with you. */
+function LeaveCase({ busy, onLeave }: { busy: boolean; onLeave: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  // Changed their mind: focus goes back to the button they came from.
+  const [kept, setKept] = useState(false);
+
+  if (!confirming) {
+    return (
+      <button type="button" className="ghost case-section__action" autoFocus={kept} disabled={busy} onClick={() => setConfirming(true)}>
+        Stop helping
+      </button>
+    );
+  }
+  return (
+    <div className="notice notice--warning case-leave" role="group" aria-label="Stop helping on this case?">
+      <p>
+        <strong>Stop helping on this case?</strong> You won&apos;t see its notes any more, unless you&apos;re also on it in another role.
+      </p>
+      <div className="case-close__actions">
+        <button type="button" className="danger" onClick={onLeave} disabled={busy}>Stop helping</button>
+        <button
+          type="button"
+          className="ghost"
+          autoFocus
+          disabled={busy}
+          onClick={() => {
+            setKept(true);
+            setConfirming(false);
+          }}
+        >
+          Keep helping
+        </button>
+      </div>
+    </div>
   );
 }

@@ -126,7 +126,9 @@ class CloseCaseRequest(BaseModel):
     impact_story: str | None = Field(None, max_length=5000)
     impact_consent: bool = False
     closure_requested_at: datetime | None = Field(
-        None, description="When confirming a request to close: that request's time. 409 if it's no longer waiting."
+        None,
+        description="Staff: the time of the request to close you saw, or null if you saw none. "
+        "409 if that isn't what is waiting now. Leave it out to skip the check.",
     )
 
 
@@ -134,7 +136,9 @@ class ReopenCaseRequest(BaseModel):
     """Optional payload for reopening a case."""
 
     closure_requested_at: datetime | None = Field(
-        None, description="When turning down a request to close: that request's time. 409 if it's no longer waiting."
+        None,
+        description="The time of the request to close you saw, or null if you saw none. "
+        "409 if that isn't what is waiting now. Leave it out to skip the check.",
     )
 
 

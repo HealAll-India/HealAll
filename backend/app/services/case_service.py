@@ -1,6 +1,7 @@
 """Services for case lifecycle management."""
 
 from datetime import UTC, datetime
+from types import EllipsisType
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -203,27 +204,33 @@ async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) ->
     if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
         return None
 
-    # close_case gives both the same time, so this is the request ``case`` shows and no other.
+    # close_case gives both the same time, so this is the request ``case`` shows, not one that
+    # replaced it since. Rows from before it did that are a moment older.
     result = await db.execute(
-        select(CaseClosure).where(
+        select(CaseClosure)
+        .where(
             CaseClosure.case_id == case.id,
             CaseClosure.closed_by == case.closure_requested_by,
-            CaseClosure.created_at == case.closure_requested_at,
+            CaseClosure.created_at <= case.closure_requested_at,
         )
+        .order_by(CaseClosure.created_at.desc())
+        .limit(1)
     )
     return result.scalar_one_or_none()
 
 
-def _check_still_pending(case: Case, requested_at: datetime | None) -> None:
-    """Refuse an answer to a request to close that was since answered or replaced.
+def _check_seen_request(case: Case, seen_request: datetime | None | EllipsisType) -> None:
+    """Refuse a decision made without seeing the request to close that is waiting now.
 
-    ``requested_at`` is the ``closure_requested_at`` the answer is for, or None
-    when it isn't about a request.
+    ``seen_request`` is the ``closure_requested_at`` of the request the member
+    saw, None if they saw none, or ``...`` when the client didn't say.
     """
-    if requested_at is None:
+    waiting = case.closure_requested_at if case.status == CaseStatus.CLOSURE_REQUESTED.value else None
+    if seen_request is ... or seen_request == waiting:
         return
-    if case.status != CaseStatus.CLOSURE_REQUESTED.value or case.closure_requested_at != requested_at:
-        raise InvalidStateException("This request to close was already answered or replaced. Check the case again.")
+    if seen_request is None:
+        raise InvalidStateException("Someone asked to close this case after you opened it. Read their reason first.")
+    raise InvalidStateException("This request to close was already answered or replaced. Check the case again.")
 
 
 async def update_case_owner(
@@ -282,6 +289,8 @@ async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User
             status=CaseHelperStatus.ACTIVE.value,
         )
         db.add(helper)
+    # The list of cases shows the latest activity first.
+    case.updated_at = datetime.now(UTC)
 
     await db.flush()
     await db.refresh(helper)
@@ -349,6 +358,8 @@ async def add_case_note(
         attachment_s3_key=attachment_s3_key,
     )
     db.add(note)
+    # Moves the case up the list, as above.
+    case.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(note)
 
@@ -376,11 +387,11 @@ async def close_case(
     closure_remarks: str,
     impact_story: str | None,
     impact_consent: bool,
-    requested_at: datetime | None = None,
+    seen_request: datetime | None | EllipsisType = ...,
 ) -> tuple[Case, CaseClosure]:
     """Create closure request or directly confirm closure (verifier/admin).
 
-    ``requested_at`` names the request being confirmed; see ``_check_still_pending``.
+    For ``seen_request`` see ``_check_seen_request``.
     """
     case, post = await _get_case_and_post(db, case_id, lock=True)
 
@@ -397,7 +408,7 @@ async def close_case(
         raise InvalidStateException("Closure has already been requested")
 
     if can_confirm:
-        _check_still_pending(case, requested_at)
+        _check_seen_request(case, seen_request)
 
     now = datetime.now(UTC)
     closure = CaseClosure(
@@ -432,17 +443,20 @@ async def close_case(
 
 
 async def reopen_case(
-    db: AsyncSession, case_id: UUID, current_user: User, requested_at: datetime | None = None
+    db: AsyncSession,
+    case_id: UUID,
+    current_user: User,
+    seen_request: datetime | None | EllipsisType = ...,
 ) -> Case:
     """Reopen case by verifier/admin.
 
-    ``requested_at`` names the request being turned down; see ``_check_still_pending``.
+    For ``seen_request`` see ``_check_seen_request``.
     """
     if not _has_any_role(current_user, VERIFIER_ROLES):
         raise ForbiddenException("Only verifier/admin can reopen cases")
 
     case, _ = await _get_case_and_post(db, case_id, lock=True)
-    _check_still_pending(case, requested_at)
+    _check_seen_request(case, seen_request)
 
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Only closed or closure requested cases can be reopened")
