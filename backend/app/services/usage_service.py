@@ -20,8 +20,8 @@ from app.models.case import Case, CaseStatus
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest, Message
 from app.models.post import Post, PostMedia, PostStatus
-from app.models.usage import MonthlyActiveMembers
-from app.models.user import OTPAttempt, User
+from app.models.usage import DailyCodeEmails, MonthlyActiveMembers
+from app.models.user import User
 from app.schemas.admin import MonthlyUsage, UsageAnalyticsResponse
 
 logger = logging.getLogger(__name__)
@@ -78,11 +78,28 @@ async def record_active(db: AsyncSession, user: User) -> bool:
     return True
 
 
+async def record_code_email(db: AsyncSession, phone_or_email: str) -> None:
+    """Add one to today's code emails; a text message isn't one. Keeps no address.
+
+    Best effort, like record_active. The caller commits.
+    """
+    if "@" not in phone_or_email:
+        return
+    try:
+        async with db.begin_nested():
+            await db.execute(
+                insert(DailyCodeEmails)
+                .values(day=datetime.now(UTC).date(), sent=1)
+                .on_conflict_do_update(index_elements=[DailyCodeEmails.day], set_={"sent": DailyCodeEmails.sent + 1})
+            )
+    except SQLAlchemyError:
+        logger.warning("usage: could not count a code email", exc_info=True)
+
+
 # Written into the SQL rather than bound: Postgres treats two bound copies of
 # one expression as different, and refuses the GROUP BY.
 _MONTH = literal_column("'month'")
 _INDIA = literal_column("'Asia/Kolkata'")
-_UTC = literal_column("'UTC'")
 
 
 def _month_of(column: InstrumentedAttribute) -> ColumnElement[date]:
@@ -125,16 +142,9 @@ async def get_usage(db: AsyncSession, current_user: User, months: int) -> UsageA
     for name, month, total in rows:
         totals.setdefault(name, {})[month] = total
 
-    email_day = cast(func.timezone(_UTC, OTPAttempt.created_at), Date)
-    emails = (
-        select(email_day.label("day"), func.count().label("sent"))
-        .where(OTPAttempt.phone_or_email.contains("@"))
-        .group_by(email_day)
-        .subquery()
-    )
-    email_month = cast(func.date_trunc(_MONTH, emails.c.day), Date)
+    email_month = cast(func.date_trunc(_MONTH, DailyCodeEmails.day), Date)
     email_rows = await db.execute(
-        select(email_month, func.sum(emails.c.sent), func.max(emails.c.sent)).group_by(email_month)
+        select(email_month, func.sum(DailyCodeEmails.sent), func.max(DailyCodeEmails.sent)).group_by(email_month)
     )
     code_emails = {month: (int(sent), int(busiest)) for month, sent, busiest in email_rows}
 

@@ -110,6 +110,7 @@ async def create_otp(
 
     db.add(otp_attempt)
     await db.flush()
+    await usage_service.record_code_email(db, phone_or_email)
     await db.refresh(otp_attempt)
 
     return otp_plain, otp_attempt

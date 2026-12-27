@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
@@ -12,7 +12,7 @@ from app.core.security import create_access_token
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest
 from app.models.post import Post, PostStatus
-from app.models.usage import MonthlyActiveMembers
+from app.models.usage import DailyCodeEmails, MonthlyActiveMembers
 from app.models.user import OTPAttempt, User
 from app.services import auth_service, usage_service
 from app.services.usage_service import india_month
@@ -113,10 +113,7 @@ async def test_usage_totals(client: AsyncClient, db_session: AsyncSession):
             DMConsentRequest(from_user_id=other.id, to_user_id=admin.id, created_at=november),
         ]
     )
-    # Two code emails on one UTC day, one on the next, and a text message that isn't an email.
-    for day, to in ((3, "a@example.com"), (3, "b@example.com"), (4, "a@example.com"), (3, "+919000000001")):
-        sent = datetime(2026, 11, day, 12, 0, tzinfo=UTC)
-        db_session.add(OTPAttempt(phone_or_email=to, otp_hash="x", expires_at=sent, created_at=sent))
+    db_session.add_all([DailyCodeEmails(day=date(2026, 11, 3), sent=2), DailyCodeEmails(day=date(2026, 11, 4), sent=1)])
     await db_session.commit()
 
     resp = await client.get("/v1/admin/analytics", headers=_headers(admin))
@@ -184,3 +181,13 @@ async def test_signing_in_works_when_counting_fails(db_session: AsyncSession):
     await db_session.commit()
     assert access
     assert refresh
+
+
+async def test_code_emails_stay_counted_after_the_codes_are_deleted(db_session: AsyncSession):
+    for to in ("a@example.com", "b@example.com", "+919000000001"):
+        await auth_service.create_otp(db_session, to, "login")
+    await db_session.execute(delete(OTPAttempt))
+    await db_session.commit()
+
+    # The text message isn't an email.
+    assert (await db_session.execute(select(DailyCodeEmails.sent))).scalars().all() == [2]

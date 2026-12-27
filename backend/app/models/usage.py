@@ -15,3 +15,12 @@ class MonthlyActiveMembers(Base):
 
     month: Mapped[date] = mapped_column(Date, primary_key=True)
     members: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DailyCodeEmails(Base):
+    """How many sign-in code emails were sent on a UTC day, as the email plan counts them."""
+
+    __tablename__ = "daily_code_emails"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    sent: Mapped[int] = mapped_column(Integer, nullable=False)
