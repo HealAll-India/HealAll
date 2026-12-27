@@ -91,6 +91,23 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(APIClient.isExpiring("opaque", now: now))
     }
 
+    /// The logo file sets its color in a style sheet, so check that iOS draws it green.
+    func testWhatsAppLogoIsDrawnInItsOwnGreen() throws {
+        let logo = try XCTUnwrap(UIImage(named: "WhatsApp"))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Shift the 72 point logo so that the one pixel falls in the middle of its ring.
+        UIGraphicsPushContext(context)
+        logo.draw(in: CGRect(x: -36, y: -68, width: 72, height: 72))
+        UIGraphicsPopContext()
+        let pixel = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        for (channel, expected) in [0x25, 0xD3, 0x66, 0xFF].enumerated() {
+            XCTAssertEqual(Int(pixel[channel]), expected, accuracy: 6)
+        }
+    }
+
     func testProfilePhotoIsASmallSquareJPEG() throws {
         let big = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 800)).image {
             UIColor.green.setFill()
