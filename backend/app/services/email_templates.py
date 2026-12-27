@@ -150,7 +150,6 @@ def _base(hero_html: str, body_html: str, preview_text: str = "") -> str:
         '                <a href="https://healallindia.com"\n'
         '                   style="color:#16a34a;font-weight:700;text-decoration:none;">healallindia.com</a>\n'
         "                &nbsp;&middot;&nbsp; India's mutual-aid community\n"
-        "                &nbsp;&middot;&nbsp; Invite-only\n"
         "              </p>\n"
         "              <p style=\"margin:0;font-family:'DM Sans',Arial,sans-serif;\n"
         '                        font-size:11px;color:#d1d5db;line-height:1.5;">\n'
