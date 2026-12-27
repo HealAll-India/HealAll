@@ -141,6 +141,14 @@ struct PostDraft: Encodable, Equatable {
     var latitude: Double?
     var longitude: Double?
     var contactPrefs = ["comments": true, "dm_with_consent": true]
+
+    /// False when the server saved it without the society or who it's for: one
+    /// from before those answers drops them without saying so.
+    func isWhole(in saved: PostDetail) -> Bool {
+        let lostSociety = society?.contains(where: \.isLetter) == true && saved.society == nil
+        let lostWho = onBehalfOf != nil && saved.forSomeoneElse != true
+        return !lostSociety && !lostWho
+    }
 }
 
 struct PostUpdate: Encodable {
