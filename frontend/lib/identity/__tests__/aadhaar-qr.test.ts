@@ -1,4 +1,3 @@
-import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { classifyQrTexts } from "@/lib/identity/aadhaar-qr";
@@ -22,19 +21,17 @@ describe("classifyQrTexts", () => {
   });
 });
 
-/** The smallest zip that holds these files. */
-function zip(files: Record<string, Buffer>, deflate: boolean): Blob {
+/** The smallest zip that holds these files, stored as they are. */
+function zip(files: Record<string, Buffer>): Blob {
   const parts: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
-  for (const [name, data] of Object.entries(files)) {
-    const packed = deflate ? deflateRawSync(data) : data;
+  for (const [name, packed] of Object.entries(files)) {
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(name.length, 26);
     const entry = Buffer.alloc(46);
     entry.writeUInt32LE(0x02014b50, 0);
-    entry.writeUInt16LE(deflate ? 8 : 0, 10);
     entry.writeUInt32LE(packed.length, 20);
     entry.writeUInt16LE(name.length, 28);
     entry.writeUInt32LE(offset, 42);
@@ -59,7 +56,7 @@ describe("docxImages", () => {
   };
 
   it("finds stored pictures and nothing else", async () => {
-    const images = await docxImages(zip(files, false));
+    const images = await docxImages(zip(files));
     expect(images.map((i) => i.size)).toEqual([7]);
   });
 

@@ -1,0 +1,93 @@
+/* ─────────────────────────────────────────────
+   Community — /community, its home page card and the top bar icon
+   Owned by app/community and components/community.
+   ───────────────────────────────────────────── */
+
+/* The WhatsApp logo always sits on plain white (Meta's brand rules). */
+.wa-chip {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: #fff;
+}
+.topbar__community {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: var(--tap); height: var(--tap);
+  border-radius: var(--radius-full);
+}
+.topbar__community:hover { background: var(--surface-sunken); }
+
+.hsec__head.home-community { align-items: center; margin-bottom: 0; }
+
+main.community { display: grid; gap: 40px; padding-block: 40px 24px; }
+.community__hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.community__title {
+  margin: 10px 0 14px;
+  font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.02em;
+}
+.community__lead { margin: 0 0 14px; font-size: 18px; line-height: 1.55; color: var(--text-2); }
+.community__who { margin: 0; line-height: var(--lh-body); color: var(--text-2); }
+.community__who a, .community__foot a, .community__urgent a {
+  color: var(--primary); text-decoration: underline; text-underline-offset: 3px;
+}
+
+.community__join {
+  display: grid; gap: 16px; padding: 24px;
+  border: 1px solid var(--primary-line); border-radius: var(--radius-xl);
+  background: var(--primary-soft);
+}
+.community__join-title { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 20px; }
+.community__notice {
+  display: flex; gap: 12px; margin: 0; padding: 14px;
+  border: 1px solid var(--warning-line); border-radius: var(--radius-md);
+  background: var(--warning-soft); color: var(--warning-ink); line-height: 1.5;
+}
+.community__notice .lucide { flex: none; margin-top: 2px; }
+.community__small { margin: 0; text-align: center; font-size: var(--fs-meta); color: var(--text-2); }
+
+.community__heading { margin: 0 0 16px; font-family: var(--font-display); font-size: 26px; font-weight: 600; }
+.community__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.community__grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.community__card {
+  padding: 20px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--shadow-card);
+}
+.community__card--row { display: flex; gap: 14px; }
+.community__card h3 { margin: 0 0 4px; font-size: var(--fs-h3); }
+.community__card p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text-2); }
+.community__icon {
+  display: grid; place-items: center; flex: none;
+  width: 42px; height: 42px; border-radius: var(--radius-md);
+  background: var(--primary-soft); color: var(--primary);
+}
+.community__card:not(.community__card--row) .community__icon { margin-bottom: 14px; }
+
+.community__urgent {
+  display: flex; align-items: center; gap: 14px; margin: 0; padding: 16px 20px;
+  border: 1px solid var(--danger-line); border-radius: var(--radius-lg);
+  background: var(--danger-soft); line-height: 1.5;
+}
+.community__urgent .lucide { flex: none; color: var(--danger); }
+.community__urgent a { color: var(--danger); }
+.community__foot { margin: 0; font-size: var(--fs-small); line-height: var(--lh-relaxed); color: var(--text-2); }
+
+@media (max-width: 899px) {
+  .community__hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .community__grid--three { grid-template-columns: minmax(0, 1fr); }
+  .community__grid--three .community__card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+  .community__grid--three .community__icon { grid-row: span 2; margin-bottom: 0; }
+}
+@media (max-width: 640px) {
+  main.community { gap: 32px; padding: 20px 16px; }
+  .community__grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .community__join { padding: 18px; }
+  .community__card { padding: 16px; }
+  .home-community .btn-primary { width: 100%; }
+}
+/* Smallest phones: make room for the icon next to Sign in and Join. */
+@media (max-width: 359px) {
+  .topbar__inner:has(.topbar__community) { padding-left: 12px; gap: 4px; }
+  .topbar__inner:has(.topbar__community) .topbar__actions { gap: 4px; }
+}
