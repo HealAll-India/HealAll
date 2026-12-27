@@ -116,7 +116,7 @@ struct GuestPostView: View {
                 VStack(spacing: 14) {
                     PostHeader(
                         title: post.title, text: post.description, category: post.category, urgency: post.urgency,
-                        city: post.city, author: post.author, date: post.createdAt)
+                        place: post.place, author: post.author, date: post.createdAt)
                     if !comments.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Comments").font(.headline)

@@ -5,13 +5,18 @@ struct FeedView: View {
     @Environment(SessionStore.self) private var session
     @Environment(Router.self) private var router
     @State private var model = FeedModel()
+    @State private var city: String?
+    @State private var society: String?
+    @State private var societies: [SocietyList.Item] = []
     @State private var category: String?
     @State private var urgency: String?
     @State private var search = ""
     @State private var reporting: ReportTarget?
     @State private var blocking: MemberRef?
 
-    private var filter: FeedModel.Filter { .init(category: category, urgency: urgency, search: search.trimmed) }
+    private var filter: FeedModel.Filter { 
+        .init(city: city, society: society, category: category, urgency: urgency, search: search.trimmed)
+    }
 
     private var posts: [PostSummary] { model.posts.filter { !session.blocked.contains($0.author.id) } }
 
@@ -40,12 +45,13 @@ struct FeedView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    placeFilters
                     Picker("Urgency", selection: $urgency) {
                         Text("Any urgency").tag(String?.none)
                         ForEach(UrgencyMeta.all.reversed()) { Text($0.label).tag(Optional($0.value)) }
                     }
                 } label: {
-                    Label("Filter by urgency", systemImage: urgency == nil
+                    Label("Filter", systemImage: urgency == nil && city == nil
                         ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
             }
@@ -62,6 +68,12 @@ struct FeedView: View {
             }
             if filter != model.filter { await model.reload(filter) }
         }
+        .task(id: city) {
+            societies = []
+            guard let city else { return }
+            societies = (try? await API.societies(in: city)) ?? []
+        }
+        .onChange(of: city) { society = nil }
         .reporting($reporting)
         .blocking($blocking)
     }
@@ -84,6 +96,22 @@ struct FeedView: View {
             .onAppear {
                 if post.id == posts.last?.id { Task { await model.loadMore() } }
             }
+    }
+
+    /// City, then the societies people named on open requests there.
+    @ViewBuilder private var placeFilters: some View {
+        Picker("City", selection: $city) {
+            Text("All cities").tag(String?.none)
+            ForEach(model.cities.sorted(), id: \.self) { Text($0).tag(Optional($0)) }
+        }
+        .pickerStyle(.menu)
+        if !societies.isEmpty {
+            Picker("Society", selection: $society) {
+                Text("All societies").tag(String?.none)
+                ForEach(societies, id: \.self) { Text("\($0.name) (\($0.count))").tag(Optional($0.name)) }
+            }
+            .pickerStyle(.menu)
+        }
     }
 
     private var waiting: some View {
@@ -109,6 +137,7 @@ struct FeedView: View {
         } actions: {
             if filter != .init() {
                 Button("Clear filters") {
+                    city = nil
                     category = nil
                     urgency = nil
                     search = ""
@@ -136,12 +165,16 @@ struct FeedView: View {
 @MainActor @Observable
 final class FeedModel {
     struct Filter: Equatable {
+        var city: String?
+        var society: String?
         var category: String?
         var urgency: String?
         var search = ""
     }
 
     private(set) var posts: [PostSummary] = []
+    /// Every city seen so far, so choosing one doesn't hide the others.
+    private(set) var cities: Set<String> = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var filter: Filter?
@@ -165,11 +198,12 @@ final class FeedModel {
     private func load(page: Int, _ filter: Filter) async {
         do {
             let result = try await API.feed(
-                page: page, category: filter.category, urgency: filter.urgency, search: filter.search)
+                page: page, city: filter.city, society: filter.society, category: filter.category, urgency: filter.urgency, search: filter.search)
             guard filter == self.filter else { return }
             // A post can move between pages while someone scrolls.
             let known = Set(page == 1 ? [] : posts.map(\.id))
             posts = (page == 1 ? [] : posts) + result.items.filter { !known.contains($0.id) }
+            cities.formUnion(result.items.map(\.city))
             self.page = page
             hasMore = result.hasNext
         } catch {

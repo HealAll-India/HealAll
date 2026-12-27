@@ -21,6 +21,13 @@ from app.models.user import User, UserSkill
 
 NOW = datetime.now(UTC)
 
+# A society, and who it's for, on some of the posts below. Set only when this
+# checkout's backend has them, so the app can be tested against either.
+EXTRAS = {
+    "O+ blood needed at Sassoon Hospital by 8 PM": {"society": "Palm Grove Heights", "on_behalf_of": "family"},
+    "Two people to move a hospital bed on Sunday": {"society": "Lotus Court", "on_behalf_of": "family"},
+}
+
 PEOPLE = {
     "asha": ("Asha Rao", "Mumbai, Maharashtra", "I drive on weekends and know my way around hospital paperwork."),
     "ravi": ("Ravi Iyer", "Mumbai, Maharashtra", "Retired teacher. Maths, forms and long phone queues."),
@@ -100,6 +107,12 @@ async def seed() -> None:
                 latitude=19.0178, longitude=72.8478, status=PostStatus(status).value,
                 created_at=NOW - timedelta(hours=hours),
             )  # fmt: skip
+            if hasattr(Post, "society_key"):
+                from app.services.society import society_key
+
+                for name, value in EXTRAS.get(title, {}).items():
+                    setattr(post, name, value)
+                post.society_key = society_key(post.society) if post.society else None
             db.add(post)
             posts.append(post)
         await db.flush()

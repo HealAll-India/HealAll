@@ -66,9 +66,24 @@ struct PostSummary: Decodable, Identifiable, Equatable {
     let category: String
     let urgency: String
     let city: String
+    /// Missing on a server from before societies, like the fields below.
+    let society: String?
+    let forSomeoneElse: Bool?
     let status: String
     let author: Author
     let createdAt: Date
+
+    var place: String { Format.place(society: society, city: city) }
+}
+
+/// Societies on open requests in a city, busiest first.
+struct SocietyList: Decodable {
+    struct Item: Decodable, Equatable, Hashable {
+        let name: String
+        let count: Int
+    }
+
+    let items: [Item]
 }
 
 struct FeedPage: Decodable {
@@ -87,6 +102,10 @@ struct PostDetail: Decodable, Identifiable, Equatable {
     let city: String
     let address: String?
     let pincode: String?
+    let society: String?
+    let forSomeoneElse: Bool?
+    /// Who it's for. The server sends it to the author only.
+    let onBehalfOf: String?
     let latitude: Double?
     let longitude: Double?
     let locationPrecision: String?
@@ -98,6 +117,7 @@ struct PostDetail: Decodable, Identifiable, Equatable {
     var isOpen: Bool { status == "active" || status == "resolved" }
     var isEditable: Bool { status == "draft" || status == "needs_info" }
     var showsExactLocation: Bool { locationPrecision != "area" }
+    var place: String { Format.place(society: society, city: city) }
 }
 
 struct PostDraft: Encodable, Equatable {
@@ -108,6 +128,10 @@ struct PostDraft: Encodable, Equatable {
     var city = ""
     var address = ""
     var pincode = ""
+    var society: String?
+    /// Nil when asking for yourself. Otherwise the consent has to be true.
+    var onBehalfOf: String?
+    var onBehalfConsent = false
     var latitude: Double?
     var longitude: Double?
     var contactPrefs = ["comments": true, "dm_with_consent": true]
@@ -145,6 +169,8 @@ struct VoteItem: Decodable, Identifiable, Equatable {
     let category: String
     let urgency: String
     let city: String
+    let society: String?
+    let forSomeoneElse: Bool?
     let author: Author
     let submittedAt: Date
     let votes: VoteSummary
