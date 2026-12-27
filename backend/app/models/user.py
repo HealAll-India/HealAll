@@ -1,10 +1,10 @@
 """User model and related tables."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ARRAY, Boolean, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint
+from sqlalchemy import ARRAY, Boolean, Date, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -41,6 +41,10 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     # When the one warning went to a member who signed up as 13 to 17 (HealAll is
     # 18+). Their account closes no sooner than a week after this.
     under_18_warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # First day of the last month this member was counted as active (see
+    # usage_service). Overwritten each month, so it is not a history.
+    last_active_month: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # Relationships
     skills: Mapped[list["UserSkill"]] = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan")

@@ -27,6 +27,7 @@ from app.core.security import (
 )
 from app.models.user import OTPAttempt, RefreshToken, User
 from app.schemas.auth import SignupRequest
+from app.services import usage_service
 
 settings = get_settings()
 
@@ -227,6 +228,7 @@ async def create_tokens(db: AsyncSession, user: User) -> tuple[str, str]:
 
     db.add(refresh_token)
     await db.flush()
+    await usage_service.record_active(db, user)
 
     return access_token, refresh_token_value
 

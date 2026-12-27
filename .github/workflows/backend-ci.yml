@@ -173,6 +173,7 @@ jobs:
               tests/integration/test_verification.py
               tests/integration/test_ai_triage.py
               tests/test_triage_unit.py
+              tests/integration/test_analytics.py
 
     services:
       postgres:
