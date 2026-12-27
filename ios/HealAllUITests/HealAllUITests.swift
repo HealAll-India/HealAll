@@ -19,10 +19,18 @@ final class HealAllUITests: XCTestCase {
 
     // MARK: Tests, in the order they run
 
-    func test1GuestCanBrowseWithoutAnAccount() {
+    func test1GuestCanBrowseWithoutAnAccount() throws {
         start(signedOut: true)
         XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
         snap("01-guest")
+        if try serverHas("/v1/announcements") {
+            XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
+            app.buttons["Announcements"].tap()
+            XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
+            snap("04-guest-announcements")
+            back()
+            XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
+        }
         card("O+ blood needed").tap()
         XCTAssertTrue(app.buttons["Sign in to help"].waitForExistence(timeout: 10))
         snap("02-guest-request")
@@ -38,6 +46,8 @@ final class HealAllUITests: XCTestCase {
         // Feed, search, and a request.
         XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
         snap("10-feed")
+        if try serverHas("/v1/announcements") { readAnnouncements() }
+        if try serverHas("/v1/feed/societies") { filterBySociety() }
         card("O+ blood needed").tap()
         XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 10))
         snap("11-request")
@@ -110,6 +120,7 @@ final class HealAllUITests: XCTestCase {
         scroll(to: app.buttons["Help, safety and rules"])
         app.buttons["Help, safety and rules"].tap()
         XCTAssertTrue(app.staticTexts["In an emergency"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Community on WhatsApp"].waitForExistence(timeout: 5))
         snap("43-help")
     }
 
@@ -148,7 +159,12 @@ final class HealAllUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Join"].waitForExistence(timeout: 20))
         app.buttons["Join"].tap()
         let email = "new\(Int(Date.now.timeIntervalSince1970))@example.com"
-        type("HEAL-IOSTEST1", into: app.textFields["invite"])
+        if try serverHas("/v1/public/signup") {
+            // The test data opens sign-up on a server that can.
+            XCTAssertTrue(text(containing: "You don't need a code").waitForExistence(timeout: 10))
+        } else {
+            type("HEAL-IOSTEST1", into: app.textFields["invite"])
+        }
         type("Kabir Sen", into: app.textFields["Full name"])
         type(email, into: app.textFields["Email"])
         type("9\(String(Int(Date.now.timeIntervalSince1970)).suffix(9))", into: app.textFields["Mobile number"])
@@ -170,15 +186,33 @@ final class HealAllUITests: XCTestCase {
         type("My uncle needs a lift at 7 AM, about 4 km, and back at noon.",
              into: app.textFields["details"].firstMatch, or: app.textViews["details"].firstMatch)
         snap("61-ask")
+        let asksWho = try serverHas("/v1/feed/societies")
+        if asksWho {
+            scroll(to: app.buttons["who-for"])
+            app.buttons["who-for"].tap()
+            app.buttons["A parent or relative"].tap()
+            scroll(to: app.switches["who-consent"])
+            flip(app.switches["who-consent"])
+            snap("61b-who-for")
+        }
         scroll(to: app.buttons["city-row"])
         pickCity("Kolkata")
         scroll(to: app.textFields["pincode"])
         type("Near Sealdah station", into: app.textFields["landmark"])
         type("700014", into: app.textFields["pincode"])
+        if asksWho {
+            scroll(to: app.textFields["society"])
+            type("Banyan Residency", into: app.textFields["society"])
+            snap("62b-society")
+        }
         scroll(to: app.buttons["send-request"])
         snap("62-ask-where")
         app.buttons["send-request"].tap()
         XCTAssertTrue(text(containing: "Awaiting approval").waitForExistence(timeout: 15))
+        if asksWho {
+            XCTAssertTrue(text(containing: "Banyan Residency, Kolkata").exists)
+            XCTAssertTrue(text(containing: "For someone else (a parent or relative)").exists)
+        }
         snap("63-sent")
 
         // Deleting the account, from inside the app.
@@ -202,6 +236,37 @@ final class HealAllUITests: XCTestCase {
     }
 
     // MARK: Steps
+
+    /// The count goes once they've been seen.
+    private func readAnnouncements() {
+        XCTAssertTrue(app.buttons["Announcements, 2 new"].waitForExistence(timeout: 10))
+        app.buttons["Announcements, 2 new"].tap()
+        XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
+        snap("14-announcements")
+        back()
+        XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
+    }
+
+    /// City first, then a society in it, then back to everything.
+    private func filterBySociety() {
+        XCTAssertTrue(text(containing: "Palm Grove Heights").exists)
+        app.buttons["Filter"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'City'")).firstMatch.tap()
+        app.buttons["Pune, Maharashtra"].tap()
+        XCTAssertTrue(card("Help filling in a pension form").waitForNonExistence(timeout: 10))
+        app.buttons["Filter"].tap()
+        let society = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Society'")).firstMatch
+        XCTAssertTrue(society.waitForExistence(timeout: 10))
+        snap("10b-filter")
+        society.tap()
+        app.buttons["Palm Grove Heights (1)"].tap()
+        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
+        snap("10c-one-society")
+        app.buttons["Filter"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'City'")).firstMatch.tap()
+        app.buttons["All cities"].tap()
+        XCTAssertTrue(card("Help filling in a pension form").waitForExistence(timeout: 10))
+    }
 
     private func start(signedOut: Bool = false) {
         if signedOut { app.launchArguments.append("-resetSession") }
@@ -281,7 +346,9 @@ final class HealAllUITests: XCTestCase {
     private func flip(_ toggle: XCUIElement) {
         let inner = toggle.switches.firstMatch
         (inner.exists ? inner : toggle).tap()
-        XCTAssertEqual(toggle.value as? String, "1")
+        // A slow machine reports the new value a moment later.
+        let on = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
+        wait(for: [on], timeout: 5)
     }
 
     private func scroll(to element: XCUIElement) {
@@ -291,9 +358,23 @@ final class HealAllUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
         }
         XCTAssertTrue(element.exists && element.isHittable, "Couldn't scroll to \(element)")
+        // A tap while the list is still gliding only stops it, so wait until the element rests.
+        var last = CGRect.null
+        for _ in 0..<20 where element.frame != last {
+            last = element.frame
+            Thread.sleep(forTimeInterval: 0.25)
+        }
     }
 
     // MARK: Helpers
+
+    /// Some screens show only with a server that supports them. Asking the server,
+    /// not looking at the screen, means a screen that goes missing still fails.
+    private func serverHas(_ path: String) throws -> Bool {
+        let schema = try fetch(URLRequest(url: URL(string: "http://127.0.0.1:8000/openapi.json")!))
+        let paths = (try JSONSerialization.jsonObject(with: Data(schema.utf8)) as? [String: Any])?["paths"] as? [String: Any]
+        return try XCTUnwrap(paths, "The API didn't describe itself")[path] != nil
+    }
 
     @discardableResult
     private func helper(_ path: String, post body: [String: Any]? = nil) throws -> String {
@@ -303,8 +384,12 @@ final class HealAllUITests: XCTestCase {
             request.timeoutInterval = 140 // `simctl push` is slow on a busy machine.
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
+        return try fetch(request)
+    }
+
+    private func fetch(_ request: URLRequest) throws -> String {
         var result: Result<String, Error> = .failure(URLError(.timedOut))
-        let done = expectation(description: path)
+        let done = expectation(description: request.url?.path ?? "answer")
         URLSession.shared.dataTask(with: request) { data, response, error in
             if let error {
                 result = .failure(error)

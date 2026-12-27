@@ -65,6 +65,10 @@ actor APIClient {
         try decode(await perform("PATCH", path, body: body))
     }
 
+    func delete<Response: Decodable>(_ path: String) async throws -> Response {
+        try decode(await perform("DELETE", path))
+    }
+
     /// For calls whose answer has no body the app needs.
     func run(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws {
         _ = try await perform(method, path, body: body)
