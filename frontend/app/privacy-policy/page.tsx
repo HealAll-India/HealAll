@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Invite code:</strong> Used to verify you were invited to join</li>
           <li><strong>Profile information:</strong> Bio, skills, avatar image (optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
-          <li><strong>Post location (optional):</strong> The address, pincode or map pin you add to a help request, and your device location if you choose &ldquo;use my location&rdquo; on the map</li>
+          <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>
           <li><strong>Photos (optional):</strong> Images you attach to posts</li>
           <li><strong>Notifications (optional):</strong> If you turn on notifications, the push address your browser gives us for each device and that device&rsquo;s browser name. Notifications never include message, comment or post text, and turning them off or signing out deletes that device&rsquo;s push address</li>
         </ul>
