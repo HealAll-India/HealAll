@@ -36,8 +36,8 @@ export default function CaseDetailPage() {
       <Link href="/cases" className="pd-back-link">
         <ChevronLeft size={18} aria-hidden="true" /> Cases
       </Link>
-      {/* Keyed, so opening another case never shows this one's state. */}
-      <CaseView key={caseId} caseId={caseId} token={token} viewer={user} />
+      {/* Keyed, so another case or another account never shows this one's state. */}
+      <CaseView key={`${user.id}/${caseId}`} caseId={caseId} token={token} viewer={user} />
     </main>
   );
 }

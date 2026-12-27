@@ -138,6 +138,39 @@ describe("CasesPage", () => {
     expect(screen.queryByRole("button", { name: /show more|loading/i })).toBeNull();
   });
 
+  it("can still show more after the sign-in renews while the next page loads", async () => {
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce(page([item("1")], 1, true));
+    render(<CasesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+    await act(async () => useAuthStore.getState().setSession("t2", ME));
+
+    const more = (await screen.findByRole("button", { name: /show more/i })) as HTMLButtonElement;
+    expect(more.disabled).toBe(false);
+    expect(api.listCases).toHaveBeenLastCalledWith("t2", 1, 20);
+  });
+
+  it("never shows one account's cases to the next, nor after signing out", async () => {
+    let finishOld: (p: unknown) => void = () => {};
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")]))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }))
+      .mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503));
+    render(<CasesPage />);
+    await screen.findByText("Case 1");
+    fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
+
+    await act(async () => useAuthStore.getState().clearSession());
+    await act(async () => finishOld(page([item("1")])));
+    expect(screen.queryByText("Case 1")).toBeNull();
+
+    await act(async () => useAuthStore.getState().setSession("t2", { ...ME, id: "someone-else" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByText("Case 1")).toBeNull();
+  });
+
   it("tells the coordinator apart from the person who asked", async () => {
     const asked = item("1").post;
     api.listCases.mockResolvedValue(

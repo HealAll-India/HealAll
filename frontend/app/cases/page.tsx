@@ -13,7 +13,7 @@ import { listCases } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CaseResponse } from "@/lib/types/api";
+import type { CaseResponse, UserInfo } from "@/lib/types/api";
 
 const PER_PAGE = 20;
 
@@ -35,6 +35,13 @@ export default function CasesPage() {
   const token = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
 
+  if (!hydrated) return null;
+  if (!token || !user) return <AuthRequired />;
+  // Keyed, so nobody sees the list of whoever was signed in before them.
+  return <CaseList key={user.id} token={token} user={user} />;
+}
+
+function CaseList({ token, user }: { token: string; user: UserInfo }) {
   // null until the first page has loaded.
   const [data, setData] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -45,8 +52,10 @@ export default function CasesPage() {
 
   const loadPage = useCallback(
     async (page: number) => {
-      if (!token) return;
-      if (page === 1) round.current += 1;
+      if (page === 1) {
+        round.current += 1;
+        setLoadingMore(false);
+      }
       const mine = round.current;
       try {
         const res = await listCases(token, page, PER_PAGE);
@@ -91,12 +100,8 @@ export default function CasesPage() {
   function refresh() {
     setError(null);
     setData(null);
-    setLoadingMore(false);
     void loadPage(1);
   }
-
-  if (!hydrated) return null;
-  if (!token || !user) return <AuthRequired />;
 
   return (
     <main className="page cases-page">
