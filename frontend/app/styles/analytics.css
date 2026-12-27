@@ -5,7 +5,7 @@
 .analytics-note { margin: 0; font-size: var(--fs-meta); color: var(--text-subtle); line-height: var(--lh-normal); }
 
 /* ── One number per month, as columns ── */
-.month-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.month-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .month-chart {
   display: flex;
   flex-direction: column;
@@ -115,7 +115,7 @@
 .usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .usage-table th,
 .usage-table td { padding: 12px 14px; text-align: right; white-space: nowrap; }
-.usage-table thead th { font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-2); }
+.usage-table thead th { white-space: normal; vertical-align: bottom; font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-2); }
 .usage-table tbody tr { border-top: 1px solid var(--divider); }
 .usage-table th:first-child { position: sticky; left: 0; background: var(--surface); text-align: left; font-weight: var(--fw-semibold); }
 @media (max-width: 480px) {
