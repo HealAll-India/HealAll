@@ -251,7 +251,8 @@ async def test_confirming_a_phone_later_keeps_the_badge(client, db_session, make
 async def test_deleting_the_account_removes_the_record(client, db_session, make_user):
     user = await make_user()
     await send_qr(client, user)
-    assert (await client.delete("/v1/users/me", headers=auth(user))).status_code == 204
+    resp = await client.delete("/v1/users/me", headers=auth(user))
+    assert resp.status_code == 204
     assert (await db_session.execute(select(IdentityCheck))).first() is None
 
 
