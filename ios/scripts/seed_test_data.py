@@ -12,6 +12,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 from app.db.session import async_session_maker
+from app.models.announcement import Announcement
 from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.comment import Comment
 from app.models.invite import InviteCode
@@ -81,10 +82,16 @@ async def seed() -> None:
             people[key] = User(
                 name=name, city=city, bio=bio, email=f"{key}@example.com", phone=f"+9190000000{index:02d}",
                 age_range="25-34", roles=["helper", "help_seeker"], verification_level=1,
-                phone_verified=True, email_verified=True, is_active=True,
+                phone_verified=True, email_verified=True, is_active=True, created_at=NOW - timedelta(days=60),
             )  # fmt: skip
             db.add(people[key])
         await db.flush()
+        for days, pinned, title, body in [
+            (20, True, "Welcome to HealAll", "A made-up announcement.\n\nHealAll will never ask you for money."),
+            (1, False, "The case page has a new look",
+             "Made-up news for the tests. Read more at https://healallindia.com/changelog."),
+        ]:
+            db.add(Announcement(title=title, body=body, pinned=pinned, created_at=NOW - timedelta(days=days)))
         for skill in ("First aid", "Driving", "Marathi"):
             db.add(UserSkill(user_id=people["asha"].id, skill=skill))
         db.add(InviteCode(

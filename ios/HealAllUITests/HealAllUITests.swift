@@ -38,6 +38,14 @@ final class HealAllUITests: XCTestCase {
         // Feed, search, and a request.
         XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
         snap("10-feed")
+
+        // Announcements: the count goes once they've been seen.
+        XCTAssertTrue(app.buttons["Announcements, 2 new"].waitForExistence(timeout: 10))
+        app.buttons["Announcements, 2 new"].tap()
+        XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
+        snap("14-announcements")
+        back()
+        XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
         card("O+ blood needed").tap()
         XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 10))
         snap("11-request")

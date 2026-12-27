@@ -209,4 +209,19 @@ enum API {
 extension UUID {
     /// The API writes ids in lower case.
     var path: String { uuidString.lowercased() }
+
+    // MARK: Announcements
+
+    static func announcements(page: Int = 1) async throws -> AnnouncementPage {
+        try await client.get("/v1/announcements", query: ["page": String(page)])
+    }
+
+    static func unreadAnnouncements() async throws -> Int {
+        let count: UnreadCount = try await client.get("/v1/announcements/unread")
+        return count.unread
+    }
+
+    static func sawAnnouncements(through: String) async throws {
+        try await client.run("POST", "/v1/announcements/seen", body: SeenThrough(through: through))
+    }
 }

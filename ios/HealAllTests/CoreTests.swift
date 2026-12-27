@@ -47,12 +47,20 @@ final class CoreTests: XCTestCase {
 
     // MARK: Links
 
+    func testAddressesInAnnouncementsBecomeLinks() {
+        let text = Format.linked("Read https://healallindia.com/terms. Not http://a.b")
+        XCTAssertEqual(String(text.characters), "Read healallindia.com/terms. Not http://a.b")
+        XCTAssertEqual(text.runs.compactMap(\.link), [URL(string: "https://healallindia.com/terms")])
+        XCTAssertEqual(String(Format.linked("No links").characters), "No links")
+    }
+
     func testLinksOpenTheRightScreen() {
         let id = UUID()
         XCTAssertEqual(Router.destination(for: "/posts/\(id.path)"), .screen(.feed, .post(id)))
         XCTAssertEqual(Router.destination(for: "/messages/\(id.path)?x=1"), .screen(.messages, .conversation(id)))
         XCTAssertEqual(Router.destination(for: "/cases/\(id.path)"), .screen(.me, .helpCase(id)))
         XCTAssertEqual(Router.destination(for: "/messages"), .tab(.messages))
+        XCTAssertEqual(Router.destination(for: "/announcements"), .screen(.feed, .announcements))
         XCTAssertEqual(Router.destination(for: "/posts/new"), .ask)
         XCTAssertEqual(Router.destination(for: "/"), .tab(.feed))
         for path in ["/posts/not-an-id", "https://example.com/posts", "/admin/dashboard"] {

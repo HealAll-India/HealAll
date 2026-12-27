@@ -337,3 +337,27 @@ struct DeviceTokenRequest: Encodable {
     let token: String
     let environment: String
 }
+
+// MARK: Announcements
+
+struct Announcement: Decodable, Identifiable, Equatable {
+    let id: UUID
+    let title: String
+    let body: String
+    let pinned: Bool
+    let createdAt: Date
+    let editedAt: Date?
+    let isNew: Bool
+}
+
+struct AnnouncementPage: Decodable {
+    let items: [Announcement]
+    let hasNext: Bool
+    /// Kept as the server wrote it, because it is sent back to say what was
+    /// seen and a `Date` would lose its last digits.
+    let latestAt: String?
+}
+
+struct UnreadCount: Decodable { let unread: Int }
+
+struct SeenThrough: Encodable { let through: String }

@@ -43,6 +43,23 @@ enum Format {
         "\(count) \(count == 1 ? one : many ?? one + "s")"
     }
 
+    /// Plain text with its https addresses made into links.
+    static func linked(_ text: String) -> AttributedString {
+        var result = AttributedString()
+        var rest = text[...]
+        while let match = rest.firstMatch(of: #/https:\/\/[^\s<>"]+/#) {
+            // Punctuation at the end belongs to the sentence, not the address.
+            var address = match.output
+            while let last = address.last, ".,;:!?)]'".contains(last) { address.removeLast() }
+            result += AttributedString(rest[..<address.startIndex])
+            var link = AttributedString(address.dropFirst("https://".count))
+            link.link = URL(string: String(address))
+            result += link
+            rest = rest[address.endIndex...]
+        }
+        return result + AttributedString(rest)
+    }
+
     /// An Indian mobile number however it was typed, as +91XXXXXXXXXX.
     static func indianPhone(_ typed: String) -> String? {
         var digits = typed.filter(\.isNumber)
