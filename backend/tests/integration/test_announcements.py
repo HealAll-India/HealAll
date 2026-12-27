@@ -69,21 +69,23 @@ async def _unread(client: AsyncClient, user: User) -> int:
 # --- Reading ---
 
 
-async def test_signed_out_visitors_are_refused(client: AsyncClient, db_session: AsyncSession):
+async def test_switched_off_visitors_are_refused(client: AsyncClient, db_session: AsyncSession, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ANNOUNCEMENTS_PUBLIC", False)
     await _news(db_session, "Members only", 1)
     for method, path in [("GET", URL), ("GET", f"{URL}/unread"), ("POST", f"{URL}/seen"), ("POST", URL)]:
         response = await client.request(method, path, json={} if method == "POST" else None)
         assert response.status_code == 401, (method, path)
 
 
-async def test_the_switch_opens_the_list_to_visitors(client: AsyncClient, db_session: AsyncSession, monkeypatch):
-    monkeypatch.setattr(get_settings(), "ANNOUNCEMENTS_PUBLIC", True)
+async def test_visitors_can_read_but_nothing_more(client: AsyncClient, db_session: AsyncSession):
     await _news(db_session, "For everyone", 1)
     response = await client.get(URL)
     assert response.status_code == 200
     assert [i["title"] for i in response.json()["items"]] == ["For everyone"]
     assert response.json()["items"][0]["is_new"] is False
     assert (await client.get(f"{URL}/unread")).status_code == 401
+    assert (await client.post(f"{URL}/seen", json={})).status_code == 401
+    assert (await client.post(URL, json={"title": "Nope", "body": "Nope"})).status_code == 401
     assert (await client.get(URL, headers={"Authorization": "Bearer nonsense"})).status_code == 401
 
 

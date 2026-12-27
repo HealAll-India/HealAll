@@ -49,7 +49,7 @@ async def list_announcements(
     page: int = Query(1, ge=1, le=10_000),
     per_page: int = Query(20, ge=1, le=50),
 ) -> AnnouncementListResponse:
-    """Announcements, pinned first. For members, unless ANNOUNCEMENTS_PUBLIC opens them to everyone."""
+    """Announcements, pinned first. For everyone, unless ANNOUNCEMENTS_PUBLIC is off: then only members."""
     if viewer is None and not get_settings().ANNOUNCEMENTS_PUBLIC:
         raise UnauthenticatedException()
     items, total, latest_at = await announcement_service.list_announcements(db, page=page, per_page=per_page)
