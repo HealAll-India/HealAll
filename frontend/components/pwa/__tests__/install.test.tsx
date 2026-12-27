@@ -73,14 +73,15 @@ describe("InstallGuide", () => {
     setUserAgent(IPHONE_UA);
     await renderGuide();
     expect(await screen.findByText(/add to home screen/i)).toBeTruthy();
-    expect(screen.getByText("Share")).toBeTruthy();
+    expect(screen.getAllByText("Share").length).toBeGreaterThan(0);
+    expect(screen.getByText("Edit Actions")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /install healall/i })).toBeNull();
   });
 
   it("shows a computer the steps for each phone", async () => {
     await renderGuide();
     expect(await screen.findByText(/on your phone, go to healallindia.com\/install/i)).toBeTruthy();
-    expect(screen.getByText(/tap share, then add to home screen/i)).toBeTruthy();
+    expect(screen.getByText(/tap share \(it may be in the ⋯ menu\), then add to home screen/i)).toBeTruthy();
     expect(screen.queryByRole("link", { name: /download/i })).toBeNull();
   });
 

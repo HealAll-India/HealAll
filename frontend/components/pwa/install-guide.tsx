@@ -123,13 +123,15 @@ function IosSteps() {
       <li>
         <Share size={20} aria-hidden="true" />
         <span>
-          Open this page in <strong>Safari</strong> and tap <strong>Share</strong> at the bottom of the screen.
+          In <strong>Safari</strong>, tap the <strong>⋯</strong> menu next to the address, then <strong>Share</strong>. If
+          you see a <strong>Share</strong> button, tap that.
         </span>
       </li>
       <li>
         <SquarePlus size={20} aria-hidden="true" />
         <span>
-          Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+          Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>. Not listed? Scroll down to{" "}
+          <strong>Edit Actions</strong> and add it.
         </span>
       </li>
     </ol>
@@ -145,7 +147,7 @@ function OnYourPhone({ downloads }: { downloads: AppDownloads }) {
       : "Open this page in Chrome and tap Install HealAll, or choose Install app from the ⋮ menu.";
   const iphone = downloads.appStore
     ? "Get it on the App Store."
-    : "Open this page in Safari, tap Share, then Add to Home Screen.";
+    : "Open this page in Safari, tap Share (it may be in the ⋯ menu), then Add to Home Screen.";
   return (
     <section className="install-phones" aria-labelledby="install-phones-title">
       <h2 id="install-phones-title" className="install-phones__title">
