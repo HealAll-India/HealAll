@@ -4,10 +4,15 @@ import type {
   Under18CloseResponse,
   Under18SummaryResponse,
   Under18WarnResponse,
+  UsageAnalyticsResponse,
 } from "@/lib/types/api";
 
 export function getAdminStats(token: string) {
   return apiGet<AdminStatsResponse>("/v1/admin/stats", { token });
+}
+
+export function getUsageAnalytics(token: string) {
+  return apiGet<UsageAnalyticsResponse>("/v1/admin/analytics", { token });
 }
 
 export function getUnder18Summary(token: string) {
