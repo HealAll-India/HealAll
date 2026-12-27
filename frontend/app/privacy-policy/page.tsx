@@ -97,6 +97,7 @@ export default function PrivacyPolicyPage() {
               <li>Resend (transactional email delivery)</li>
               <li>MSG91 (SMS delivery of one-time codes, once SMS sign-in is switched on; it is not in use today)</li>
               <li>Google (OAuth authentication; ID-token-only flow)</li>
+              <li>Cloudflare Turnstile (a check, only when you join without an invite code, that you are a person and not a script; Cloudflare sees your IP address and browser details to do it)</li>
               <li>Vercel (frontend hosting, CDN, and anonymous page-speed measurements through Vercel Speed Insights)</li>
               <li>Amazon Web Services Lambda (backend API hosting, Mumbai ap-south-1 region)</li>
               <li>Sentry (error monitoring; no personally identifiable payloads are sent)</li>
