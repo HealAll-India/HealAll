@@ -96,6 +96,8 @@ export function SignupModeCard({ canChange }: { canChange: boolean }) {
             </button>
           </div>
         </div>
+      ) : !mode.bot_check_on ? (
+        <p className="signup-mode__meta">Sign-up can&apos;t be opened until the bot check is turned on.</p>
       ) : (
         <button type="button" className="ghost btn-sm" onClick={() => setConfirming(true)}>
           Let people join without a code

@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
+import { BotCheck } from "@/components/auth/bot-check";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
@@ -40,7 +41,7 @@ export default function SignupPage() {
   // and is keyed by it, and the same nonce is sent with the signup POST.
   const { ready: nonceReady, nonce: googleNonce, refresh: refreshNonce } = useGoogleNonce();
 
-  const { required: inviteRequired, recheck: recheckInvite } = useInviteRequired();
+  const { required: inviteRequired, siteKey, recheck: recheckInvite } = useInviteRequired();
 
   useEffect(() => {
     const el = googleBtnRef.current;
@@ -67,6 +68,11 @@ export default function SignupPage() {
 
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
+
+  // People with a code skip Cloudflare's bot check.
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [checkRound, setCheckRound] = useState(0);
+  const needsBotCheck = siteKey !== null && !inviteRequired && !inviteCode.trim();
 
   function toggleRole(role: "help_seeker" | "helper", checked: boolean) {
     setRoles(prev => {
@@ -126,6 +132,7 @@ export default function SignupPage() {
 
       const res = await googleSignup({
         invite_code: inviteCode.trim() || undefined,
+        bot_check_token: needsBotCheck ? botToken ?? undefined : undefined,
         id_token: googleData.id_token,
         nonce: googleData.nonce,
         phone: normalizedPhone,
@@ -142,8 +149,8 @@ export default function SignupPage() {
         setGoogleData(null);
         setStep("invite");
         refreshNonce();
-      } else if (/invite/i.test(message)) {
-        // The code didn't work, or one is needed again. The server has used
+      } else if (/invite|a person/i.test(message)) {
+        // The code or the bot check didn't work, or a code is needed again. The server has used
         // this Google sign-in, so go back to the first step.
         setGoogleData(null);
         setStep("invite");
@@ -151,6 +158,9 @@ export default function SignupPage() {
         recheckInvite();
       }
       setError(googleErrorText(message, "Signup failed. Please try again."));
+      // The check's token works once.
+      setBotToken(null);
+      setCheckRound((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -256,6 +266,10 @@ export default function SignupPage() {
 
               <TermsConsent />
 
+              {needsBotCheck && siteKey ? (
+                <BotCheck key={checkRound} siteKey={siteKey} onToken={setBotToken} />
+              ) : null}
+
               <div className="row auth-actions">
                 <button
                   type="button"
@@ -264,7 +278,7 @@ export default function SignupPage() {
                 >
                   <ChevronLeft size={18} aria-hidden="true" /> Back
                 </button>
-                <button type="submit" disabled={loading} className="auth-actions__go">
+                <button type="submit" disabled={loading || (needsBotCheck && !botToken)} className="auth-actions__go">
                   {loading ? "Creating your account…" : "Join HealAll"}
                 </button>
               </div>

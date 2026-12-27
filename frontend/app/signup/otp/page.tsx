@@ -13,12 +13,13 @@ import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import { ageRanges } from "@/lib/constants";
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
+import { BotCheck } from "@/components/auth/bot-check";
 import { TermsConsent } from "@/components/auth/terms-consent";
 
 export default function OtpSignupPage() {
   const router = useRouter();
   useAuthRedirect();
-  const { required: inviteRequired, recheck: recheckInvite } = useInviteRequired();
+  const { required: inviteRequired, siteKey, recheck: recheckInvite } = useInviteRequired();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +33,11 @@ export default function OtpSignupPage() {
     invite_code: "",
     roles: ["help_seeker"],
   });
+
+  // People with a code skip Cloudflare's bot check.
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [checkRound, setCheckRound] = useState(0);
+  const needsBotCheck = siteKey !== null && !inviteRequired && !formData.invite_code?.trim();
 
   function setRole(role: "helper" | "help_seeker", checked: boolean) {
     const roleSet = new Set(formData.roles);
@@ -52,6 +58,7 @@ export default function OtpSignupPage() {
         ...formData,
         phone: normalizedPhone,
         invite_code: formData.invite_code?.trim() || undefined,
+        bot_check_token: needsBotCheck ? botToken ?? undefined : undefined,
       });
       setMessage(response.message);
       router.push(`/verify-otp?phone_or_email=${encodeURIComponent(formData.email)}`);
@@ -59,6 +66,9 @@ export default function OtpSignupPage() {
       const text = err instanceof ApiError ? err.message : "Signup failed";
       setError(text);
       if (/invite/i.test(text)) recheckInvite();
+      // The check's token works once.
+      setBotToken(null);
+      setCheckRound((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -125,7 +135,11 @@ export default function OtpSignupPage() {
             </label>
           </fieldset>
           <TermsConsent />
-          <button disabled={loading} type="submit">
+
+          {needsBotCheck && siteKey ? (
+            <BotCheck key={checkRound} siteKey={siteKey} onToken={setBotToken} />
+          ) : null}
+          <button disabled={loading || (needsBotCheck && !botToken)} type="submit">
             {loading ? "Creating your account…" : "Create account"}
           </button>
         </form>

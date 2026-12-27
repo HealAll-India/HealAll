@@ -79,7 +79,7 @@ describe("InvitesPage", () => {
 });
 
 describe("Who can join", () => {
-  const CLOSED = { invite_required: true, changed_at: null, changed_by: null, joined_last_24h: 0, daily_limit: 50 };
+  const CLOSED = { invite_required: true, changed_at: null, changed_by: null, joined_last_24h: 0, daily_limit: 50, bot_check_on: true };
   const OPEN = { ...CLOSED, invite_required: false, changed_at: past, changed_by: "Asha Rao", joined_last_24h: 7 };
 
   beforeEach(() => api.listInvites.mockResolvedValue([]));
@@ -101,6 +101,14 @@ describe("Who can join", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yes, open sign-up" })));
     expect(signup.setInviteRequired).toHaveBeenCalledWith("t", false);
     expect(screen.getByText(/7 joined that way/)).toBeInTheDocument();
+  });
+
+  it("can't open sign-up before the bot check is on", async () => {
+    signIn(["head_admin"]);
+    signup.getSignupMode.mockResolvedValue({ ...CLOSED, bot_check_on: false });
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText(/until the bot check is turned on/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Let people join without a code" })).not.toBeInTheDocument();
   });
 
   it("closes in one press", async () => {

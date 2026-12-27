@@ -22,6 +22,12 @@ vi.mock("@/components/ui/india-location-picker", () => ({
   ),
 }));
 
+vi.mock("@/components/auth/bot-check", () => ({
+  BotCheck: ({ onToken }: { onToken: (t: string) => void }) => (
+    <button type="button" onClick={() => onToken("person")}>Bot check</button>
+  ),
+}));
+
 const auth = vi.hoisted(() => ({ signup: vi.fn(), googleSignup: vi.fn(), getGoogleNonce: vi.fn() }));
 vi.mock("@/lib/api/auth", () => auth);
 const mode = vi.hoisted(() => ({ getPublicSignupMode: vi.fn() }));
@@ -104,5 +110,37 @@ describe("Sign-up while it's open", () => {
   it("doesn't require a code on the email form", async () => {
     await act(async () => render(<OtpSignupPage />));
     expect(screen.getByLabelText("Invite code (optional)")).not.toBeRequired();
+  });
+});
+
+describe("Bot check", () => {
+  beforeEach(() => mode.getPublicSignupMode.mockResolvedValue({ invite_required: false, bot_check_site_key: "k" }));
+  const create = () => screen.getByRole("button", { name: "Create account" });
+
+  it("must pass before joining by email without a code, and is asked again after a refusal", async () => {
+    auth.signup.mockRejectedValue(new ApiError("We couldn't check that you're a person. Please try again.", 422));
+    await act(async () => render(<OtpSignupPage />));
+    expect(create()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Bot check" }));
+    expect(create()).toBeEnabled();
+    await act(async () => fireEvent.submit(create().closest("form")!));
+    expect(auth.signup.mock.calls[0][0].bot_check_token).toBe("person");
+    expect(create()).toBeDisabled();
+  });
+
+  it("isn't shown to people with a code", async () => {
+    await act(async () => render(<OtpSignupPage />));
+    fireEvent.change(screen.getByLabelText("Invite code (optional)"), { target: { value: "HEAL-ABC123" } });
+    expect(screen.queryByRole("button", { name: "Bot check" })).not.toBeInTheDocument();
+    expect(create()).toBeEnabled();
+  });
+
+  it("goes with a Google sign-up too", async () => {
+    auth.googleSignup.mockResolvedValue({ access_token: "t", user: { id: "u1", name: "Asha Rao", roles: [] } });
+    await act(async () => render(<SignupPage />));
+    google();
+    fireEvent.click(screen.getByRole("button", { name: "Bot check" }));
+    await finishGoogleForm();
+    expect(auth.googleSignup.mock.calls[0][0].bot_check_token).toBe("person");
   });
 });
