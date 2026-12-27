@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/client";
@@ -151,6 +151,7 @@ describe("CaseDetailPage", () => {
     // The form promises a verifier reads this.
     expect(screen.getByText("My cousin helped me.")).toBeTruthy();
     expect(screen.getByText("No longer needed")).toBeTruthy();
+    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
     fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
     expect(await screen.findByText("Reopened")).toBeTruthy();
     expect(screen.getByText("The case stays open.")).toBeTruthy();
@@ -167,7 +168,9 @@ describe("CaseDetailPage", () => {
 
   it("puts a new note at the top, where the API lists it", async () => {
     signIn("author");
-    api.listCaseNotes.mockResolvedValue([note("n1", "Dropped off rice.")]);
+    api.listCaseNotes
+      .mockResolvedValueOnce([note("n1", "Dropped off rice.")])
+      .mockResolvedValue([note("n2", "Milk tomorrow."), note("n1", "Dropped off rice.")]);
     api.addCaseNote.mockResolvedValue(note("n2", "Milk tomorrow."));
     render(<CaseDetailPage />);
     await loaded();
@@ -190,6 +193,25 @@ describe("CaseDetailPage", () => {
     expect(screen.queryByText(/no notes yet/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Dropped off rice.")).toBeTruthy();
+  });
+
+  it("keeps a new note when an older, slower load finishes after it", async () => {
+    signIn("author");
+    let finishOld: (notes: CaseNoteResponse[]) => void = () => {};
+    api.listCaseNotes
+      .mockRejectedValueOnce(new ApiError("nope", 500))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }))
+      .mockResolvedValue([note("n2", "Milk tomorrow.")]);
+    api.addCaseNote.mockResolvedValue(note("n2", "Milk tomorrow."));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Milk tomorrow." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await screen.findByText("Milk tomorrow.");
+
+    await act(async () => finishOld([]));
+    expect(screen.getByText("Milk tomorrow.")).toBeTruthy();
   });
 
   it("tells someone who isn't on the case so, without a pointless retry", async () => {

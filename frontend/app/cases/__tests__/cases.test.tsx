@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/client";
@@ -34,7 +34,7 @@ function page(items: CaseResponse[], n = 1, has_next = false): CaseListResponse 
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   useAuthStore.getState().clearSession();
   useAuthStore.getState().setSession("t", ME);
 });
@@ -98,25 +98,44 @@ describe("CasesPage", () => {
     expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
   });
 
-  it("retries the refresh that failed, not the next page, when two refreshes overlap", async () => {
-    let failSecond: (err: Error) => void = () => {};
+  it("retries a refresh that failed from the first page", async () => {
     api.listCases
       .mockResolvedValueOnce(page([item("1")], 1, true))
-      .mockResolvedValueOnce(page([item("2")], 1, true))
-      .mockImplementationOnce(() => new Promise((_, reject) => { failSecond = reject; }))
+      .mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503))
       .mockResolvedValueOnce(page([item("3")]));
     render(<CasesPage />);
     await screen.findByText("Case 1");
-    const refresh = screen.getByRole("button", { name: /refresh/i });
-    fireEvent.click(refresh);
-    fireEvent.click(refresh);
-    await screen.findByText("Case 2");
-    failSecond(new ApiError("HealAll is temporarily unavailable.", 503));
+    fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
 
     fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
     await screen.findByText("Case 3");
     expect(api.listCases).toHaveBeenLastCalledWith("t", 1, 20);
-    expect(screen.queryByText("Case 2")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ignores answers from before a refresh, whether they worked or not", async () => {
+    const old: { resolve: (p: unknown) => void; reject: (e: Error) => void }[] = [];
+    const slow = () => new Promise((resolve, reject) => { old.push({ resolve, reject }); });
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockImplementationOnce(slow) // page 2
+      .mockImplementationOnce(slow) // first refresh
+      .mockResolvedValueOnce(page([item("9")])); // second refresh
+    render(<CasesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+    const refresh = screen.getByRole("button", { name: /refresh/i });
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    await screen.findByText("Case 9");
+
+    await act(async () => {
+      old[0].reject(new ApiError("HealAll is temporarily unavailable.", 503));
+      old[1].resolve(page([item("5")], 1, true));
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Case 5")).toBeNull();
+    expect(screen.getByText("Case 9")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /show more|loading/i })).toBeNull();
   });
 
   it("tells the coordinator apart from the person who asked", async () => {

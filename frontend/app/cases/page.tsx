@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, RefreshCw, Users } from "lucide-react";
 
 import { CaseCard } from "@/components/cases/case-card";
@@ -40,11 +40,17 @@ export default function CasesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<{ text: string; page: number } | null>(null);
 
+  // Goes up with every fresh start. Answers to an older one are dropped.
+  const round = useRef(0);
+
   const loadPage = useCallback(
     async (page: number) => {
       if (!token) return;
+      if (page === 1) round.current += 1;
+      const mine = round.current;
       try {
         const res = await listCases(token, page, PER_PAGE);
+        if (mine !== round.current) return;
         setError(null);
         setData((prev) => {
           if (page === 1 || prev === null) return { items: res.items, page, hasNext: res.has_next };
@@ -53,6 +59,7 @@ export default function CasesPage() {
           return { items: [...prev.items, ...res.items.filter((c) => !seen.has(c.id))], page, hasNext: res.has_next };
         });
       } catch (err) {
+        if (mine !== round.current) return;
         setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page });
       }
     },
@@ -66,9 +73,10 @@ export default function CasesPage() {
 
   async function loadMore() {
     if (!data?.hasNext || loadingMore) return;
+    const mine = round.current;
     setLoadingMore(true);
     await loadPage(data.page + 1);
-    setLoadingMore(false);
+    if (mine === round.current) setLoadingMore(false);
   }
 
   function retry() {
@@ -83,6 +91,7 @@ export default function CasesPage() {
   function refresh() {
     setError(null);
     setData(null);
+    setLoadingMore(false);
     void loadPage(1);
   }
 

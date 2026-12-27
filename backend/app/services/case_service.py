@@ -190,8 +190,9 @@ async def get_case_detail(
 async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) -> CaseClosure | None:
     """What was written when asking to close ``case``, while that waits for an answer.
 
-    Only for whoever decides on it and whoever wrote it, not the whole team:
-    it may be about someone on the case.
+    ``viewer`` must already have access to the case. Only whoever decides on it
+    and whoever wrote it get it, not the whole team: it may be about someone on
+    the case.
     """
     if case.status != CaseStatus.CLOSURE_REQUESTED.value:
         return None
@@ -200,7 +201,14 @@ async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) ->
 
     result = await db.execute(
         select(CaseClosure)
-        .where(CaseClosure.case_id == case.id, CaseClosure.closed_by == case.closure_requested_by)
+        .join(Case, Case.id == CaseClosure.case_id)
+        .where(
+            Case.id == case.id,
+            CaseClosure.closed_by == Case.closure_requested_by,
+            # Still the request ``case`` shows. Another may have replaced it since it was read.
+            Case.status == CaseStatus.CLOSURE_REQUESTED.value,
+            Case.closure_requested_at == case.closure_requested_at,
+        )
         .order_by(CaseClosure.created_at.desc())
         .limit(1)
     )

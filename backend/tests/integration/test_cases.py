@@ -386,6 +386,7 @@ async def test_closing_reason_reaches_who_decides_not_the_whole_team(
 
     from app.models.case import CaseHelper, CaseHelperStatus
     from app.models.user import User as UserModel
+    from app.services import case_service
 
     async def member(phone: str) -> UserModel:
         return (await db_session.execute(select(UserModel).where(UserModel.phone == phone))).scalar_one()
@@ -415,12 +416,18 @@ async def test_closing_reason_reaches_who_decides_not_the_whole_team(
     assert await reason_for(seeker_headers) == written
     assert await reason_for(helper_headers) is None
 
+    # A case read just before its request was replaced doesn't get the new one's reason.
+    await db_session.refresh(case)
+    await db_session.refresh(admin)
+    db_session.expunge(case)
+
     # Kept open: the old reason goes, and a new request shows its own.
     kept_open = await client.post(f"{url}/reopen", headers=other_user_headers)
     assert kept_open.status_code == 200
     assert await reason_for(other_user_headers) is None
     await ask("My cousin is helping me now.")
     assert (await reason_for(other_user_headers))["remarks"] == "My cousin is helping me now."
+    assert await case_service.pending_closure_request(db_session, case, admin) is None
 
 
 @pytest.mark.asyncio

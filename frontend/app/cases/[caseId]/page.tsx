@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Clock, HandHelping, Lock, MapPin } from "lucide-react";
 
@@ -58,8 +58,13 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const [left, setLeft] = useState(false);
   const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
 
+  // Counts loads, so that a slow old one can't overwrite a newer one.
+  const latestLoad = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++latestLoad.current;
     const [detail, list] = await Promise.allSettled([getCase(token, caseId), listCaseNotes(token, caseId)]);
+    if (mine !== latestLoad.current) return;
     if (detail.status === "rejected") {
       if (detail.reason instanceof ApiError && [403, 404].includes(detail.reason.status)) setNoAccess(true);
       setLoadError(errorText(detail.reason, "We couldn't load this case."));
@@ -153,6 +158,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       async () => {
         setItem(await reopenCase(token, caseId));
         setClosing(false);
+        await load();
       },
       item.status === "closed" ? "The case is open again." : "The case stays open.",
       "We couldn't reopen this case. Try again.",
@@ -173,9 +179,10 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         const note = await addCaseNote(token, caseId, { body });
-        // The API lists notes newest first. After a failed load, fetch them all instead.
-        if (notes === null) await load();
-        else setNotes((prev) => [note, ...(prev ?? [])]);
+        // The API lists notes newest first.
+        setNotes((prev) => prev && [note, ...prev]);
+        // Brings the notes back after a failed load, and replaces one still on its way.
+        await load();
       },
       "Note added.",
       "We couldn't add your note. Try again.",
