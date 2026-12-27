@@ -127,7 +127,9 @@ jobs:
           python -m pip install --quiet -e . --prefer-binary
           alembic upgrade head
           PYTHONPATH=. python ../ios/scripts/seed_test_data.py
-          nohup uvicorn app.main:app --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          # By default uvicorn drops a connection idle for 5 seconds. A sign-in sent at that
+          # moment fails, because iOS never resends a POST by itself.
+          nohup uvicorn app.main:app --port 8000 --timeout-keep-alive 75 > "$RUNNER_TEMP/api.log" 2>&1 &
           nohup python ../ios/scripts/test_helper.py "$RUNNER_TEMP/api.log" > "$RUNNER_TEMP/helper.log" 2>&1 &
           for _ in $(seq 30); do curl -sf localhost:8000/v1/public/posts > /dev/null && break; sleep 1; done
           curl -sf localhost:8000/v1/public/posts | head -c 300
