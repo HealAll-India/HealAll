@@ -12,7 +12,6 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 from app.db.session import async_session_maker
-from app.models.announcement import Announcement
 from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.comment import Comment
 from app.models.invite import InviteCode
@@ -20,10 +19,19 @@ from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, 
 from app.models.post import Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User, UserSkill
 
+# Newer parts of the server, so the app can be tested with and without them.
+try:
+    from app.models.announcement import Announcement
+except ImportError:
+    Announcement = None
+try:
+    from app.models.signup import SignupModeChange
+except ImportError:
+    SignupModeChange = None
+
 NOW = datetime.now(UTC)
 
-# A society, and who it's for, on some of the posts below. Set only when this
-# checkout's backend has them, so the app can be tested against either.
+# A society, and who it's for, on some of the posts below, if the server has them.
 EXTRAS = {
     "O+ blood needed at Sassoon Hospital by 8 PM": {"society": "Palm Grove Heights", "on_behalf_of": "family"},
     "Two people to move a hospital bed on Sunday": {"society": "Lotus Court", "on_behalf_of": "family"},
@@ -93,12 +101,15 @@ async def seed() -> None:
             )  # fmt: skip
             db.add(people[key])
         await db.flush()
+        if SignupModeChange:
+            db.add(SignupModeChange(invite_required=False))
         for days, pinned, title, body in [
             (20, True, "Welcome to HealAll", "A made-up announcement.\n\nHealAll will never ask you for money."),
             (1, False, "The case page has a new look",
              "Made-up news for the tests. Read more at https://healallindia.com/changelog."),
         ]:
-            db.add(Announcement(title=title, body=body, pinned=pinned, created_at=NOW - timedelta(days=days)))
+            if Announcement:
+                db.add(Announcement(title=title, body=body, pinned=pinned, created_at=NOW - timedelta(days=days)))
         for skill in ("First aid", "Driving", "Marathi"):
             db.add(UserSkill(user_id=people["asha"].id, skill=skill))
         db.add(InviteCode(

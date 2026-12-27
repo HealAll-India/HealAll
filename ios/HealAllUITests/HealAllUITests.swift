@@ -19,16 +19,18 @@ final class HealAllUITests: XCTestCase {
 
     // MARK: Tests, in the order they run
 
-    func test1GuestCanBrowseWithoutAnAccount() {
+    func test1GuestCanBrowseWithoutAnAccount() throws {
         start(signedOut: true)
         XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
         snap("01-guest")
-        XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
-        app.buttons["Announcements"].tap()
-        XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
-        snap("04-guest-announcements")
-        back()
-        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
+        if try serverHas("/v1/announcements") {
+            XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
+            app.buttons["Announcements"].tap()
+            XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
+            snap("04-guest-announcements")
+            back()
+            XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
+        }
         card("O+ blood needed").tap()
         XCTAssertTrue(app.buttons["Sign in to help"].waitForExistence(timeout: 10))
         snap("02-guest-request")
@@ -44,15 +46,8 @@ final class HealAllUITests: XCTestCase {
         // Feed, search, and a request.
         XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
         snap("10-feed")
-
-        // Announcements: the count goes once they've been seen.
-        XCTAssertTrue(app.buttons["Announcements, 2 new"].waitForExistence(timeout: 10))
-        app.buttons["Announcements, 2 new"].tap()
-        XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
-        snap("14-announcements")
-        back()
-        XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
-        if text(containing: "Palm Grove Heights").exists { try filterBySociety() }
+        if try serverHas("/v1/announcements") { readAnnouncements() }
+        if try serverHas("/v1/feed/societies") { filterBySociety() }
         card("O+ blood needed").tap()
         XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 10))
         snap("11-request")
@@ -164,7 +159,12 @@ final class HealAllUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Join"].waitForExistence(timeout: 20))
         app.buttons["Join"].tap()
         let email = "new\(Int(Date.now.timeIntervalSince1970))@example.com"
-        type("HEAL-IOSTEST1", into: app.textFields["invite"])
+        if try serverHas("/v1/public/signup") {
+            // The test data opens sign-up on a server that can.
+            XCTAssertTrue(text(containing: "You don't need a code").waitForExistence(timeout: 10))
+        } else {
+            type("HEAL-IOSTEST1", into: app.textFields["invite"])
+        }
         type("Kabir Sen", into: app.textFields["Full name"])
         type(email, into: app.textFields["Email"])
         type("9\(String(Int(Date.now.timeIntervalSince1970)).suffix(9))", into: app.textFields["Mobile number"])
@@ -186,12 +186,10 @@ final class HealAllUITests: XCTestCase {
         type("My uncle needs a lift at 7 AM, about 4 km, and back at noon.",
              into: app.textFields["details"].firstMatch, or: app.textViews["details"].firstMatch)
         snap("61-ask")
-        // Shown only when the server knows about them.
-        let who = app.buttons["who-for"]
-        let asksWho = who.waitForExistence(timeout: 3)
+        let asksWho = try serverHas("/v1/feed/societies")
         if asksWho {
-            scroll(to: who)
-            who.tap()
+            scroll(to: app.buttons["who-for"])
+            app.buttons["who-for"].tap()
             app.buttons["A parent or relative"].tap()
             scroll(to: app.switches["who-consent"])
             flip(app.switches["who-consent"])
@@ -239,8 +237,19 @@ final class HealAllUITests: XCTestCase {
 
     // MARK: Steps
 
+    /// The count goes once they've been seen.
+    private func readAnnouncements() {
+        XCTAssertTrue(app.buttons["Announcements, 2 new"].waitForExistence(timeout: 10))
+        app.buttons["Announcements, 2 new"].tap()
+        XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
+        snap("14-announcements")
+        back()
+        XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
+    }
+
     /// City first, then a society in it, then back to everything.
-    private func filterBySociety() throws {
+    private func filterBySociety() {
+        XCTAssertTrue(text(containing: "Palm Grove Heights").exists)
         app.buttons["Filter"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'City'")).firstMatch.tap()
         app.buttons["Pune, Maharashtra"].tap()
@@ -359,6 +368,14 @@ final class HealAllUITests: XCTestCase {
 
     // MARK: Helpers
 
+    /// Some screens show only with a server that supports them. Asking the server,
+    /// not looking at the screen, means a screen that goes missing still fails.
+    private func serverHas(_ path: String) throws -> Bool {
+        let schema = try fetch(URLRequest(url: URL(string: "http://127.0.0.1:8000/openapi.json")!))
+        let paths = (try JSONSerialization.jsonObject(with: Data(schema.utf8)) as? [String: Any])?["paths"] as? [String: Any]
+        return try XCTUnwrap(paths, "The API didn't describe itself")[path] != nil
+    }
+
     @discardableResult
     private func helper(_ path: String, post body: [String: Any]? = nil) throws -> String {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:8099/\(path)")!)
@@ -367,8 +384,12 @@ final class HealAllUITests: XCTestCase {
             request.timeoutInterval = 140 // `simctl push` is slow on a busy machine.
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
+        return try fetch(request)
+    }
+
+    private func fetch(_ request: URLRequest) throws -> String {
         var result: Result<String, Error> = .failure(URLError(.timedOut))
-        let done = expectation(description: path)
+        let done = expectation(description: request.url?.path ?? "answer")
         URLSession.shared.dataTask(with: request) { data, response, error in
             if let error {
                 result = .failure(error)

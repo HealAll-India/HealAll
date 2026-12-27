@@ -14,7 +14,7 @@ struct FeedView: View {
     @State private var reporting: ReportTarget?
     @State private var blocking: MemberRef?
 
-    private var filter: FeedModel.Filter { 
+    private var filter: FeedModel.Filter {
         .init(city: city, society: society, category: category, urgency: urgency, search: search.trimmed)
     }
 
@@ -199,7 +199,8 @@ final class FeedModel {
     private func load(page: Int, _ filter: Filter) async {
         do {
             let result = try await API.feed(
-                page: page, city: filter.city, society: filter.society, category: filter.category, urgency: filter.urgency, search: filter.search)
+                page: page, city: filter.city, society: filter.society, category: filter.category,
+                urgency: filter.urgency, search: filter.search)
             guard filter == self.filter else { return }
             // A post can move between pages while someone scrolls.
             let known = Set(page == 1 ? [] : posts.map(\.id))
