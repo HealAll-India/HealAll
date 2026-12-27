@@ -133,7 +133,8 @@ async def test_the_author_can_take_the_society_off_a_live_request(client: AsyncC
     _, ravi = await _member(db_session, "Ravi")
     live = await _live(client, db_session, asha, society="Lotus Court")
 
-    assert (await client.delete(f"/v1/posts/{live}/society", headers=ravi)).status_code == 403
+    refused = await client.delete(f"/v1/posts/{live}/society", headers=ravi)
+    assert refused.status_code == 403
     resp = await client.delete(f"/v1/posts/{live}/society", headers=asha)
     assert resp.status_code == 200
     assert resp.json()["society"] is None
