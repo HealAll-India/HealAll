@@ -170,7 +170,7 @@ export default function CommunityVerifyPage() {
             <Link href="/profile" className="feed-pending-banner__link">
               Verify your profile
             </Link>{" "}
-            to participate. Complete your email OTP and ID verification to unlock voting.
+            to participate. Enter the code we sent to your phone or email to unlock voting.
           </p>
         )}
       </section>
