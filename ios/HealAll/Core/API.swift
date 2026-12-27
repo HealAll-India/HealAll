@@ -199,11 +199,6 @@ enum API {
     static func removeDevice(_ device: DeviceTokenRequest) async throws {
         try await client.run("DELETE", "/v1/push/ios-devices", body: device)
     }
-}
-
-extension UUID {
-    /// The API writes ids in lower case.
-    var path: String { uuidString.lowercased() }
 
     // MARK: Announcements
 
@@ -219,4 +214,9 @@ extension UUID {
     static func sawAnnouncements(through: String) async throws {
         try await client.run("POST", "/v1/announcements/seen", body: SeenThrough(through: through))
     }
+}
+
+extension UUID {
+    /// The API writes ids in lower case.
+    var path: String { uuidString.lowercased() }
 }
