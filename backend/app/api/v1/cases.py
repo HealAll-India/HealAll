@@ -16,6 +16,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.case import (
     AddCaseNoteRequest,
+    CaseClosureRequestInfo,
     CaseClosureResponse,
     CaseHelperResponse,
     CaseListResponse,
@@ -134,13 +135,18 @@ async def get_case(
         owners = await _load_user_map(db, [case.owner_id])
         owner = owners.get(case.owner_id)
 
-    return _to_case_response(
+    response = _to_case_response(
         case=case,
         post=post,
         helper_count=helper_count,
         owner=owner,
         viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], current_user),
     )
+    if request := await case_service.pending_closure_request(db, case, current_user):
+        response.closure_request = CaseClosureRequestInfo(
+            remarks=request.remarks, resolution_type=request.resolution_type
+        )
+    return response
 
 
 @router.patch("/{case_id}", response_model=CaseResponse)

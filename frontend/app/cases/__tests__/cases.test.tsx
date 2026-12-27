@@ -98,6 +98,27 @@ describe("CasesPage", () => {
     expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
   });
 
+  it("retries the refresh that failed, not the next page, when two refreshes overlap", async () => {
+    let failSecond: (err: Error) => void = () => {};
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockResolvedValueOnce(page([item("2")], 1, true))
+      .mockImplementationOnce(() => new Promise((_, reject) => { failSecond = reject; }))
+      .mockResolvedValueOnce(page([item("3")]));
+    render(<CasesPage />);
+    await screen.findByText("Case 1");
+    const refresh = screen.getByRole("button", { name: /refresh/i });
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    await screen.findByText("Case 2");
+    failSecond(new ApiError("HealAll is temporarily unavailable.", 503));
+
+    fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
+    await screen.findByText("Case 3");
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 1, 20);
+    expect(screen.queryByText("Case 2")).toBeNull();
+  });
+
   it("tells the coordinator apart from the person who asked", async () => {
     const asked = item("1").post;
     api.listCases.mockResolvedValue(

@@ -374,6 +374,56 @@ async def test_update_case_status(
 
 
 @pytest.mark.asyncio
+async def test_closing_reason_reaches_who_decides_not_the_whole_team(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    helper_headers: dict[str, str],
+    other_user_headers: dict[str, str],
+):
+    """Verifiers and admins read why someone asked to close; a helper on the case doesn't."""
+    from sqlalchemy import select
+
+    from app.models.case import CaseHelper, CaseHelperStatus
+    from app.models.user import User as UserModel
+
+    async def member(phone: str) -> UserModel:
+        return (await db_session.execute(select(UserModel).where(UserModel.phone == phone))).scalar_one()
+
+    _post, case = await _seed_case(db_session, await _get_seeker_user_id(db_session))
+    helper, admin = await member("+919000000002"), await member("+919000000003")
+    admin.roles = [*admin.roles, "admin"]
+    db_session.add(CaseHelper(case_id=case.id, user_id=helper.id, status=CaseHelperStatus.ACTIVE.value))
+    await db_session.commit()
+    url = f"/v1/cases/{case.id}"
+
+    async def reason_for(headers: dict[str, str]) -> dict | None:
+        response = await client.get(url, headers=headers)
+        assert response.status_code == 200
+        return response.json()["closure_request"]
+
+    async def ask(remarks: str) -> None:
+        payload = {"resolution_type": "withdrawn", "closure_remarks": remarks}
+        response = await client.post(f"{url}/close", json=payload, headers=seeker_headers)
+        assert response.status_code == 200
+
+    assert await reason_for(other_user_headers) is None
+
+    await ask("The helper made me uncomfortable.")
+    written = {"remarks": "The helper made me uncomfortable.", "resolution_type": "withdrawn"}
+    assert await reason_for(other_user_headers) == written
+    assert await reason_for(seeker_headers) == written
+    assert await reason_for(helper_headers) is None
+
+    # Kept open: the old reason goes, and a new request shows its own.
+    kept_open = await client.post(f"{url}/reopen", headers=other_user_headers)
+    assert kept_open.status_code == 200
+    assert await reason_for(other_user_headers) is None
+    await ask("My cousin is helping me now.")
+    assert (await reason_for(other_user_headers))["remarks"] == "My cousin is helping me now."
+
+
+@pytest.mark.asyncio
 async def test_case_not_found(
     client: AsyncClient,
     seeker_headers: dict[str, str],

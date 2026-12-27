@@ -187,6 +187,26 @@ async def get_case_detail(
     return case, post, helper_counts.get(case.id, 0)
 
 
+async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) -> CaseClosure | None:
+    """What was written when asking to close ``case``, while that waits for an answer.
+
+    Only for whoever decides on it and whoever wrote it, not the whole team:
+    it may be about someone on the case.
+    """
+    if case.status != CaseStatus.CLOSURE_REQUESTED.value:
+        return None
+    if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
+        return None
+
+    result = await db.execute(
+        select(CaseClosure)
+        .where(CaseClosure.case_id == case.id, CaseClosure.closed_by == case.closure_requested_by)
+        .order_by(CaseClosure.created_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
 async def update_case_owner(
     db: AsyncSession,
     case_id: UUID,

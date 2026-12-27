@@ -68,7 +68,7 @@ export function CaseTeam({ item, access, busy, onOffer, onLeave }: Props) {
       {access.canLeave && confirming ? (
         <div className="notice notice--warning case-leave" role="group" aria-label="Stop helping on this case?">
           <p>
-            <strong>Stop helping on this case?</strong> It leaves your list, and you won&apos;t see its notes any more.
+            <strong>Stop helping on this case?</strong> You won&apos;t see its notes any more, unless you&apos;re also on it in another role.
           </p>
           <div className="case-close__actions">
             <button type="button" className="danger" onClick={onLeave} disabled={busy}>Stop helping</button>

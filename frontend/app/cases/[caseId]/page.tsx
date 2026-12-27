@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Clock, HandHelping, Lock, MapPin } from "lucide-react";
 
-import { CaseCloseForm, type CaseOutcome } from "@/components/cases/case-close-form";
+import { CaseCloseForm, outcomeLabel, type CaseOutcome } from "@/components/cases/case-close-form";
 import { CaseNotes } from "@/components/cases/case-notes";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseTeam } from "@/components/cases/case-team";
@@ -90,7 +90,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     }
   }
 
-  if (left) {
+  if (noAccess && left) {
     return (
       <EmptyState
         Icon={HandHelping}
@@ -141,6 +141,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       async () => {
         await withdrawHelp(token, caseId, viewer.id);
         setLeft(true);
+        // Most helpers can't open the case after this. Admins, say, still can.
+        await load();
       },
       "You've stopped helping on this case.",
       "We couldn't take you off this case. Try again.",
@@ -262,6 +264,8 @@ function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps
   }
   if (item.status !== "closure_requested") return null;
 
+  const reason = item.closure_request;
+  const outcome = reason ? outcomeLabel(reason.resolution_type) : null;
   const by = item.closure_requested_by;
   const who =
     by === viewerId
@@ -280,6 +284,12 @@ function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps
         {canReopen ? "Close it below, or keep it open." : "It stays open until a verifier confirms."}
       </p>
       {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
+      {reason ? (
+        <blockquote className="case-closure__reason">
+          {outcome ? <strong>{outcome}</strong> : null}
+          {reason.remarks}
+        </blockquote>
+      ) : null}
     </section>
   );
 }

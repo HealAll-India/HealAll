@@ -38,7 +38,7 @@ export default function CasesPage() {
   // null until the first page has loaded.
   const [data, setData] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; page: number } | null>(null);
 
   const loadPage = useCallback(
     async (page: number) => {
@@ -53,7 +53,7 @@ export default function CasesPage() {
           return { items: [...prev.items, ...res.items.filter((c) => !seen.has(c.id))], page, hasNext: res.has_next };
         });
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "We couldn't load your cases.");
+        setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page });
       }
     },
     [token],
@@ -65,16 +65,19 @@ export default function CasesPage() {
   }, [loadPage]);
 
   async function loadMore() {
-    if (!data || loadingMore) return;
+    if (!data?.hasNext || loadingMore) return;
     setLoadingMore(true);
     await loadPage(data.page + 1);
     setLoadingMore(false);
   }
 
   function retry() {
-    setError(null);
-    if (data) void loadMore();
-    else void loadPage(1);
+    if (error && error.page > 1) {
+      setError(null);
+      void loadMore();
+    } else {
+      refresh();
+    }
   }
 
   function refresh() {
@@ -122,7 +125,7 @@ export default function CasesPage() {
       {error ? (
         <div className="notice notice--error" role="alert">
           <CircleAlert size={18} aria-hidden="true" />
-          <p>{error}</p>
+          <p>{error.text}</p>
           <button type="button" className="ghost btn-sm" onClick={retry}>Try again</button>
         </div>
       ) : data?.hasNext ? (

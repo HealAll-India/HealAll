@@ -35,6 +35,13 @@ class CaseOwnerInfo(BaseModel):
     verification_level: int
 
 
+class CaseClosureRequestInfo(BaseModel):
+    """What was written when asking to close a case."""
+
+    remarks: str
+    resolution_type: str
+
+
 class CaseResponse(BaseModel):
     """Case details."""
 
@@ -47,6 +54,8 @@ class CaseResponse(BaseModel):
     viewer_is_helper: bool
     closure_requested_by: UUID | None = None
     closure_requested_at: datetime | None = None
+    # In a single case only, for verifiers, admins and whoever asked, while it waits.
+    closure_request: CaseClosureRequestInfo | None = None
     closed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

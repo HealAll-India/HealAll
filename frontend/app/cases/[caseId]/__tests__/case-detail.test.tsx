@@ -76,12 +76,25 @@ describe("CaseDetailPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Stop helping" }));
     expect(api.withdrawHelp).not.toHaveBeenCalled();
+    api.getCase.mockRejectedValue(new ApiError("You don't have access to this case", 403));
     fireEvent.click(within(screen.getByRole("group", { name: /stop helping/i })).getByRole("button", { name: "Stop helping" }));
 
     expect(await screen.findByRole("heading", { name: /you've stopped helping/i })).toBeTruthy();
     expect(api.withdrawHelp).toHaveBeenCalledWith("t", "k1", "h");
-    // The API answers 403 from here on, so the page must not ask again.
-    expect(api.getCase).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the case open for someone who may still see it after they stop helping", async () => {
+    signIn("s", "admin");
+    api.getCase.mockResolvedValue(detail({ viewer_is_helper: true }));
+    api.withdrawHelp.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop helping" }));
+    api.getCase.mockResolvedValue(detail({ viewer_is_helper: false, helper_count: 0 }));
+    fireEvent.click(within(screen.getByRole("group", { name: /stop helping/i })).getByRole("button", { name: "Stop helping" }));
+
+    expect(await screen.findByRole("button", { name: /join as a helper/i })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /you've stopped helping/i })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Groceries for my neighbour" })).toBeTruthy();
   });
 
   it("lets the author ask to close, with an outcome and a reason the API accepts", async () => {
@@ -125,10 +138,19 @@ describe("CaseDetailPage", () => {
 
   it("lets staff turn down a request to close", async () => {
     signIn("s", "case_verifier");
-    api.getCase.mockResolvedValue(detail({ status: "closure_requested", closure_requested_by: "author" }));
+    api.getCase.mockResolvedValue(
+      detail({
+        status: "closure_requested",
+        closure_requested_by: "author",
+        closure_request: { remarks: "My cousin helped me.", resolution_type: "withdrawn" },
+      }),
+    );
     api.reopenCase.mockResolvedValue(detail({ status: "reopened" }));
     render(<CaseDetailPage />);
     expect(await screen.findByText(/the person who asked for help wants to close this case/i)).toBeTruthy();
+    // The form promises a verifier reads this.
+    expect(screen.getByText("My cousin helped me.")).toBeTruthy();
+    expect(screen.getByText("No longer needed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
     expect(await screen.findByText("Reopened")).toBeTruthy();
     expect(screen.getByText("The case stays open.")).toBeTruthy();

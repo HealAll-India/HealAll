@@ -17,6 +17,11 @@ const OUTCOMES = [
 
 export type CaseOutcome = (typeof OUTCOMES)[number]["value"];
 
+/** The outcome in words, or null for one this page doesn't know. */
+export function outcomeLabel(value: string): string | null {
+  return OUTCOMES.find((o) => o.value === value)?.label ?? null;
+}
+
 interface Props {
   part: CasePart;
   /** Staff close at once; everyone else asks a verifier to. */

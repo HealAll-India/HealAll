@@ -249,6 +249,8 @@ export interface CaseResponse {
   viewer_is_helper?: boolean;
   closure_requested_by: UUID | null;
   closure_requested_at: string | null;
+  /** Why someone asked to close, while it waits. Only for who decides and who asked. */
+  closure_request?: { remarks: string; resolution_type: string } | null;
   closed_at: string | null;
   created_at: string;
   updated_at: string;
