@@ -56,6 +56,14 @@ describe("HomeFilm", () => {
     expect(src.pathname).toBe(`/embed/${ID}`);
   });
 
+  it("moves focus into the player, so keyboard users don't lose their place", () => {
+    render(<HomeFilm link={`https://youtu.be/${ID}`} />);
+    const play = screen.getByRole("button", { name: /play the film/i });
+    play.focus();
+    fireEvent.click(play);
+    expect(screen.getByTitle("See how HealAll works")).toHaveFocus();
+  });
+
   it("links to the film on YouTube", () => {
     render(<HomeFilm link={`https://youtu.be/${ID}`} />);
     expect(screen.getByRole("link", { name: /watch on youtube/i })).toHaveAttribute(
