@@ -2,13 +2,14 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenException, InvalidStateException, NotFoundException
 from app.models.post import Post, PostStatus, urgency_rank
 from app.models.privacy import UserBlock
 from app.schemas.post import CreatePostRequest, UpdatePostRequest
+from app.services.society import SocietyGroup, group_societies, same_society, society_key
 
 
 async def create_post(
@@ -28,6 +29,9 @@ async def create_post(
         pincode=post_data.pincode,
         latitude=post_data.latitude,
         longitude=post_data.longitude,
+        society=post_data.society,
+        society_key=society_key(post_data.society) if post_data.society else None,
+        on_behalf_of=post_data.on_behalf_of.value if post_data.on_behalf_of else None,
         contact_prefs=post_data.contact_prefs,
         status=PostStatus.DRAFT.value,
     )
@@ -65,9 +69,12 @@ async def update_post(
     if post.status not in [PostStatus.DRAFT.value, PostStatus.NEEDS_INFO.value]:
         raise InvalidStateException("Can only edit posts in draft or needs_info status")
 
-    update_dict = update_data.model_dump(exclude_unset=True)
+    update_dict = update_data.model_dump(exclude_unset=True, exclude={"on_behalf_consent"})
+    if "society" in update_dict:
+        name = update_dict["society"]
+        update_dict["society_key"] = society_key(name) if name else None
     for field, value in update_dict.items():
-        if field in ["category", "urgency"] and value:
+        if field in ["category", "urgency", "on_behalf_of"] and value:
             setattr(post, field, value.value)
         else:
             setattr(post, field, value)
@@ -89,6 +96,21 @@ async def delete_post(db: AsyncSession, post_id: UUID, user_id: UUID) -> None:
     await db.flush()
 
 
+async def remove_society(db: AsyncSession, post_id: UUID, author_id: UUID) -> Post:
+    """Take the society off a post. Unlike other edits, allowed at any status."""
+    post = await get_post_by_id(db, post_id)
+
+    if post.author_id != author_id:
+        raise ForbiddenException("You can only edit your own posts")
+
+    post.society = None
+    post.society_key = None
+    await db.flush()
+    await db.refresh(post)
+
+    return post
+
+
 async def submit_post(db: AsyncSession, post_id: UUID, author_id: UUID) -> Post:
     """Submit a post for verification."""
     post = await get_post_by_id(db, post_id)
@@ -106,23 +128,12 @@ async def submit_post(db: AsyncSession, post_id: UUID, author_id: UUID) -> Post:
     return post
 
 
-async def get_feed(
-    db: AsyncSession,
-    viewer_id: UUID | None = None,
-    city: str | None = None,
-    category: str | None = None,
-    urgency: str | None = None,
-    search: str | None = None,
-    page: int = 1,
-    per_page: int = 20,
-) -> tuple[list[Post], int]:
-    """Get feed of active posts with filters."""
+def _open_posts(viewer_id: UUID | None) -> Select[tuple[Post]]:
+    """Active posts, minus those from users in a block relationship with the viewer."""
     query = select(Post).where(
         Post.status == PostStatus.ACTIVE.value,
         Post.deleted_at.is_(None),
     )
-
-    # Exclude posts from users in a block relationship with the viewer
     if viewer_id:
         blocked_by_viewer = select(UserBlock.blocked_id).where(UserBlock.blocker_id == viewer_id)
         blocked_viewer = select(UserBlock.blocker_id).where(UserBlock.blocked_id == viewer_id)
@@ -130,10 +141,55 @@ async def get_feed(
             ~Post.author_id.in_(blocked_by_viewer),
             ~Post.author_id.in_(blocked_viewer),
         )
+    return query
 
-    # Apply filters
+
+async def list_societies(db: AsyncSession, viewer_id: UUID, city: str) -> list[SocietyGroup]:
+    """Societies named on the open posts the viewer can see in one city."""
+    query = _open_posts(viewer_id).where(Post.city == city, Post.society_key.is_not(None))
+    rows = await db.execute(
+        query.with_only_columns(Post.society, Post.society_key, func.count(Post.id)).group_by(
+            Post.society, Post.society_key
+        )
+    )
+    return group_societies([(name or "", key or "", count) for name, key, count in rows.all()])
+
+
+async def _matching_society_keys(db: AsyncSession, city: str, society: str) -> list[str]:
+    """Every key in the city that names this society, whatever the spelling."""
+    wanted = society_key(society)
+    keys = await db.scalars(
+        select(Post.society_key)
+        .where(
+            Post.city == city,
+            Post.society_key.is_not(None),
+            Post.status == PostStatus.ACTIVE.value,
+            Post.deleted_at.is_(None),
+        )
+        .distinct()
+    )
+    return [key for key in keys if key and same_society(wanted, key)]
+
+
+async def get_feed(
+    db: AsyncSession,
+    viewer_id: UUID | None = None,
+    city: str | None = None,
+    society: str | None = None,
+    category: str | None = None,
+    urgency: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    per_page: int = 20,
+) -> tuple[list[Post], int]:
+    """Get feed of active posts with filters."""
+    query = _open_posts(viewer_id)
+
+    # Apply filters. Society names repeat across cities, so one needs a city.
     if city:
         query = query.where(Post.city == city)
+        if society:
+            query = query.where(Post.society_key.in_(await _matching_society_keys(db, city, society)))
     if category:
         query = query.where(Post.category == category)
     if urgency:

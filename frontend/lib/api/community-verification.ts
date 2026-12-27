@@ -19,6 +19,8 @@ export interface CommunityVoteItem {
   city: string;
   address?: string | null;
   pincode?: string | null;
+  society?: string | null;
+  for_someone_else?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   author: AuthorInfo;

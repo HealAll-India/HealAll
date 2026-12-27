@@ -292,7 +292,9 @@ async function request<T>(
       if (typed.error?.code === "VALIDATION_ERROR" && Array.isArray(typed.error.details)) {
         const first = typed.error.details[0] as { field?: string; message?: string } | undefined;
         if (first?.message) {
-          message = first.field ? `${first.field}: ${first.message}` : first.message;
+          // Our own rules ("Value error, …") are written to be read as they are.
+          const own = first.message.match(/^Value error, (.+)$/s)?.[1];
+          message = own ?? (first.field ? `${first.field}: ${first.message}` : first.message);
         }
       }
       throw new ApiError(message, response.status, typed.error?.code, typed.error?.details);

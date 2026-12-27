@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, MapPin, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, MapPin, Plus, RefreshCw, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuthRequired } from "@/components/ui/auth-required";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/community-verification";
 import { getMyPosts } from "@/lib/api/posts";
 import type { PostSummary } from "@/lib/types/api";
+import { placeLine } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
@@ -231,9 +232,14 @@ export default function CommunityVerifyPage() {
             </p>
 
             <div className="verify-item__loc meta-row__item">
-              <MapPin size={16} aria-hidden="true" /> {item.address ? `${item.address} · ` : ""}{item.city}
+              <MapPin size={16} aria-hidden="true" /> {item.address ? `${item.address} · ` : ""}{placeLine(item)}
               {item.pincode ? ` · ${item.pincode}` : ""}
             </div>
+            {item.for_someone_else ? (
+              <div className="verify-item__loc meta-row__item">
+                <Users size={16} aria-hidden="true" /> {item.author.name} is asking for someone else and is the contact
+              </div>
+            ) : null}
 
             {hasMap && (
               <MapPicker

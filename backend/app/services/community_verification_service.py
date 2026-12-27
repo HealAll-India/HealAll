@@ -12,6 +12,7 @@ Guards:
   accounts could approve their own request.
 - One vote per user per post (DB UNIQUE constraint).
 - Post must be in SUBMITTED status.
+- Requests for a child go to staff verifiers only.
 - Post row is SELECT ... FOR UPDATE locked before threshold transition to
   avoid two concurrent APPROVE votes both performing the side effects.
 """
@@ -32,7 +33,7 @@ from app.core.exceptions import (
     NotFoundException,
 )
 from app.models.case import Case, CaseStatus
-from app.models.post import Post, PostStatus, PostVerificationVote, VoteDecision
+from app.models.post import OnBehalfOf, Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User
 
 PENDING_STATUS = PostStatus.SUBMITTED.value
@@ -53,7 +54,7 @@ async def list_pending_for_user(
     per_page: int = 20,
 ) -> tuple[list[Post], int]:
     """Posts the user can still vote on: SUBMITTED, not authored by them,
-    not already voted on."""
+    not already voted on, not for a child."""
     voted_subq = select(PostVerificationVote.post_id).where(PostVerificationVote.voter_id == voter_id).subquery()
 
     base = (
@@ -62,6 +63,7 @@ async def list_pending_for_user(
             Post.status == PENDING_STATUS,
             Post.deleted_at.is_(None),
             Post.author_id != voter_id,
+            Post.on_behalf_of.is_distinct_from(OnBehalfOf.CHILD.value),
             Post.id.notin_(select(voted_subq.c.post_id)),
         )
         .order_by(Post.updated_at.asc())
@@ -139,6 +141,9 @@ async def cast_vote(
 
     if post.author_id == voter.id:
         raise ForbiddenException("You cannot vote on your own post")
+
+    if post.on_behalf_of == OnBehalfOf.CHILD.value:
+        raise ForbiddenException("The HealAll team checks requests for a child")
 
     if post.status != PENDING_STATUS:
         raise InvalidStateException(f"Post is not pending community verification (status={post.status})")
