@@ -70,6 +70,15 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(APIClient.envelope(Data("<html>502</html>".utf8)))
     }
 
+    func testSignupModeWithAndWithoutTheBotCheck() throws {
+        let open = Data(#"{"invite_required":false,"bot_check_site_key":"k"}"#.utf8)
+        let mode = try None.decode(SignupMode.self, from: open)
+        XCTAssertFalse(mode.inviteRequired)
+        XCTAssertEqual(mode.botCheckSiteKey, "k")
+        let older = try None.decode(SignupMode.self, from: Data(#"{"invite_required":true}"#.utf8))
+        XCTAssertNil(older.botCheckSiteKey)
+    }
+
     func testReadsTheRefreshCookie() throws {
         let url = URL(string: "https://api.healallindia.com")!
         let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [

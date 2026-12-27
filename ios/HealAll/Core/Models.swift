@@ -35,7 +35,11 @@ struct SignupRequest: Encodable {
 
 struct SignupResponse: Decodable { let message: String }
 
-struct SignupMode: Decodable { let inviteRequired: Bool }
+struct SignupMode: Decodable {
+    let inviteRequired: Bool
+    /// Set when joining without a code also needs the website's bot check.
+    let botCheckSiteKey: String?
+}
 
 struct VerifyOTPResponse: Decodable {
     let verified: Bool
