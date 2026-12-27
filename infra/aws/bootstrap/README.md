@@ -47,16 +47,19 @@ Variables:
 | Name | Value |
 |---|---|
 | `AWS_API_DEPLOY_ROLE_ARN` | printed by the bootstrap |
-| `API_DEPLOY_ENABLED` | `true`, only when you want deploys to start |
+| `API_DEPLOY_ENABLED` | optional; `false` pauses deploys (on by default) |
 | `APP_ALLOWED_ORIGIN_REGEX` | optional, extra CORS origins |
 | `AI_TRIAGE_ENABLED` | optional, `true` or `false` |
 
-Secrets, only what migrations need: `APP_SECRET_KEY`, `JWT_SECRET_KEY`,
-`DATABASE_URL`. Optional, not secret: `MSG91_TEMPLATE_ID_OTP`, `GOOGLE_CLIENT_ID`.
+Secrets, all optional: `MSG91_TEMPLATE_ID_OTP`, `GOOGLE_CLIENT_ID` (not
+secret; when unset the stack keeps its current value). `APP_SECRET_KEY`,
+`JWT_SECRET_KEY` and `DATABASE_URL` only to override, for one run, what the
+deploy reads from Secrets Manager.
 
-The API's own secrets (Redis, Resend, MSG91, Sentry, AI keys, the VAPID
-private key, the metrics token, and the three above) go in Secrets Manager,
-not GitHub. With an admin login, fill `infra/aws/api/.env.prod` and run:
+All the API's secrets (the app and JWT keys, the database URL, Redis, Resend,
+MSG91, Sentry, AI keys, the VAPID private key, the metrics token) go in
+Secrets Manager, not GitHub. The deploy reads the three that migrations need
+from there. With an admin login, fill `infra/aws/api/.env.prod` and run:
 
 ```bash
 ./infra/aws/api/put-secrets.sh
@@ -67,11 +70,12 @@ its own role.
 
 ## 3. First deploy
 
-Set `API_DEPLOY_ENABLED=true`, then run **Actions > api-deploy > Run
-workflow**. The first run requests the TLS certificate and stops with a CNAME
+Run **Actions > api-deploy > Run workflow** (or merge a change under
+`backend/` or `infra/aws/api/`). It stops at once if the app secret is still
+empty. The first run requests the TLS certificate and stops with a CNAME
 to add in Cloudflare (DNS only). Add it, wait a few minutes, run it again. It
 then builds the image, runs migrations, creates the stack and calls `/health`.
 Pointing `api.healallindia.com` at the new endpoint is a separate, manual
 Cloudflare change (see `infra/aws/api/README.md`).
 
-To stop all deploys, set `API_DEPLOY_ENABLED` to anything but `true`.
+To stop all deploys, set the repo variable `API_DEPLOY_ENABLED` to `false`.

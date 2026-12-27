@@ -75,6 +75,7 @@ a.conv-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .app-body:has(.thread) .app-footer { display: none; }
 
 .thread__head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -220,3 +221,23 @@ a.conv-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .req-row__about { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-2); overflow-wrap: anywhere; }
 .req-row__about a { color: var(--primary-ink); font-weight: var(--fw-semibold); }
 .req-row__actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* Report or block the other member (chat header menu). */
+.thread__more { flex: none; margin-right: -8px; }
+.thread__safety {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 12px;
+  z-index: 40;
+  width: min(340px, calc(100vw - 24px));
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+}
+.thread__safety-menu { display: flex; flex-direction: column; gap: 8px; }
+.thread__safety-menu button { justify-content: flex-start; }
+.thread__safety-title { margin: 0; font-weight: var(--fw-semibold); }
+.thread__safety-hint { margin: 0; color: var(--text-muted); font-size: 14px; }
+.thread__block-btn { color: var(--danger); }

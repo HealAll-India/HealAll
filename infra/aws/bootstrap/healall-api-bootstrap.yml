@@ -11,7 +11,7 @@ Description: >
       on main of HealAll-India/HealAll, limited to the healall-api resources
     * ECR repository healall-api (keeps the last 5 images)
     * A monthly AWS Budgets alarm for the whole account, emailed to you
-    * Secret healall-api-prod/app (set by put-secrets.sh, never by CI)
+    * Secret healall-api-prod/app (set by put-secrets.sh; CI only reads it)
     * Policy healall-api-prod-runtime: what the function may do
 
   Free except ECR storage (about $0.10 per GB-month) and the secret
@@ -84,6 +84,9 @@ Resources:
   GitHubOidcProvider:
     Type: AWS::IAM::OIDCProvider
     Condition: CreateOidcProvider
+    # Other deploy roles in the account sign in through it too.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Url: https://token.actions.githubusercontent.com
       ClientIdList: [sts.amazonaws.com]
@@ -323,6 +326,14 @@ Resources:
                   - acm:ListCertificates
                   - acm:AddTagsToCertificate
                 Resource: "*"
+              # Read-only, this one secret: migrations in CI take DATABASE_URL
+              # and the two app keys from it, so they live in one place. Only
+              # main can assume this role, and main can already ship code that
+              # reads the secret at runtime, so this widens nothing in practice.
+              - Sid: ReadAppSecretForMigrations
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AppSecret
 
   Budget:
     Type: AWS::Budgets::Budget

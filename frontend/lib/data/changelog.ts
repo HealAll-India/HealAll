@@ -22,6 +22,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.13.0",
+    date: "2026-12-27",
+    title: "Join the community on WhatsApp",
+    items: [
+      { tag: "feature", text: "A new Community page says what our WhatsApp group is for and how to stay safe there, with a button to ask to join." },
+      { tag: "feature", text: "The WhatsApp icon in the top bar, a card on the home page and links in the footer and the Me tab take you there." }
+    ]
+  },
+  {
+    version: "v0.12.0",
+    date: "2026-12-26",
+    title: "HealAll is back, with more ways to stay safe",
+    items: [
+      { tag: "feature", text: "In a chat, you can now report or block the other member, and unblock them later from your profile." },
+      { tag: "feature", text: "Joining now asks you to confirm that you're 18 or over and agree to the Terms and Community guidelines." },
+      { tag: "fix", text: "HealAll is back online after the move to our new servers in Mumbai." },
+      { tag: "fix", text: "Google sign-in now works on slow connections, including in the Android app." },
+      { tag: "feature", text: "Redesigned invite and case pages for staff, matching the rest of the staff tools." },
+      { tag: "fix", text: "The home page and the sign-up page no longer scroll sideways on phones." },
+      { tag: "fix", text: "The map on the Ask form no longer slides over the top bar when you scroll." },
+      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." },
+      { tag: "fix", text: "A broken or old link now shows a friendly page with a way back, instead of a bare 404." }
+    ]
+  },
+  {
     version: "v0.11.0",
     date: "2026-12-23",
     title: "Offers of help reach you, and a cleaner app",
@@ -45,7 +70,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Delete your account yourself, and a public child safety page." },
       { tag: "feature", text: "Notifications for new messages, comments and offers of help." },
       { tag: "feature", text: "Groundwork for the HealAll Android app on Google Play." },
-      { tag: "fix", text: "Exact addresses on a request now show only to the people helping with that case." },
       { tag: "fix", text: "Pages load much faster: each page now downloads about 0.3 MB of code instead of 2.5 MB." },
       { tag: "fix", text: "Wrong sign-in codes are counted, so the five-try limit always holds." },
       { tag: "fix", text: "Uploads are checked for size and file type, and only the owner of a request can attach files to it." },

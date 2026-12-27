@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AuthRedirect } from "@/components/auth/auth-redirect";
+import { HomeCommunity } from "@/components/community/home-community";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
+import { HomeFilm } from "@/components/landing/home-film";
 import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
@@ -89,11 +91,11 @@ export default function HomePage() {
               <Link href="/signup">
                 <button className="btn-lg">Join HealAll →</button>
               </Link>
-              <Link href="/login">
+              <Link href="/signup">
                 <button className="ghost btn-lg">I have an invite</button>
               </Link>
             </div>
-            <div className="land__lock">🔒 Invite-only · need a code? Ask an existing member.</div>
+            <div className="land__lock"><span aria-hidden="true">🔒</span><span>Invite-only · need a code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
 
             <LiveStats />
 
@@ -129,7 +131,7 @@ export default function HomePage() {
         {/* How it works */}
         <div className="land__how">
           {[
-            { step: "Step 1", big: "🔐", title: "Join by invite", text: "Trust is the product. Every member is vouched in by another. Your real name, your real city." },
+            { step: "Step 1", big: "🔐", title: "Join by invite", text: "Trust is the product. Every member joins with an invite code from the HealAll team. Your real name, your real city." },
             { step: "Step 2", big: "🆘", title: "Ask for what you need", text: "Be specific. Blood by 6 PM. Insulin by Tuesday. Shelter for a week. Verified members nearby see it instantly." },
             { step: "Step 3", big: "🤝", title: "Help shows up", text: "Real people offering real help. DM, coordinate, get it done. Then pay it forward when it's your turn." },
           ].map(h => (
@@ -142,6 +144,9 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <HomeFilm />
+      <HomeCommunity />
 
       {/* ── Community Guidelines ── */}
       <section id="community-guidelines" className="hsec">

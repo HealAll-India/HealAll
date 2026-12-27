@@ -1,0 +1,90 @@
+name: Android test release
+
+# Puts a test APK from an Android Build run on the repo's Releases page, as a
+# pre-release, so people can download it without signing in to GitHub or
+# unzipping anything. Run it by hand from the Actions tab; it never runs on
+# a push. The APK is signed with the throwaway test key, not the Play key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The Android Build run that made the APK (a hand-run build on main)
+        required: true
+        type: string
+      tag:
+        description: Release tag, like android-test-2026-12-26
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    name: Publish the test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the inputs and the source run
+        id: src
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "run_id must be a number"; exit 1; }
+          [[ "$TAG" =~ ^android-test-[0-9A-Za-z.-]+$ ]] || { echo "tag must start with android-test-"; exit 1; }
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+          path=$(jq -r .path <<<"$run")
+          branch=$(jq -r .head_branch <<<"$run")
+          conclusion=$(jq -r .conclusion <<<"$run")
+          if [ "$path" != ".github/workflows/android-build.yml" ] || [ "$branch" != "main" ] || [ "$conclusion" != "success" ]; then
+            echo "Run $RUN_ID must be a successful Android Build on main (got $path on $branch, $conclusion)"
+            exit 1
+          fi
+          echo "sha=$(jq -r .head_sha <<<"$run")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v5
+        with:
+          # "check" when the build used the throwaway key, "release" once the
+          # upload key is set up; either can be published as a test app.
+          pattern: healall-android-*
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifact
+
+      - name: Create the pre-release
+        env:
+          SOURCE_SHA: ${{ steps.src.outputs.sha }}
+        run: |
+          set -euo pipefail
+          apk="HealAll-test.apk"
+          cp artifact/app-release-signed.apk "$apk"
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "$sha  $apk" > "$apk.sha256"
+          cat > notes.md <<NOTES
+          A test build of the HealAll Android app, for trying it before the Play Store release.
+
+          - Download **$apk** below and open it on your phone. Android will warn that it comes from outside the Play Store; that is expected for a test build.
+          - Uninstall it before you install the Play Store version later, because the Play Store version can't update it.
+          - Joining HealAll needs an invite code from the HealAll team.
+          - The app opens healallindia.com, so it always shows the latest version of the site.
+
+          SHA-256 of $apk: \`$sha\`
+
+          Built from commit $SOURCE_SHA by Android Build run $RUN_ID.
+          NOTES
+          gh release create "$TAG" "$apk" "$apk.sha256" \
+            --prerelease \
+            --target "$SOURCE_SHA" \
+            --title "HealAll Android test build ($TAG)" \
+            --notes-file notes.md
+          {
+            echo "### Test release $TAG"
+            echo "- APK SHA-256: \`$sha\`"
+          } >> "$GITHUB_STEP_SUMMARY"

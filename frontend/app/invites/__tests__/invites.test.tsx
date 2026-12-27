@@ -1,0 +1,76 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useAuthStore } from "@/lib/stores/auth-store";
+import type { InviteCodeResponse, UserInfo } from "@/lib/types/api";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+const api = vi.hoisted(() => ({ listInvites: vi.fn(), createInvite: vi.fn(), revokeInvite: vi.fn() }));
+vi.mock("@/lib/api/invites", () => api);
+
+import InvitesPage from "@/app/invites/page";
+
+const future = new Date(Date.now() + 10 * 86400000).toISOString();
+const past = new Date(Date.now() - 86400000).toISOString();
+const ACTIVE: InviteCodeResponse = { id: "i1", code: "HEAL-ABC123", max_uses: 5, use_count: 2, expires_at: future, created_at: past, is_available: true };
+const USED: InviteCodeResponse = { ...ACTIVE, id: "i2", code: "HEAL-USED01", use_count: 5, is_available: false };
+const EXPIRED: InviteCodeResponse = { ...ACTIVE, id: "i3", code: "HEAL-OLD001", expires_at: past, is_available: false };
+
+function signIn(roles: string[]) {
+  useAuthStore.getState().setSession("t", { id: "me", name: "Asha Rao", roles } as UserInfo);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useAuthStore.getState().clearSession();
+});
+
+describe("InvitesPage", () => {
+  it("tells members without the admin role it's for admins and calls nothing", async () => {
+    signIn(["member"]);
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText("For admins only")).toBeInTheDocument();
+    expect(api.listInvites).not.toHaveBeenCalled();
+  });
+
+  it("lists codes with plain states instead of raw fields", async () => {
+    signIn(["admin"]);
+    api.listInvites.mockResolvedValue([ACTIVE, USED, EXPIRED]);
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText("HEAL-ABC123")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Used up")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByText(/Used 5 of 5/)).toBeInTheDocument();
+    expect(screen.queryByText(/use_count/)).not.toBeInTheDocument();
+  });
+
+  it("asks before revoking a code", async () => {
+    signIn(["admin"]);
+    api.listInvites.mockResolvedValue([ACTIVE]);
+    api.revokeInvite.mockResolvedValue(undefined);
+    await act(async () => render(<InvitesPage />));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(api.revokeInvite).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yes, revoke" })));
+    expect(api.revokeInvite).toHaveBeenCalledWith("t", "i1");
+  });
+
+  it("shows the new code after creating one", async () => {
+    signIn(["head_admin"]);
+    api.listInvites.mockResolvedValue([]);
+    api.createInvite.mockResolvedValue({ ...ACTIVE, code: "HEAL-NEW999" });
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText("No invite codes yet")).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Create code/ })));
+    expect(api.createInvite).toHaveBeenCalledWith("t", 1, 30);
+    expect(screen.getByText("HEAL-NEW999")).toBeInTheDocument();
+  });
+});
