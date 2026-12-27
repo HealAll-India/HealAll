@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ANNOUNCEMENTS_SEEN } from "@/components/layout/use-announcement-count";
+import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { Announcement, AnnouncementList, UserInfo } from "@/lib/types/api";
 
@@ -99,6 +100,13 @@ describe("reading announcements", () => {
     await open();
     expect(screen.getByText("No announcements yet")).toBeInTheDocument();
     expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
+  });
+
+  it("shows none, and no error, while the API doesn't have announcements yet", async () => {
+    api.listAnnouncements.mockRejectedValue(new ApiError("Not Found", 404));
+    await open();
+    expect(screen.getByText("No announcements yet")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("offers another try when loading fails", async () => {

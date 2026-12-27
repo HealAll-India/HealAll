@@ -29,6 +29,10 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "You can add your housing society to a request if you want to. Choose a city in the feed, then a society, to see the requests there." },
       { tag: "feature", text: "You can ask for help for someone else, with their OK. You stay the contact, and members don't see who it's for." },
       { tag: "feature", text: "Only signed-in members see your society, and you can take it off a request at any time." }
+    title: "News from the HealAll team",
+    items: [
+      { tag: "feature", text: "A new Announcements page has news from the HealAll team. You can read it without signing in." },
+      { tag: "feature", text: "The megaphone in the top bar takes you there, and shows members how many they haven't read." }
     ]
   },
   {

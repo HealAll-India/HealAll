@@ -46,6 +46,8 @@ export function useAnnouncements(token: string | null) {
       window.dispatchEvent(new Event(ANNOUNCEMENTS_SEEN));
     } catch (err) {
       if (mine !== run.current) return;
+      // The site goes out minutes before the API does. An API without announcements has none to show.
+      if (err instanceof ApiError && err.status === 404) return setState({ items: [], hasMore: false, error: null });
       const error = err instanceof ApiError ? err.message : "We couldn't load the announcements.";
       setState((prev) => ({ ...prev, error }));
     }
