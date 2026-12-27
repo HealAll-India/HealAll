@@ -9,7 +9,7 @@ export default function TermsPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: November 27, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 27, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Terms of Service</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           By creating an account or using HealAll, you agree to these terms.
@@ -73,7 +73,8 @@ export default function TermsPage() {
         <ul>
           <li>False, misleading, or fraudulent</li>
           <li>Hateful, threatening, or abusive</li>
-          <li>Sexually explicit or involving minors</li>
+          <li>Sexually explicit, or anything that sexualises, exploits or endangers a child</li>
+          <li>A request for someone else made without their agreement, unless they are too unwell to be asked, or for a child who is not in your care</li>
           <li>In violation of any applicable Indian law</li>
         </ul>
         <p>
