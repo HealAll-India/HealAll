@@ -1,11 +1,11 @@
 """Add posts.society, posts.society_key and posts.on_behalf_of.
 
-Revision ID: 016
+Revision ID: 018
 Revises: 012
 Create Date: 2026-12-27
 
 All three are optional and empty on existing posts. Other open changes hold
-013 to 015: whichever merges later points ``down_revision`` at the one before.
+013 to 017: whichever merges later points ``down_revision`` at the one before.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "016"
+revision = "018"
 down_revision = "012"
 branch_labels = None
 depends_on = None
