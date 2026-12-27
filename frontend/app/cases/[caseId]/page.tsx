@@ -283,13 +283,13 @@ function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps
         <strong>{who} to close this case.</strong>{" "}
         {canReopen ? "Close it below, or keep it open." : "It stays open until a verifier confirms."}
       </p>
-      {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
       {reason ? (
         <blockquote className="case-closure__reason">
           {outcome ? <strong>{outcome}</strong> : null}
           {reason.remarks}
         </blockquote>
       ) : null}
+      {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
     </section>
   );
 }
