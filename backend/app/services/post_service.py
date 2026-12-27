@@ -152,7 +152,7 @@ async def list_societies(db: AsyncSession, viewer_id: UUID, city: str) -> list[S
             Post.society, Post.society_key
         )
     )
-    return group_societies((name, key, count) for name, key, count in rows.all())
+    return group_societies([(name or "", key or "", count) for name, key, count in rows.all()])
 
 
 async def _matching_society_keys(db: AsyncSession, city: str, society: str) -> list[str]:
