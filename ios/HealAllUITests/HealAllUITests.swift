@@ -156,28 +156,8 @@ final class HealAllUITests: XCTestCase {
 
     func test4JoinAskAndDeleteAccount() throws {
         start(signedOut: true)
-        XCTAssertTrue(app.buttons["Join"].waitForExistence(timeout: 20))
-        app.buttons["Join"].tap()
-        let email = "new\(Int(Date.now.timeIntervalSince1970))@example.com"
-        if try serverHas("/v1/public/signup") {
-            // The test data opens sign-up on a server that can.
-            XCTAssertTrue(text(containing: "You don't need a code").waitForExistence(timeout: 10))
-        } else {
-            type("HEAL-IOSTEST1", into: app.textFields["invite"])
-        }
-        type("Kabir Sen", into: app.textFields["Full name"])
-        type(email, into: app.textFields["Email"])
-        type("9\(String(Int(Date.now.timeIntervalSince1970)).suffix(9))", into: app.textFields["Mobile number"])
-        scroll(to: app.buttons["city-row"])
-        pickCity("Kolkata")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Age'")).firstMatch.tap()
-        app.buttons["25-34"].tap()
-        scroll(to: app.switches["agree"])
-        flip(app.switches["agree"])
-        snap("60-join")
-        scroll(to: app.buttons["Join HealAll"])
-        app.buttons["Join HealAll"].tap()
-        try enterCode(for: email)
+        // The test data opens sign-up on a server that can, and then nobody needs a code.
+        try join(code: try serverHas("/v1/public/signup") ? nil : "HEAL-IOSTEST1")
         XCTAssertTrue(app.buttons["ask"].waitForExistence(timeout: 20))
 
         // Asking for help.
@@ -235,7 +215,47 @@ final class HealAllUITests: XCTestCase {
         snap("70-dark-large-text")
     }
 
+    /// With the bot check on, only people with a code can join in the app.
+    func test6JoinWithACodeWhenTheBotCheckIsOn() throws {
+        try XCTSkipUnless(try serverHas("/v1/public/signup"), "This server always asks for a code")
+        app.launchArguments = ["-apiBaseURL", "http://localhost:8001"]
+        start(signedOut: true)
+        try join(code: "HEAL-IOSTEST1") {
+            XCTAssertTrue(app.buttons["Join without a code on our website"].waitForExistence(timeout: 10))
+            snap("65-join-bot-check")
+        }
+        XCTAssertTrue(app.buttons["ask"].waitForExistence(timeout: 20))
+    }
+
     // MARK: Steps
+
+    /// Fills in the join form, then the code from the email.
+    private func join(code: String?, check: () -> Void = {}) throws {
+        XCTAssertTrue(app.buttons["Join"].waitForExistence(timeout: 20))
+        app.buttons["Join"].tap()
+        XCTAssertTrue(app.textFields["invite"].waitForExistence(timeout: 10))
+        check()
+        if let code {
+            type(code, into: app.textFields["invite"])
+        } else {
+            XCTAssertTrue(text(containing: "You don't need a code").waitForExistence(timeout: 10))
+        }
+        let now = Int(Date.now.timeIntervalSince1970)
+        let email = "new\(now)@example.com"
+        type("Kabir Sen", into: app.textFields["Full name"])
+        type(email, into: app.textFields["Email"])
+        type("9\(String(now).suffix(9))", into: app.textFields["Mobile number"])
+        scroll(to: app.buttons["city-row"])
+        pickCity("Kolkata")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Age'")).firstMatch.tap()
+        app.buttons["25-34"].tap()
+        scroll(to: app.switches["agree"])
+        flip(app.switches["agree"])
+        snap(code == nil ? "60-join-without-a-code" : "60-join")
+        scroll(to: app.buttons["Join HealAll"])
+        app.buttons["Join HealAll"].tap()
+        try enterCode(for: email)
+    }
 
     /// The count goes once they've been seen.
     private func readAnnouncements() {
