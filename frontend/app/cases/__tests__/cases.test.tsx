@@ -152,6 +152,26 @@ describe("CasesPage", () => {
     expect(api.listCases).toHaveBeenLastCalledWith("t2", 1, 20);
   });
 
+  it("waits for the renewed first page before it offers more", async () => {
+    let finishFirst: (p: unknown) => void = () => {};
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockResolvedValueOnce(page([item("2")], 2, true))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValueOnce(page([item("2")], 2, true));
+    render(<CasesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+    await screen.findByText("Case 2");
+    await act(async () => useAuthStore.getState().setSession("t2", ME));
+
+    const more = screen.getByRole("button", { name: /loading/i }) as HTMLButtonElement;
+    expect(more.disabled).toBe(true);
+    await act(async () => finishFirst(page([item("1")], 1, true)));
+    fireEvent.click(screen.getByRole("button", { name: /show more/i }));
+    await screen.findByText("Case 2");
+    expect(api.listCases).toHaveBeenLastCalledWith("t2", 2, 20);
+  });
+
   it("never shows one account's cases to the next, nor after signing out", async () => {
     let finishOld: (p: unknown) => void = () => {};
     api.listCases

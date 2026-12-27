@@ -125,6 +125,17 @@ class CloseCaseRequest(BaseModel):
     resolution_type: CaseResolutionType
     impact_story: str | None = Field(None, max_length=5000)
     impact_consent: bool = False
+    closure_requested_at: datetime | None = Field(
+        None, description="When confirming a request to close: that request's time. 409 if it's no longer waiting."
+    )
+
+
+class ReopenCaseRequest(BaseModel):
+    """Optional payload for reopening a case."""
+
+    closure_requested_at: datetime | None = Field(
+        None, description="When turning down a request to close: that request's time. 409 if it's no longer waiting."
+    )
 
 
 class CaseClosureResponse(BaseModel):

@@ -1,5 +1,6 @@
 """Integration tests for the case lifecycle endpoints."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -416,7 +417,7 @@ async def test_closing_reason_reaches_who_decides_not_the_whole_team(
     assert await reason_for(seeker_headers) == written
     assert await reason_for(helper_headers) is None
 
-    # A case read just before its request was replaced doesn't get the new one's reason.
+    # A case read just before its request was replaced keeps the reason that goes with it.
     await db_session.refresh(case)
     await db_session.refresh(admin)
     db_session.expunge(case)
@@ -427,7 +428,114 @@ async def test_closing_reason_reaches_who_decides_not_the_whole_team(
     assert await reason_for(other_user_headers) is None
     await ask("My cousin is helping me now.")
     assert (await reason_for(other_user_headers))["remarks"] == "My cousin is helping me now."
-    assert await case_service.pending_closure_request(db_session, case, admin) is None
+    earlier = await case_service.pending_closure_request(db_session, case, admin)
+    assert earlier.remarks == "The helper made me uncomfortable."
+
+
+@pytest.mark.asyncio
+async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    other_user_headers: dict[str, str],
+):
+    """Staff confirm or turn down the request they were shown, never one that came after it."""
+    from sqlalchemy import select
+
+    from app.models.user import User as UserModel
+
+    _post, case = await _seed_case(db_session, await _get_seeker_user_id(db_session))
+    admin = (await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000003"))).scalar_one()
+    admin.roles = [*admin.roles, "admin"]
+    await db_session.commit()
+    url = f"/v1/cases/{case.id}"
+
+    async def ask(remarks: str) -> str:
+        payload = {"resolution_type": "resolved", "closure_remarks": remarks}
+        assert (await client.post(f"{url}/close", json=payload, headers=seeker_headers)).status_code == 200
+        return (await client.get(url, headers=other_user_headers)).json()["closure_requested_at"]
+
+    async def confirm(requested_at: str) -> int:
+        payload = {
+            "resolution_type": "resolved",
+            "closure_remarks": "Confirmed by phone.",
+            "closure_requested_at": requested_at,
+        }
+        return (await client.post(f"{url}/close", json=payload, headers=other_user_headers)).status_code
+
+    async def turn_down(requested_at: str) -> int:
+        payload = {"closure_requested_at": requested_at}
+        return (await client.post(f"{url}/reopen", json=payload, headers=other_user_headers)).status_code
+
+    first = await ask("All done, thank you.")
+    assert await turn_down(first) == 200
+    # Turned down already: there is nothing left to confirm.
+    assert await confirm(first) == 409
+
+    second = await ask("Something went wrong, please close.")
+    assert await confirm(first) == 409
+    assert await turn_down(first) == 409
+    assert (await client.get(url, headers=other_user_headers)).json()["status"] == "closure_requested"
+
+    assert await confirm(second) == 200
+    # Closed by now, so "Keep it open" from an old page must not open it again.
+    assert await turn_down(second) == 409
+
+
+@pytest.mark.asyncio
+async def test_second_request_to_close_waits_for_the_first(
+    engine,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+):
+    """Two requests at once: the later one is refused, so it can't overwrite the first."""
+    from app.core.exceptions import InvalidStateException
+    from app.models.user import User as UserModel
+    from app.services import case_service
+
+    seeker_id = await _get_seeker_user_id(db_session)
+    _post, case = await _seed_case(db_session, seeker_id)
+    await db_session.commit()
+
+    async def ask(db: AsyncSession, remarks: str) -> None:
+        author = await db.get(UserModel, seeker_id)
+        await case_service.close_case(db, case.id, author, "resolved", remarks, None, False)
+
+    async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+        await ask(first, "The first one.")
+        waiting = asyncio.create_task(ask(second, "The second one."))
+        await asyncio.sleep(0.3)
+        assert not waiting.done()
+        await first.commit()
+        with pytest.raises(InvalidStateException):
+            await waiting
+
+
+@pytest.mark.asyncio
+async def test_verifier_who_decided_twice_can_open_the_case(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    other_user_headers: dict[str, str],
+):
+    """Asking for more info and then approving leaves two decisions by the same verifier."""
+    from sqlalchemy import select
+
+    from app.models.user import User as UserModel
+    from app.models.verification import Verification, VerificationDecision
+
+    post, case = await _seed_case(db_session, await _get_seeker_user_id(db_session))
+    verifier = (await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000003"))).scalar_one()
+    verifier.roles = [*verifier.roles, "case_verifier"]
+    for decision in (VerificationDecision.NEEDS_INFO, VerificationDecision.VERIFIED):
+        db_session.add(
+            Verification(post_id=post.id, verifier_id=verifier.id, decision=decision.value, remarks="Called")
+        )
+    await db_session.commit()
+
+    for path in ("", "/notes"):
+        response = await client.get(f"/v1/cases/{case.id}{path}", headers=other_user_headers)
+        assert response.status_code == 200, response.text
 
 
 @pytest.mark.asyncio

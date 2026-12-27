@@ -44,7 +44,8 @@ export default function CasesPage() {
 function CaseList({ token, user }: { token: string; user: UserInfo }) {
   // null until the first page has loaded.
   const [data, setData] = useState<Loaded | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  // Any page. One at a time, so "Show more" can't count on from a list that's being replaced.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ text: string; page: number } | null>(null);
 
   // Goes up with every fresh start. Answers to an older one are dropped.
@@ -52,11 +53,9 @@ function CaseList({ token, user }: { token: string; user: UserInfo }) {
 
   const loadPage = useCallback(
     async (page: number) => {
-      if (page === 1) {
-        round.current += 1;
-        setLoadingMore(false);
-      }
+      if (page === 1) round.current += 1;
       const mine = round.current;
+      setLoading(true);
       try {
         const res = await listCases(token, page, PER_PAGE);
         if (mine !== round.current) return;
@@ -71,6 +70,7 @@ function CaseList({ token, user }: { token: string; user: UserInfo }) {
         if (mine !== round.current) return;
         setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page });
       }
+      setLoading(false);
     },
     [token],
   );
@@ -80,18 +80,14 @@ function CaseList({ token, user }: { token: string; user: UserInfo }) {
     void loadPage(1);
   }, [loadPage]);
 
-  async function loadMore() {
-    if (!data?.hasNext || loadingMore) return;
-    const mine = round.current;
-    setLoadingMore(true);
-    await loadPage(data.page + 1);
-    if (mine === round.current) setLoadingMore(false);
+  function loadMore() {
+    if (data?.hasNext && !loading) void loadPage(data.page + 1);
   }
 
   function retry() {
     if (error && error.page > 1) {
       setError(null);
-      void loadMore();
+      loadMore();
     } else {
       refresh();
     }
@@ -143,8 +139,8 @@ function CaseList({ token, user }: { token: string; user: UserInfo }) {
           <button type="button" className="ghost btn-sm" onClick={retry}>Try again</button>
         </div>
       ) : data?.hasNext ? (
-        <button type="button" className="ghost cases-page__more" onClick={loadMore} disabled={loadingMore}>
-          {loadingMore ? "Loading…" : "Show more cases"}
+        <button type="button" className="ghost cases-page__more" onClick={loadMore} disabled={loading}>
+          {loading ? "Loading…" : "Show more cases"}
         </button>
       ) : null}
     </main>

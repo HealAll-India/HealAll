@@ -142,6 +142,7 @@ describe("CaseDetailPage", () => {
       detail({
         status: "closure_requested",
         closure_requested_by: "author",
+        closure_requested_at: "2026-12-27T10:00:00.123456Z",
         closure_request: { remarks: "My cousin helped me.", resolution_type: "withdrawn" },
       }),
     );
@@ -155,6 +156,30 @@ describe("CaseDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
     expect(await screen.findByText("Reopened")).toBeTruthy();
     expect(screen.getByText("The case stays open.")).toBeTruthy();
+    expect(api.reopenCase).toHaveBeenCalledWith("t", "k1", "2026-12-27T10:00:00.123456Z");
+  });
+
+  it("confirms the request to close it showed, and shows the case as it is when that one is gone", async () => {
+    signIn("s", "admin");
+    api.getCase.mockResolvedValue(
+      detail({
+        status: "closure_requested",
+        closure_requested_by: "author",
+        closure_requested_at: "2026-12-27T10:00:00.123456Z",
+        closure_request: { remarks: "All done.", resolution_type: "resolved" },
+      }),
+    );
+    api.closeCase.mockRejectedValue(new ApiError("This request to close was already answered or replaced.", 409));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: /close this case/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: /happened|why|reason|remarks/i }), { target: { value: "Confirmed by phone." } });
+    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
+    fireEvent.click(screen.getByRole("button", { name: /^close/i }));
+
+    expect(await screen.findByText(/already answered or replaced/i)).toBeTruthy();
+    expect(await screen.findByText("Reopened")).toBeTruthy();
+    expect(api.closeCase.mock.calls[0][2]).toMatchObject({ closure_requested_at: "2026-12-27T10:00:00.123456Z" });
   });
 
   it("lets staff join, and shows a closed case as finished", async () => {
@@ -212,6 +237,29 @@ describe("CaseDetailPage", () => {
 
     await act(async () => finishOld([]));
     expect(screen.getByText("Milk tomorrow.")).toBeTruthy();
+  });
+
+  it("frees the note form once the note is saved, and never lists it twice", async () => {
+    signIn("author");
+    let finishAdd: (saved: CaseNoteResponse) => void = () => {};
+    api.addCaseNote.mockImplementationOnce(() => new Promise((resolve) => { finishAdd = resolve; }));
+    api.listCaseNotes
+      .mockRejectedValueOnce(new ApiError("nope", 500))
+      .mockResolvedValueOnce([note("n2", "Milk tomorrow.")])
+      .mockImplementation(() => new Promise(() => {}));
+    render(<CaseDetailPage />);
+    await loaded();
+    const field = screen.getByLabelText("Add a note") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Milk tomorrow." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    // Loaded again while the note is on its way, so the list has it before the answer does.
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await screen.findByRole("list", { name: /notes/i });
+
+    await act(async () => finishAdd(note("n2", "Milk tomorrow.")));
+    expect(await screen.findByText("Note added.")).toBeTruthy();
+    expect(field.value).toBe("");
+    expect(within(screen.getByRole("list", { name: /notes/i })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("tells someone who isn't on the case so, without a pointless retry", async () => {

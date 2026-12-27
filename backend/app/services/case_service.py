@@ -28,11 +28,12 @@ def _has_any_role(user: User, roles: set[str]) -> bool:
     return any(role in roles for role in user.roles)
 
 
-async def _get_case_and_post(db: AsyncSession, case_id: UUID) -> tuple[Case, Post]:
-    result = await db.execute(
-        select(Case, Post).join(Post, Case.post_id == Post.id).where(Case.id == case_id, Post.deleted_at.is_(None))
-    )
-    row = result.one_or_none()
+async def _get_case_and_post(db: AsyncSession, case_id: UUID, *, lock: bool = False) -> tuple[Case, Post]:
+    """The case and its post. ``lock`` holds the case row, freshly read, until the transaction ends."""
+    query = select(Case, Post).join(Post, Case.post_id == Post.id).where(Case.id == case_id, Post.deleted_at.is_(None))
+    if lock:
+        query = query.with_for_update(of=Case).execution_options(populate_existing=True)
+    row = (await db.execute(query)).one_or_none()
 
     if not row:
         raise NotFoundException("Case not found")
@@ -61,10 +62,13 @@ async def _is_case_team_member(db: AsyncSession, case: Case, post: Post, user: U
         return True
 
     verifier_result = await db.execute(
-        select(Verification.id).where(
+        select(Verification.id)
+        .where(
             Verification.post_id == case.post_id,
             Verification.verifier_id == user.id,
         )
+        # One row per decision: asking for more info and approving later makes two.
+        .limit(1)
     )
     return verifier_result.scalar_one_or_none() is not None
 
@@ -199,20 +203,27 @@ async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) ->
     if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
         return None
 
+    # close_case gives both the same time, so this is the request ``case`` shows and no other.
     result = await db.execute(
-        select(CaseClosure)
-        .join(Case, Case.id == CaseClosure.case_id)
-        .where(
-            Case.id == case.id,
-            CaseClosure.closed_by == Case.closure_requested_by,
-            # Still the request ``case`` shows. Another may have replaced it since it was read.
-            Case.status == CaseStatus.CLOSURE_REQUESTED.value,
-            Case.closure_requested_at == case.closure_requested_at,
+        select(CaseClosure).where(
+            CaseClosure.case_id == case.id,
+            CaseClosure.closed_by == case.closure_requested_by,
+            CaseClosure.created_at == case.closure_requested_at,
         )
-        .order_by(CaseClosure.created_at.desc())
-        .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+def _check_still_pending(case: Case, requested_at: datetime | None) -> None:
+    """Refuse an answer to a request to close that was since answered or replaced.
+
+    ``requested_at`` is the ``closure_requested_at`` the answer is for, or None
+    when it isn't about a request.
+    """
+    if requested_at is None:
+        return
+    if case.status != CaseStatus.CLOSURE_REQUESTED.value or case.closure_requested_at != requested_at:
+        raise InvalidStateException("This request to close was already answered or replaced. Check the case again.")
 
 
 async def update_case_owner(
@@ -365,9 +376,13 @@ async def close_case(
     closure_remarks: str,
     impact_story: str | None,
     impact_consent: bool,
+    requested_at: datetime | None = None,
 ) -> tuple[Case, CaseClosure]:
-    """Create closure request or directly confirm closure (verifier/admin)."""
-    case, post = await _get_case_and_post(db, case_id)
+    """Create closure request or directly confirm closure (verifier/admin).
+
+    ``requested_at`` names the request being confirmed; see ``_check_still_pending``.
+    """
+    case, post = await _get_case_and_post(db, case_id, lock=True)
 
     can_confirm = _has_any_role(current_user, VERIFIER_ROLES)
     can_request = current_user.id == post.author_id or (case.owner_id and current_user.id == case.owner_id)
@@ -381,6 +396,10 @@ async def close_case(
     if not can_confirm and case.status == CaseStatus.CLOSURE_REQUESTED.value:
         raise InvalidStateException("Closure has already been requested")
 
+    if can_confirm:
+        _check_still_pending(case, requested_at)
+
+    now = datetime.now(UTC)
     closure = CaseClosure(
         case_id=case.id,
         closed_by=current_user.id,
@@ -389,20 +408,21 @@ async def close_case(
         remarks=closure_remarks,
         impact_story=impact_story,
         impact_consent=impact_consent,
+        created_at=now,
     )
     db.add(closure)
 
     if can_confirm:
         case.status = CaseStatus.CLOSED.value
-        case.closed_at = datetime.now(UTC)
+        case.closed_at = now
         if case.closure_requested_by is None:
             case.closure_requested_by = current_user.id
         if case.closure_requested_at is None:
-            case.closure_requested_at = datetime.now(UTC)
+            case.closure_requested_at = now
     else:
         case.status = CaseStatus.CLOSURE_REQUESTED.value
         case.closure_requested_by = current_user.id
-        case.closure_requested_at = datetime.now(UTC)
+        case.closure_requested_at = now
 
     await db.flush()
     await db.refresh(case)
@@ -411,12 +431,18 @@ async def close_case(
     return case, closure
 
 
-async def reopen_case(db: AsyncSession, case_id: UUID, current_user: User) -> Case:
-    """Reopen case by verifier/admin."""
+async def reopen_case(
+    db: AsyncSession, case_id: UUID, current_user: User, requested_at: datetime | None = None
+) -> Case:
+    """Reopen case by verifier/admin.
+
+    ``requested_at`` names the request being turned down; see ``_check_still_pending``.
+    """
     if not _has_any_role(current_user, VERIFIER_ROLES):
         raise ForbiddenException("Only verifier/admin can reopen cases")
 
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
+    _check_still_pending(case, requested_at)
 
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Only closed or closure requested cases can be reopened")

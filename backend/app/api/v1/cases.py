@@ -26,6 +26,7 @@ from app.schemas.case import (
     CasePostInfo,
     CaseResponse,
     CloseCaseRequest,
+    ReopenCaseRequest,
     UpdateCaseRequest,
 )
 from app.services import case_service, push_service
@@ -341,6 +342,7 @@ async def close_case(
         closure_remarks=payload.closure_remarks,
         impact_story=payload.impact_story,
         impact_consent=payload.impact_consent,
+        requested_at=payload.closure_requested_at,
     )
     try:
         await db.commit()
@@ -366,12 +368,14 @@ async def reopen_case(
     case_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    payload: ReopenCaseRequest | None = None,
 ) -> CaseResponse:
     """Reopen a case (verifier/admin/head_admin only)."""
     case = await case_service.reopen_case(
         db=db,
         case_id=case_id,
         current_user=current_user,
+        requested_at=payload.closure_requested_at if payload else None,
     )
 
     detail_case, post, helper_count = await case_service.get_case_detail(

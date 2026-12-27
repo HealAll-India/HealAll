@@ -89,6 +89,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       return true;
     } catch (err) {
       setResult({ success: null, error: errorText(err, failure) });
+      // Refused, not failed: the case has changed since this page read it.
+      if (err instanceof ApiError && [403, 404, 409].includes(err.status)) await load();
       return false;
     } finally {
       setBusy(false);
@@ -130,6 +132,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   if (!item) return loadNotice ?? <ListSkeleton count={2} label="Loading case" />;
 
   const access = caseAccess(item, viewer);
+  // An answer to a request to close names the one shown here, not one that replaced it since.
+  const askedAt = (item.status === "closure_requested" && item.closure_requested_at) || undefined;
 
   const offer = () =>
     act(
@@ -156,7 +160,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const reopen = () =>
     act(
       async () => {
-        setItem(await reopenCase(token, caseId));
+        setItem(await reopenCase(token, caseId, askedAt));
         setClosing(false);
         await load();
       },
@@ -167,7 +171,12 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const close = (outcome: CaseOutcome, remarks: string) =>
     act(
       async () => {
-        await closeCase(token, caseId, { closure_remarks: remarks, resolution_type: outcome, impact_consent: false });
+        await closeCase(token, caseId, {
+          closure_remarks: remarks,
+          resolution_type: outcome,
+          impact_consent: false,
+          closure_requested_at: access.closesDirectly ? askedAt : undefined,
+        });
         setClosing(false);
         await load();
       },
@@ -180,9 +189,10 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       async () => {
         const note = await addCaseNote(token, caseId, { body });
         // The API lists notes newest first.
-        setNotes((prev) => prev && [note, ...prev]);
+        setNotes((prev) => prev && [note, ...prev.filter((n) => n.id !== note.id)]);
         // Brings the notes back after a failed load, and replaces one still on its way.
-        await load();
+        // Not awaited: the note is saved, so the form needn't wait.
+        void load();
       },
       "Note added.",
       "We couldn't add your note. Try again.",
