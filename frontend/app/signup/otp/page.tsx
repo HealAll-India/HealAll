@@ -9,6 +9,7 @@ import { ChevronLeft } from "lucide-react";
 import { signup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import { ageRanges } from "@/lib/constants";
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
@@ -17,6 +18,7 @@ import { TermsConsent } from "@/components/auth/terms-consent";
 export default function OtpSignupPage() {
   const router = useRouter();
   useAuthRedirect();
+  const { required: inviteRequired, recheck: recheckInvite } = useInviteRequired();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,11 +48,17 @@ export default function OtpSignupPage() {
     try {
       const rawPhone = formData.phone.trim().replace(/[\s\-().]/g, "");
       const normalizedPhone = rawPhone.startsWith("+91") ? rawPhone : `+91${rawPhone.replace(/^\+/, "")}`;
-      const response = await signup({ ...formData, phone: normalizedPhone });
+      const response = await signup({
+        ...formData,
+        phone: normalizedPhone,
+        invite_code: formData.invite_code?.trim() || undefined,
+      });
       setMessage(response.message);
       router.push(`/verify-otp?phone_or_email=${encodeURIComponent(formData.email)}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Signup failed");
+      const text = err instanceof ApiError ? err.message : "Signup failed";
+      setError(text);
+      if (/invite/i.test(text)) recheckInvite();
     } finally {
       setLoading(false);
     }
@@ -71,14 +79,14 @@ export default function OtpSignupPage() {
 
         <form className="auth-form auth-form--roomy" onSubmit={handleSubmit}>
           <label>
-            Invite code
+            {inviteRequired ? "Invite code" : "Invite code (optional)"}
             <input
               value={formData.invite_code}
               onChange={e => setFormData(prev => ({ ...prev, invite_code: e.target.value }))}
               placeholder="HEAL-XXXXXX"
               autoCapitalize="characters"
               autoComplete="off"
-              required
+              required={inviteRequired}
             />
           </label>
           <label>

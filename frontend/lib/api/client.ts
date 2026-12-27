@@ -314,6 +314,10 @@ export function apiPost<T>(path: string, options: RequestOptions = {}) {
   return request<T>("POST", path, options);
 }
 
+export function apiPut<T>(path: string, options: RequestOptions = {}) {
+  return request<T>("PUT", path, options);
+}
+
 export function apiPatch<T>(path: string, options: RequestOptions = {}) {
   return request<T>("PATCH", path, options);
 }
