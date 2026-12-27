@@ -79,6 +79,11 @@ struct AskView: View {
         ready.society = draft.society?.trimmed.nilIfEmpty
         do {
             let created = try await API.createPost(ready)
+            guard ready.isWhole(in: created) else {
+                _ = try? await API.deletePost(created.id)
+                error = "HealAll is being updated, so your request wasn't sent. Please try again in a few minutes."
+                return
+            }
             if submit {
                 // If only this step fails, the request is safe as a draft and
                 // its own screen offers to send it again.

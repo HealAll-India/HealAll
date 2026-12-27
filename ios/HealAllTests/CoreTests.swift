@@ -72,6 +72,25 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(sent.contains("society"))
     }
 
+    /// A server that drops the society or who it's for must not get to publish that request.
+    func testNoticesAnswersTheServerDropped() throws {
+        func saved(_ extra: String) throws -> PostDetail {
+            try APICoding.decoder.decode(PostDetail.self, from: Data(#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"t","description":"d","category":"urgent","urgency":"high","city":"Pune","status":"draft","author":{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"A","verification_level":1},"created_at":"2026-12-24T10:15:30Z","updated_at":"2026-12-24T10:15:30Z"\#(extra)}"#.utf8))
+        }
+        let older = try saved("")
+        let whole = try saved(#","society":"Lotus Court","for_someone_else":true"#)
+        var draft = PostDraft()
+        XCTAssertTrue(draft.isWhole(in: older))
+        draft.society = "Lotus Court"
+        XCTAssertFalse(draft.isWhole(in: older))
+        XCTAssertTrue(draft.isWhole(in: whole))
+        draft.society = nil
+        draft.onBehalfOf = "family"
+        XCTAssertFalse(draft.isWhole(in: older))
+        XCTAssertFalse(draft.isWhole(in: try saved(#","society":"Lotus Court","for_someone_else":false"#)))
+        XCTAssertTrue(draft.isWhole(in: whole))
+    }
+
     // MARK: Links
 
     func testAddressesInAnnouncementsBecomeLinks() {

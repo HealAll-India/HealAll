@@ -14,7 +14,13 @@ final class HealAllUITests: XCTestCase {
     override func tearDown() {
         guard let testRun, testRun.totalFailureCount > 0 else { return }
         snap("failed-\(name.filter { $0.isLetter || $0.isNumber })", audited: false)
-        print("SCREEN AT FAILURE\n\(app.debugDescription)")
+        print("SCREEN AT FAILURE\n\(outline(of: app))")
+    }
+
+    /// What was on screen, without the nameless boxes that hold it.
+    private func outline(of app: XCUIApplication) -> String {
+        app.debugDescription.split(separator: "\n").filter { !$0.contains(#/^\s*Other, 0x\w+, \{\{[^}]*\}, \{[^}]*\}\}$/#) }
+            .joined(separator: "\n")
     }
 
     // MARK: Tests, in the order they run
@@ -147,7 +153,7 @@ final class HealAllUITests: XCTestCase {
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0))
                 .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
         }
-        if !banner.waitForExistence(timeout: 10) { print("SCREEN AT FAILURE\n\(springboard.debugDescription)") }
+        if !banner.waitForExistence(timeout: 10) { print("SCREEN AT FAILURE\n\(outline(of: springboard))") }
         XCTAssertTrue(banner.exists, "The notification never arrived")
         snap("50-notification", of: XCUIScreen.main)
         banner.tap()
@@ -372,18 +378,28 @@ final class HealAllUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<20 where !(element.exists && element.isHittable) {
+        for _ in 0..<20 where !(element.exists && element.isHittable && !isBehindKeyboard(element, margin: 45)) {
             // A short drag, so nothing is scrolled past, that starts above the keyboard.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
         }
-        XCTAssertTrue(element.exists && element.isHittable, "Couldn't scroll to \(element)")
+        XCTAssertTrue(
+            element.exists && element.isHittable && !isBehindKeyboard(element), "Couldn't scroll to \(element)")
         // A tap while the list is still gliding only stops it, so wait until the element rests.
         var last = CGRect.null
         for _ in 0..<20 where element.frame != last {
             last = element.frame
             Thread.sleep(forTimeInterval: 0.25)
         }
+    }
+
+    /// `isHittable` says yes for something behind the keyboard, and a tap there types a letter instead.
+    /// The margin leaves room for the bar of suggestions above the keys.
+    private func isBehindKeyboard(_ element: XCUIElement, margin: CGFloat = 0) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists, element.frame.midY > keyboard.frame.minY - margin else { return false }
+        print("TEST KEYBOARD at \(keyboard.frame) covers \(element.identifier) at \(element.frame)")
+        return true
     }
 
     // MARK: Helpers
