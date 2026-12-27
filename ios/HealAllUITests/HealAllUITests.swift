@@ -305,6 +305,12 @@ final class HealAllUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
         }
         XCTAssertTrue(element.exists && element.isHittable, "Couldn't scroll to \(element)")
+        // A tap while the list is still gliding only stops it, so wait until the element rests.
+        var last = CGRect.null
+        for _ in 0..<20 where element.frame != last {
+            last = element.frame
+            Thread.sleep(forTimeInterval: 0.25)
+        }
     }
 
     // MARK: Helpers
