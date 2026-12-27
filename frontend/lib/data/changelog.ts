@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.14.0",
+    date: "2026-12-27",
+    title: "News from the HealAll team",
+    items: [
+      { tag: "feature", text: "A new Announcements page has news from the HealAll team. You can read it without signing in." },
+      { tag: "feature", text: "The megaphone in the top bar takes you there, and shows members how many they haven't read." }
+    ]
+  },
+  {
     version: "v0.13.0",
     date: "2026-12-27",
     title: "Join the community on WhatsApp",
