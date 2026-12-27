@@ -1,0 +1,71 @@
+/* ─────────────────────────────────────────────
+   Announcements — /announcements and its top bar button
+   Owned by components/announcements and components/layout/announcements-button.
+   ───────────────────────────────────────────── */
+
+.topbar__news {
+  position: relative;
+  display: grid; place-items: center; flex-shrink: 0;
+  width: var(--tap); height: var(--tap);
+  border-radius: var(--radius-full);
+  color: var(--text-2);
+}
+.topbar__news:hover { background: var(--surface-sunken); color: var(--text); }
+.topbar__news[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+.topbar__news-count {
+  position: absolute; top: 2px; right: 0;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  background: var(--danger);
+  font-size: 11px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+main.news-page { width: 100%; max-width: 720px; gap: 20px; }
+.news-list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.news-page__more { justify-self: center; }
+
+.news-card {
+  display: grid; gap: 12px; padding: 20px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--shadow-card);
+}
+.news-card--new { border-color: var(--primary-line); box-shadow: inset 4px 0 0 var(--primary), var(--shadow-card); }
+.news-card__head { display: flex; align-items: center; gap: 10px; }
+.news-card__mark { flex-shrink: 0; border-radius: 10px; }
+.news-card__from { display: grid; flex: 1; min-width: 0; line-height: var(--lh-snug); }
+.news-card__team { font-size: 15px; font-weight: var(--fw-semibold); }
+.news-card__when { font-size: var(--fs-meta); color: var(--text-subtle); }
+.news-card__tag {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  min-height: 26px; padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken); color: var(--text-2);
+  font-size: var(--fs-meta); font-weight: var(--fw-semibold);
+}
+.news-card__tag--new { background: var(--primary); color: var(--on-primary); }
+.news-card__title {
+  margin: 0;
+  font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.news-card__body { margin: 0; color: var(--text-2); line-height: var(--lh-relaxed); white-space: pre-line; overflow-wrap: anywhere; }
+.news-card__body a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.news-card__manage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.news-card__ask { flex-basis: 100%; font-size: var(--fs-small); font-weight: var(--fw-semibold); }
+
+.news-form {
+  display: grid; gap: 16px; padding: 20px;
+  border: 1px solid var(--primary-line); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--shadow-card);
+}
+.news-form__heading { margin: 0; font-size: var(--fs-h2); }
+.news-form__hint { margin: -8px 0 0; font-size: var(--fs-small); color: var(--text-2); }
+.news-form label.news-form__pin { display: flex; align-items: center; gap: 12px; min-height: var(--tap); }
+.news-form__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 640px) {
+  main.news-page { padding: 20px 16px; }
+  .news-page .page-header__actions, .news-page .page-header__actions button { width: 100%; }
+  .news-card, .news-form { padding: 16px; }
+  .news-card__title { font-size: 20px; }
+}
