@@ -183,6 +183,32 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
 
+  # A container-image function that gets no traffic for a few weeks goes
+  # inactive, and waking it means pulling the image again; that is how the
+  # API broke in November 2026. One invocation a day keeps it active.
+  # Scheduled rules are free, and 30 invocations a month are well inside the
+  # Lambda free tier. The adapter posts the event to /events, which answers
+  # 404; only the invocation matters.
+  KeepAliveRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub healall-api-${Environment}-keepalive
+      Description: Invokes the API once a day so it never goes inactive.
+      ScheduleExpression: rate(1 day)
+      State: ENABLED
+      Targets:
+        - Id: api
+          Arn: !GetAtt ApiFunction.Arn
+          Input: '{"source": "healall.keepalive"}'
+
+  KeepAlivePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt KeepAliveRule.Arn
+
   ApiDomain:
     Type: AWS::ApiGatewayV2::DomainName
     Properties:
