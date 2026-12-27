@@ -72,10 +72,10 @@ final class CoreTests: XCTestCase {
 
     func testSignupModeWithAndWithoutTheBotCheck() throws {
         let open = Data(#"{"invite_required":false,"bot_check_site_key":"k"}"#.utf8)
-        let mode = try None.decode(SignupMode.self, from: open)
+        let mode = try APICoding.decoder.decode(SignupMode.self, from: open)
         XCTAssertFalse(mode.inviteRequired)
         XCTAssertEqual(mode.botCheckSiteKey, "k")
-        let older = try None.decode(SignupMode.self, from: Data(#"{"invite_required":true}"#.utf8))
+        let older = try APICoding.decoder.decode(SignupMode.self, from: Data(#"{"invite_required":true}"#.utf8))
         XCTAssertNil(older.botCheckSiteKey)
     }
 
