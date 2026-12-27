@@ -11,7 +11,7 @@ from app.core import cache
 from app.core.after_response import after_response
 from app.core.config import get_settings
 from app.core.exceptions import DuplicateException, UnauthenticatedException
-from app.core.limiter import limiter
+from app.core.limiter import client_ip, limiter
 from app.db.session import get_db
 from app.schemas.auth import (
     GoogleLoginRequest,
@@ -99,7 +99,9 @@ async def google_signup(
     created_user = False
     if user is None:
         # First, so a phone number can't be probed without being allowed to join.
-        await signup_service.check_may_sign_up(db, signup_data.invite_code)
+        await signup_service.check_may_sign_up(
+            db, signup_data.invite_code, signup_data.bot_check_token, client_ip(request)
+        )
         if await google_auth_service.get_user_by_phone(db, signup_data.phone):
             raise DuplicateException("Phone number already registered")
         if signup_data.invite_code:

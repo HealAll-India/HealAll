@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import httpx
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
@@ -15,7 +16,7 @@ from app.models.invite import InviteCode
 from app.models.post import Post, PostStatus
 from app.models.signup import SignupModeChange
 from app.models.user import User
-from app.services import google_auth_service, notification_service
+from app.services import bot_check, google_auth_service, notification_service
 
 _counter = iter(range(1000, 9999))
 
@@ -101,7 +102,7 @@ def mail(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
 
 @pytest.mark.parametrize("code", [{}, {"invite_code": ""}, {"invite_code": "  "}, {"invite_code": None}])
 async def test_a_code_is_needed_until_sign_up_is_opened(client, db_session, mail, code):
-    assert (await client.get("/v1/public/signup")).json() == {"invite_required": True}
+    assert (await client.get("/v1/public/signup")).json() == {"invite_required": True, "bot_check_site_key": None}
     resp = await client.post("/v1/auth/signup", json=_form(**code))
     assert resp.status_code == 422
     assert "invite code" in resp.json()["error"]["message"]
@@ -120,12 +121,12 @@ async def test_only_a_head_admin_can_change_it(client: AsyncClient, db_session: 
     assert (await client.get("/v1/admin/signup", headers=_auth(admin))).json()["invite_required"] is True
     for user in (member, admin):
         assert (await client.put("/v1/admin/signup", json=opened, headers=_auth(user))).status_code == 403
-    assert (await client.get("/v1/public/signup")).json() == {"invite_required": True}
+    assert (await client.get("/v1/public/signup")).json() == {"invite_required": True, "bot_check_site_key": None}
 
     body = (await client.put("/v1/admin/signup", json=opened, headers=_auth(head))).json()
     assert body["invite_required"] is False
     assert body["changed_by"] == head.name
-    assert (await client.get("/v1/public/signup")).json() == {"invite_required": False}
+    assert (await client.get("/v1/public/signup")).json() == {"invite_required": False, "bot_check_site_key": None}
 
 
 async def test_it_can_be_closed_again_and_every_change_is_kept(client: AsyncClient, db_session: AsyncSession):
@@ -251,3 +252,50 @@ async def test_uninvited_members_cannot_approve_requests_until_id_verified(
     assert (await client.post(url, json=vote, headers=_auth(checked))).status_code == 201
     invited = await _member(db_session)
     assert (await client.post(url, json=vote, headers=_auth(invited))).status_code == 201
+
+
+@pytest.fixture
+def cloudflare(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Bot check on, with Cloudflare saying yes only to "good"."""
+    asked: list[str] = []
+
+    async def siteverify(token: str, visitor_ip: str | None) -> dict:
+        asked.append(token)
+        if token == "offline":
+            raise httpx.ConnectError("down")
+        return {"success": token == "good"}
+
+    monkeypatch.setattr(get_settings(), "TURNSTILE_SECRET_KEY", "test-secret")
+    monkeypatch.setattr(bot_check, "_siteverify", siteverify)
+    return asked
+
+
+async def test_without_a_code_the_bot_check_must_pass(client: AsyncClient, db_session: AsyncSession, cloudflare):
+    await _open(db_session)
+    mode = (await client.get("/v1/public/signup")).json()
+    assert mode == {"invite_required": False, "bot_check_site_key": get_settings().TURNSTILE_SITE_KEY}
+    for token in (None, "bad", "offline"):
+        resp = await client.post("/v1/auth/signup", json=_form(bot_check_token=token))
+        assert resp.status_code == 422
+        assert "you're a person" in resp.json()["error"]["message"]
+    assert await _count(db_session) == 0
+    assert (await client.post("/v1/auth/signup", json=_form(bot_check_token="good"))).status_code == 201
+
+
+async def test_a_code_skips_the_bot_check(client: AsyncClient, db_session: AsyncSession, cloudflare):
+    await _open(db_session)
+    invite = await _invite(db_session)
+    assert (await client.post("/v1/auth/signup", json=_form(invite_code=invite.code))).status_code == 201
+    assert cloudflare == []
+
+
+async def test_production_cannot_open_without_the_bot_check(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    head = await _member(db_session, ["head_admin"])
+    monkeypatch.setattr(get_settings(), "APP_ENV", "production")
+    opened = {"invite_required": False}
+    refused = await client.put("/v1/admin/signup", json=opened, headers=_auth(head))
+    assert refused.status_code == 409
+    monkeypatch.setattr(get_settings(), "TURNSTILE_SECRET_KEY", "test-secret")
+    assert (await client.put("/v1/admin/signup", json=opened, headers=_auth(head))).status_code == 200

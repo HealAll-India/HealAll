@@ -61,6 +61,8 @@ class SignupRequest(BaseModel):
     city: str = Field(..., min_length=2, max_length=100)
     age_range: Annotated[AgeRange, AfterValidator(reject_under_18)]
     invite_code: InviteCodeInput = None
+    # From the Turnstile widget; only needed without an invite code.
+    bot_check_token: str | None = Field(default=None, max_length=2048)
     roles: list[UserRole] = Field(..., min_length=1)
 
     @field_validator("roles")
@@ -164,6 +166,8 @@ class GoogleSignupRequest(BaseModel):
     """
 
     invite_code: InviteCodeInput = None
+    # From the Turnstile widget; only needed without an invite code.
+    bot_check_token: str | None = Field(default=None, max_length=2048)
     id_token: str = Field(..., min_length=10)
     # Server-issued single-use nonce echoed back from the Google ID token.
     # Optional during deploy skew; the route enforces it once present.

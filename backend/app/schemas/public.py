@@ -70,6 +70,8 @@ class PublicSignupMode(BaseModel):
     """Whether the sign-up form must ask for an invite code."""
 
     invite_required: bool
+    # Cloudflare Turnstile site key; None when no bot check is needed.
+    bot_check_site_key: str | None = None
 
 
 class LandingStatsResponse(BaseModel):

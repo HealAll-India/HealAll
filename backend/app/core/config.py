@@ -122,6 +122,12 @@ class Settings(BaseSettings):
     # day, sign-in codes included) and may need a moderator.
     OPEN_SIGNUP_DAILY_LIMIT: int = Field(default=50, ge=0)
 
+    # Cloudflare Turnstile, for sign-ups without an invite code. The site key is
+    # public. The check is off, and production sign-up can't be opened, until
+    # the secret is set.
+    TURNSTILE_SITE_KEY: str = "0x4AAAAAAHEADnfme9wOfkzS"
+    TURNSTILE_SECRET_KEY: str | None = None
+
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)
 

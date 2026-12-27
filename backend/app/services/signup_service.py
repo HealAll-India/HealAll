@@ -12,10 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.constants import UserRole
-from app.core.exceptions import ForbiddenException, RateLimitException, ValidationException
+from app.core.exceptions import (
+    ForbiddenException,
+    InvalidStateException,
+    RateLimitException,
+    ValidationException,
+)
 from app.models.signup import SignupModeChange
 from app.models.user import User
-from app.services import invite_service
+from app.services import bot_check, invite_service
 
 INVITE_REQUIRED = "HealAll is invite-only right now. Enter your invite code to join."
 DAY_IS_FULL = "A lot of people joined today, so new sign-ups are paused. Please try again tomorrow."
@@ -28,6 +33,7 @@ class SignupStatus:
     changed_by: str | None
     joined_last_24h: int
     daily_limit: int
+    bot_check_on: bool
 
 
 async def _latest_change(db: AsyncSession) -> SignupModeChange | None:
@@ -61,6 +67,7 @@ async def status(db: AsyncSession) -> SignupStatus:
         changed_by=name,
         joined_last_24h=await _joined_last_24h(db),
         daily_limit=get_settings().OPEN_SIGNUP_DAILY_LIMIT,
+        bot_check_on=bot_check.site_key() is not None,
     )
 
 
@@ -70,11 +77,15 @@ async def set_invite_required(db: AsyncSession, admin: User, required: bool) -> 
         raise ForbiddenException("Only a head admin can change who may sign up")
     if required == await invite_required(db):
         return
+    if not required and get_settings().APP_ENV == "production" and bot_check.site_key() is None:
+        raise InvalidStateException("Turn on the bot check before opening sign-up")
     db.add(SignupModeChange(invite_required=required, changed_by=admin.id, created_at=datetime.now(UTC)))
     await db.flush()
 
 
-async def check_may_sign_up(db: AsyncSession, invite_code: str | None) -> None:
+async def check_may_sign_up(
+    db: AsyncSession, invite_code: str | None, bot_check_token: str | None, visitor_ip: str | None
+) -> None:
     """Raise unless this sign-up may go ahead. Does not use the code.
 
     Call this before anything that depends on the email or phone number, so
@@ -85,5 +96,6 @@ async def check_may_sign_up(db: AsyncSession, invite_code: str | None) -> None:
         return
     if await invite_required(db):
         raise ValidationException(INVITE_REQUIRED)
+    await bot_check.require_person(bot_check_token, visitor_ip)
     if await _joined_last_24h(db) >= get_settings().OPEN_SIGNUP_DAILY_LIMIT:
         raise RateLimitException(DAY_IS_FULL)

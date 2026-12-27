@@ -48,3 +48,4 @@ class SignupModeResponse(BaseModel):
     changed_by: str | None
     joined_last_24h: int
     daily_limit: int
+    bot_check_on: bool

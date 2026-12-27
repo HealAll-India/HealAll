@@ -23,7 +23,7 @@ from app.schemas.public import (
     PublicPostDetail,
     PublicSignupMode,
 )
-from app.services import public_service, signup_service
+from app.services import bot_check, public_service, signup_service
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -46,7 +46,11 @@ async def get_signup_mode(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> PublicSignupMode:
     """Whether joining needs an invite code right now."""
-    return PublicSignupMode(invite_required=await signup_service.invite_required(db))
+    required = await signup_service.invite_required(db)
+    return PublicSignupMode(
+        invite_required=required,
+        bot_check_site_key=None if required else bot_check.site_key(),
+    )
 
 
 @router.get("/posts", response_model=PublicFeedResponse)

@@ -14,7 +14,7 @@ from app.core.exceptions import (
     NotFoundException,
     UnauthenticatedException,
 )
-from app.core.limiter import limiter
+from app.core.limiter import client_ip, limiter
 from app.core.security import create_access_token
 from app.db.session import get_db
 from app.models.user import User
@@ -98,7 +98,7 @@ async def signup(
     """
     # Check this first so the steps below can't be used without an invite to
     # probe which emails and phone numbers have accounts.
-    await signup_service.check_may_sign_up(db, signup_data.invite_code)
+    await signup_service.check_may_sign_up(db, signup_data.invite_code, signup_data.bot_check_token, client_ip(request))
     # Without an invite anyone can call this, so every answer below must look
     # the same whether or not the email or phone number has an account.
     without_invite = signup_data.invite_code is None
