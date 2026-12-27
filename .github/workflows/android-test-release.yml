@@ -50,7 +50,10 @@ jobs:
 
       - uses: actions/download-artifact@v5
         with:
-          name: healall-android-check
+          # "check" when the build used the throwaway key, "release" once the
+          # upload key is set up; either can be published as a test app.
+          pattern: healall-android-*
+          merge-multiple: true
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
           path: artifact
@@ -68,7 +71,7 @@ jobs:
           A test build of the HealAll Android app, for trying it before the Play Store release.
 
           - Download **$apk** below and open it on your phone. Android will warn that it comes from outside the Play Store; that is expected for a test build.
-          - It is signed with a temporary test key. Uninstall it before you install the Play Store version later, because that one can't update it.
+          - Uninstall it before you install the Play Store version later, because the Play Store version can't update it.
           - Joining HealAll needs an invite code from the HealAll team.
           - The app opens healallindia.com, so it always shows the latest version of the site.
 
