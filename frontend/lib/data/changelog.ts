@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.13.0",
+    date: "2026-12-27",
+    title: "Join the community on WhatsApp",
+    items: [
+      { tag: "feature", text: "A new Community page says what our WhatsApp group is for and how to stay safe there, with a button to ask to join." },
+      { tag: "feature", text: "The WhatsApp icon in the top bar, a card on the home page and links in the footer and the Me tab take you there." }
+    ]
+  },
+  {
     version: "v0.12.0",
     date: "2026-12-26",
     title: "HealAll is back, with more ways to stay safe",
