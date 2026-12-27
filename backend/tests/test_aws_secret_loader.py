@@ -1,4 +1,4 @@
-"""APP_SECRETS_ARN: settings come from one Secrets Manager secret on Lambda."""
+"""On Lambda, settings come from one JSON object in Parameter Store (or, before that, Secrets Manager)."""
 
 import json
 
@@ -61,6 +61,46 @@ def test_rejects_a_non_object_secret(monkeypatch, fake_boto3):
     fake_boto3["client"] = _FakeSecrets(json.dumps(["not", "an", "object"]))
     with pytest.raises(ValueError):
         config.load_aws_secret_into_env()
+
+
+class _FakeParameters:
+    def __init__(self, value):
+        self.value = value
+        self.calls = []
+
+    def get_parameter(self, Name, WithDecryption):  # noqa: N803 - boto3's argument names
+        self.calls.append((Name, WithDecryption))
+        return {"Parameter": {"Value": self.value}}
+
+
+def test_the_parameter_wins_over_the_old_secret(monkeypatch):
+    import boto3
+
+    monkeypatch.setenv("APP_SECRETS_PARAMETER", "/healall-api-prod/app")
+    monkeypatch.setenv("APP_SECRETS_ARN", "healall-api-prod/app")
+    monkeypatch.setenv("JWT_SECRET_KEY", "from-env")
+    # Set, then removed: monkeypatch also takes away what the loader puts there.
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    monkeypatch.delenv("RESEND_API_KEY")
+    fake = _FakeParameters(json.dumps({"RESEND_API_KEY": "re_123", "JWT_SECRET_KEY": "from-parameter"}))
+
+    def client(service, region_name=None):
+        assert service == "ssm", "the old secret must not be read any more"
+        return fake
+
+    monkeypatch.setattr(boto3, "client", client)
+    config.get_settings.cache_clear()
+    try:
+        settings = config.get_settings()
+    finally:
+        config.get_settings.cache_clear()
+    assert fake.calls == [("/healall-api-prod/app", True)]
+    assert (settings.RESEND_API_KEY, settings.JWT_SECRET_KEY) == ("re_123", "from-env")
+
+
+def test_no_parameter_reads_nothing(monkeypatch, fake_boto3):
+    monkeypatch.delenv("APP_SECRETS_PARAMETER", raising=False)
+    assert config.load_aws_parameter_into_env() is False
 
 
 def test_s3_client_uses_role_when_keys_are_empty(monkeypatch):

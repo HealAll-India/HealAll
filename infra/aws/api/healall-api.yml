@@ -28,7 +28,7 @@ Parameters:
     Description: MB. Lambda's CPU share grows with memory, so 1024 starts noticeably faster than 512.
   ThrottleRate:
     Type: Number
-    Default: 25
+    Default: 10
     Description: Steady requests per second across the API. Caps cost and database load under abuse.
   ThrottleBurst:
     Type: Number
@@ -45,8 +45,8 @@ Parameters:
   # DATABASE_URL, REDIS_URL, RESEND_API_KEY, MSG91_API_KEY, SENTRY_DSN,
   # GROQ_API_KEY, GEMINI_API_KEY, VAPID_PRIVATE_KEY, METRICS_TOKEN,
   # ORIGIN_VERIFY_SECRET) live in
-  # the Secrets Manager secret healall-api-<env>/app, created by the bootstrap
-  # stack and filled by put-secrets.sh. The function reads it at start-up, so
+  # one encrypted Parameter Store entry, /healall-api-<env>/app, which
+  # put-secrets.sh fills. The function reads it at start-up, so
   # they never appear in the stack's parameters or the function's settings.
   AllowedOrigins:
     Type: String
@@ -119,6 +119,9 @@ Resources:
         Variables:
           APP_ENV: production
           APP_DEBUG: "false"
+          APP_SECRETS_PARAMETER: !Sub /healall-api-${Environment}/app
+          # Only for the version before this one, which may still start while a
+          # deploy replaces it. Remove together with the old secret.
           APP_SECRETS_ARN: !Sub healall-api-${Environment}/app
           APP_ALLOWED_ORIGINS: !Ref AllowedOrigins
           APP_ALLOWED_ORIGIN_REGEX: !Ref AllowedOriginRegex

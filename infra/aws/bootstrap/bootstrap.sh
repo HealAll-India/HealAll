@@ -91,5 +91,5 @@ ROLE_ARN="$(aws cloudformation describe-stacks --region "${REGION}" --stack-name
 echo
 echo "Done. In GitHub, HealAll-India/HealAll > Settings > Secrets and variables > Actions:"
 echo "  Variables tab:  AWS_API_DEPLOY_ROLE_ARN = ${ROLE_ARN}"
-echo "  Secrets tab:    nothing needed; the API's secrets go in Secrets Manager (infra/aws/bootstrap/README.md)"
+echo "  Secrets tab:    nothing needed; the API's secrets go in Parameter Store (infra/aws/bootstrap/README.md)"
 echo "Every merge to main that touches the API then deploys it. To pause that, set the variable API_DEPLOY_ENABLED to false."

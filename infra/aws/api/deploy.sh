@@ -8,7 +8,7 @@
 #   * Docker with buildx running.
 #   * First run: cp infra/aws/api/.env.example infra/aws/api/.env.prod, fill it in,
 #     then ./infra/aws/api/put-secrets.sh. The function reads its secrets from
-#     Secrets Manager; this script only needs DATABASE_URL and the two app keys
+#     Parameter Store; this script only needs DATABASE_URL and the two app keys
 #     to run migrations.
 #
 # Usage:

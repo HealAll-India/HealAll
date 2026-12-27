@@ -195,16 +195,39 @@ class Settings(BaseSettings):
         return self
 
 
-def load_aws_secret_into_env() -> None:
-    """Copy the app's secrets from AWS Secrets Manager into the environment.
+def _fill_env(raw: str) -> None:
+    """Set each setting in a JSON object, unless the environment already has it."""
+    values = json.loads(raw)
+    if not isinstance(values, dict):
+        raise ValueError("The app's secrets must be a JSON object of setting names to values")
+    for name, value in values.items():
+        if value is None or value == "":
+            continue
+        os.environ.setdefault(str(name), str(value))
 
-    On Lambda, APP_SECRETS_ARN names one secret whose value is a JSON object
-    of setting names to values (APP_SECRET_KEY, DATABASE_URL, ...). Keeping
-    them there instead of in the function's environment means nobody who can
-    only read the function's configuration can read the secrets. Variables
-    already set in the environment win, so a local override still works.
-    Without APP_SECRETS_ARN this does nothing.
+
+def load_aws_parameter_into_env() -> bool:
+    """Copy the app's secrets from AWS Parameter Store into the environment.
+
+    On Lambda, APP_SECRETS_PARAMETER names one encrypted parameter whose value
+    is a JSON object of setting names to values (APP_SECRET_KEY, DATABASE_URL,
+    ...). Keeping them there instead of in the function's environment means
+    nobody who can only read the function's configuration can read the
+    secrets. Variables already set in the environment win, so a local override
+    still works. Without APP_SECRETS_PARAMETER this returns False.
     """
+    name = os.environ.get("APP_SECRETS_PARAMETER", "").strip()
+    if not name:
+        return False
+    import boto3  # only needed on AWS
+
+    client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION"))
+    _fill_env(client.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"])
+    return True
+
+
+def load_aws_secret_into_env() -> None:
+    """The same from Secrets Manager, where the secrets used to live (APP_SECRETS_ARN)."""
     secret_id = os.environ.get("APP_SECRETS_ARN", "").strip()
     if not secret_id:
         return
@@ -212,17 +235,12 @@ def load_aws_secret_into_env() -> None:
 
     client = boto3.client("secretsmanager", region_name=os.environ.get("AWS_REGION"))
     raw = client.get_secret_value(SecretId=secret_id)["SecretString"]
-    values = json.loads(raw)
-    if not isinstance(values, dict):
-        raise ValueError("APP_SECRETS_ARN must hold a JSON object of setting names to values")
-    for name, value in values.items():
-        if value is None or value == "":
-            continue
-        os.environ.setdefault(str(name), str(value))
+    _fill_env(raw)
 
 
 @lru_cache
 def get_settings() -> Settings:
     """Return cached application settings."""
-    load_aws_secret_into_env()
+    if not load_aws_parameter_into_env():
+        load_aws_secret_into_env()
     return Settings()

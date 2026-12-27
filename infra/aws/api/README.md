@@ -29,9 +29,9 @@ record at the `DnsTarget` it prints, with SSL/TLS on Full or Full (strict).
 
 ## Secrets and AWS access
 
-The function's secrets are one JSON secret in Secrets Manager,
-`healall-api-prod/app`, which the app reads once per cold start
-(`APP_SECRETS_ARN`). They are not stack parameters or Lambda environment
+The function's secrets are one JSON object in an encrypted Parameter Store
+entry, `/healall-api-prod/app`, which the app reads once per cold start
+(`APP_SECRETS_PARAMETER`). They are not stack parameters or Lambda environment
 variables, so anyone who can only view the function cannot read them. S3
 access comes from the function's role (policy `healall-api-prod-runtime` in
 the bootstrap stack), so there is no long-lived S3 key. Once this is live,
@@ -58,8 +58,25 @@ From then on the API answers 403 to requests without the header.
 At HealAll's traffic this is close to free: Lambda's always-free monthly
 allowance (1M requests, 400,000 GB-seconds) covers it, API Gateway HTTP APIs
 cost about $1 per million requests, and ECR keeps the last 5 images (a few
-cents). Switching off the default URL and the header check are free. The secret costs $0.40 a month plus $0.05 per 10,000 reads, one
-read per cold start. There is no hourly charge.
+cents). Switching off the default URL, the header check and the Parameter
+Store entry are free. There is no hourly charge.
+
+Keep the 5 images. `deploy.sh` pushes the new image before it migrates, so
+with a smaller number a few failed deploys in a row would delete the image the
+live function runs on.
+
+### Moving the secrets from Secrets Manager
+
+The old secret `healall-api-prod/app` costs $0.40 a month. With an admin login:
+
+1. Run `bootstrap.sh` again: it lets the function and the deploy read the new
+   entry.
+2. In the AWS console, create the Parameter Store entry `/healall-api-prod/app`
+   (tier Standard, type SecureString, the default key) with the old secret's
+   JSON as its value. Or fill `.env.prod` and run `put-secrets.sh`.
+3. Merge and let `api-deploy` run. It stops before touching the function if it
+   can't read the new entry.
+4. Once the API is healthy on the new entry, remove the old secret.
 
 ## Things that differ from a long-running server
 
