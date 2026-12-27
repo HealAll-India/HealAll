@@ -17,6 +17,7 @@ import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { ApiError } from "@/lib/api/client";
 import { presignProfilePhoto, putToPresignedUrl } from "@/lib/api/uploads";
 import { addSkill, getMyProfile, updateMyProfile, updatePrivacy } from "@/lib/api/users";
+import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { MyUserProfile } from "@/lib/types/api";
@@ -361,6 +362,9 @@ export default function ProfilePage() {
           <BlockedMembersCard token={token} />
 
           <nav className="card prof-links" aria-label="About HealAll">
+            {COMMUNITY_IS_OPEN ? (
+              <Link href="/community">Community on WhatsApp<ChevronRight size={18} aria-hidden="true" /></Link>
+            ) : null}
             <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>
             <Link href="/#community-guidelines">Community guidelines<ChevronRight size={18} aria-hidden="true" /></Link>
             <Link href="/privacy-policy">Privacy policy<ChevronRight size={18} aria-hidden="true" /></Link>
