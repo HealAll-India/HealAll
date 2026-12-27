@@ -5,7 +5,7 @@ on:
   push:
     branches: [test/announcements-e2e]
 permissions:
-  contents: read
+  contents: write # only to put the pictures on test/announcements-shots
 jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -23,6 +23,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://healall:changeme@localhost:5432/healall
       SENTRY_DSN: ""
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+      NEXT_PUBLIC_API_ORIGIN: http://localhost:8000
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
       - uses: actions/setup-python@v5
@@ -38,7 +39,9 @@ jobs:
       - run: npm init -y > /dev/null && npm i --silent playwright-core && sleep 3 && node run.mjs
         working-directory: e2e
       - if: failure()
-        run: tail -40 /tmp/api.log /tmp/web.log
+        run: tail -n 40 /tmp/web.log; grep HTTP/ /tmp/api.log | tail -n 40
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: e2e/shots, retention-days: 3, if-no-files-found: ignore }
+        run: |
+          git checkout -q --orphan shots && git rm -rqf . && cp e2e/shots/*.png . && git add ./*.png
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of made-up announcements"
+          git push -qf origin HEAD:refs/heads/test/announcements-shots

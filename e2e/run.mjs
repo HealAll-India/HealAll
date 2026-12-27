@@ -10,6 +10,7 @@ async function as(who, width, height, phone) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, locale: "en-IN", timezoneId: "Asia/Kolkata" });
   if (who) await context.addInitScript((p) => { if (!localStorage.getItem("healall-auth")) localStorage.setItem("healall-auth", JSON.stringify({ state: { accessToken: p.token, user: p.user }, version: 0 })); }, people[who]);
   const page = await context.newPage();
+  page.setDefaultTimeout(12000);
   page.on("pageerror", (e) => problems.push(`${who} ${width}: ${e.message}`));
   return page;
 }
