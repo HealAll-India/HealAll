@@ -52,6 +52,7 @@ final class HealAllUITests: XCTestCase {
         snap("14-announcements")
         back()
         XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
+        if text(containing: "Palm Grove Heights").exists { try filterBySociety() }
         card("O+ blood needed").tap()
         XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 10))
         snap("11-request")
@@ -185,15 +186,35 @@ final class HealAllUITests: XCTestCase {
         type("My uncle needs a lift at 7 AM, about 4 km, and back at noon.",
              into: app.textFields["details"].firstMatch, or: app.textViews["details"].firstMatch)
         snap("61-ask")
+        // Shown only when the server knows about them.
+        let who = app.buttons["who-for"]
+        let asksWho = who.waitForExistence(timeout: 3)
+        if asksWho {
+            scroll(to: who)
+            who.tap()
+            app.buttons["A parent or relative"].tap()
+            scroll(to: app.switches["who-consent"])
+            flip(app.switches["who-consent"])
+            snap("61b-who-for")
+        }
         scroll(to: app.buttons["city-row"])
         pickCity("Kolkata")
         scroll(to: app.textFields["pincode"])
         type("Near Sealdah station", into: app.textFields["landmark"])
         type("700014", into: app.textFields["pincode"])
+        if asksWho {
+            scroll(to: app.textFields["society"])
+            type("Banyan Residency", into: app.textFields["society"])
+            snap("62b-society")
+        }
         scroll(to: app.buttons["send-request"])
         snap("62-ask-where")
         app.buttons["send-request"].tap()
         XCTAssertTrue(text(containing: "Awaiting approval").waitForExistence(timeout: 15))
+        if asksWho {
+            XCTAssertTrue(text(containing: "Banyan Residency, Kolkata").exists)
+            XCTAssertTrue(text(containing: "For someone else (a parent or relative)").exists)
+        }
         snap("63-sent")
 
         // Deleting the account, from inside the app.
@@ -217,6 +238,26 @@ final class HealAllUITests: XCTestCase {
     }
 
     // MARK: Steps
+
+    /// City first, then a society in it, then back to everything.
+    private func filterBySociety() throws {
+        app.buttons["Filter"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'City'")).firstMatch.tap()
+        app.buttons["Pune, Maharashtra"].tap()
+        XCTAssertTrue(card("Help filling in a pension form").waitForNonExistence(timeout: 10))
+        app.buttons["Filter"].tap()
+        let society = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Society'")).firstMatch
+        XCTAssertTrue(society.waitForExistence(timeout: 10))
+        snap("10b-filter")
+        society.tap()
+        app.buttons["Palm Grove Heights (1)"].tap()
+        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
+        snap("10c-one-society")
+        app.buttons["Filter"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'City'")).firstMatch.tap()
+        app.buttons["All cities"].tap()
+        XCTAssertTrue(card("Help filling in a pension form").waitForExistence(timeout: 10))
+    }
 
     private func start(signedOut: Bool = false) {
         if signedOut { app.launchArguments.append("-resetSession") }

@@ -55,13 +55,15 @@ struct PostView: View {
         VStack(spacing: 14) {
             if post.status != "active" {
                 let status = StatusMeta.post(post.status)
-                Notice(title: status.label, text: status.detail, icon: status.icon, tint: status.tint)
+                let forChild = post.status == "submitted" && post.onBehalfOf == "child"
+                Notice(title: status.label, text: forChild ? "The HealAll team checks requests for a child." : status.detail, icon: status.icon, tint: status.tint)
             }
             if isMine(post) && post.isEditable { draftActions(post) }
             ErrorNotice(text: error)
             PostHeader(
                 title: post.title, text: post.description, category: post.category, urgency: post.urgency,
-                city: post.city, author: post.author, date: post.createdAt)
+                place: post.place, forSomeoneElse: post.forSomeoneElse == true,
+                who: post.onBehalfOf.map { OnBehalfMeta.of($0).label }, author: post.author, date: post.createdAt)
             PostLocation(post: post)
             if post.isOpen { thread(post) }
         }
@@ -156,6 +158,9 @@ struct PostView: View {
                     if post.isOpen {
                         Button("Track and close it", systemImage: "checkmark.seal") { router.push(.cases) }
                     }
+                    if post.society != nil {
+                        Button("Remove society", systemImage: "building.2") { Task { await removeSociety() } }
+                    }
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 } else {
                     let author = MemberRef(id: post.author.id, name: post.author.name, avatarUrl: nil)
@@ -225,6 +230,8 @@ struct PostView: View {
     }
 
     private func submit() async { await attempt { post = .loaded(try await API.submitPost(id)) } }
+
+    private func removeSociety() async { await attempt { post = .loaded(try await API.removeSociety(id)) } }
 
     private func delete() async {
         await attempt {

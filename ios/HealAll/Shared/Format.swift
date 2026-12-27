@@ -39,6 +39,11 @@ enum Format {
         return date.formatted(calendar.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
     }
 
+    /// "Palm Grove Heights, Pune, Maharashtra", or just the city.
+    static func place(society: String?, city: String) -> String {
+        society.map { "\($0), \(city)" } ?? city
+    }
+
     static func plural(_ count: Int, _ one: String, _ many: String? = nil) -> String {
         "\(count) \(count == 1 ? one : many ?? one + "s")"
     }

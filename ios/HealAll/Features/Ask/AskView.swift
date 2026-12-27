@@ -7,6 +7,7 @@ struct AskView: View {
     @State private var draft = PostDraft()
     @State private var error: String?
     @State private var discarding = false
+    @State private var societies: [SocietyList.Item]?
 
     private var problem: String? {
         if draft.title.trimmed.count < 5 { return "Add a title of at least 5 letters." }
@@ -14,6 +15,7 @@ struct AskView: View {
         if draft.city.isEmpty { return "Choose your city." }
         if draft.address.trimmed.count < 3 { return "Add a landmark nearby." }
         if draft.pincode.wholeMatch(of: #/[1-9]\d{5}/#) == nil { return "Add a 6-digit pincode." }
+        if draft.onBehalfOf != nil, !draft.onBehalfConsent { return "Confirm that they're OK with you asking." }
         return nil
     }
 
@@ -27,7 +29,9 @@ struct AskView: View {
                 PostFields(title: $draft.title, details: $draft.description, category: $draft.category,
                            urgency: $draft.urgency)
                 if needsCrisisNote { Section { CrisisNote() }.listRowInsets(EdgeInsets()) }
+                if societies != nil { WhoForSection(who: $draft.onBehalfOf, consent: $draft.onBehalfConsent) }
                 WhereSection(draft: $draft)
+                if let societies { SocietySection(society: $draft.society, known: societies) }
                 Section {
                     AsyncButton { await save(submit: true) } label: { Text("Send for approval") }
                         .buttonStyle(.healPrimary)
@@ -59,6 +63,10 @@ struct AskView: View {
             }
         }
         .interactiveDismissDisabled(draft != PostDraft())
+        .task(id: draft.city) {
+            // Stays nil on a server that would drop these answers.
+            if let found = try? await API.societies(in: draft.city.nilIfEmpty) { societies = found }
+        }
     }
 
     private func save(submit: Bool) async {
@@ -68,6 +76,7 @@ struct AskView: View {
         ready.title = draft.title.trimmed
         ready.description = draft.description.trimmed
         ready.address = draft.address.trimmed
+        ready.society = draft.society?.trimmed.nilIfEmpty
         do {
             let created = try await API.createPost(ready)
             if submit {

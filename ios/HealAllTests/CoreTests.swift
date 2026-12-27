@@ -45,6 +45,33 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(StateCities.match(city: "Cupertino", state: "CA"))
     }
 
+    func testPlaces() {
+        XCTAssertEqual(Format.place(society: "Lotus Court", city: "Pune"), "Lotus Court, Pune")
+        XCTAssertEqual(Format.place(society: nil, city: "Pune"), "Pune")
+    }
+
+    func testSocietySuggestions() {
+        let names = ["Palm Grove Heights", "Lotus Court"]
+        for typed in ["palm", "PalmGrove", "Palm Groove Hts"] {
+            XCTAssertEqual(SocietySection.suggestions(for: typed, from: names), ["Palm Grove Heights"], typed)
+        }
+        for typed in ["", "p", "Palm Grove Heights", "Rose Villas"] {
+            XCTAssertEqual(SocietySection.suggestions(for: typed, from: names), [], typed)
+        }
+    }
+
+    /// Requests from a server without societies still open, and one asked for
+    /// yourself sends nothing about anyone else.
+    func testOldServersAndPlainRequests() throws {
+        let old = Data(#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"t","description":"d","category":"urgent","urgency":"high","city":"Pune","status":"active","author":{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"A","verification_level":1},"created_at":"2026-12-24T10:15:30Z"}"#.utf8)
+        let post = try APICoding.decoder.decode(PostSummary.self, from: old)
+        XCTAssertEqual(post.place, "Pune")
+        XCTAssertNil(post.forSomeoneElse)
+        let sent = String(decoding: try APICoding.encoder.encode(PostDraft()), as: UTF8.self)
+        XCTAssertFalse(sent.contains("on_behalf_of"))
+        XCTAssertFalse(sent.contains("society"))
+    }
+
     // MARK: Links
 
     func testAddressesInAnnouncementsBecomeLinks() {
