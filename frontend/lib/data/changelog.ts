@@ -33,7 +33,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Redesigned invite and case pages for staff, matching the rest of the staff tools." },
       { tag: "fix", text: "The home page and the sign-up page no longer scroll sideways on phones." },
       { tag: "fix", text: "The map on the Ask form no longer slides over the top bar when you scroll." },
-      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." }
+      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." },
+      { tag: "fix", text: "A broken or old link now shows a friendly page with a way back, instead of a bare 404." }
     ]
   },
   {
