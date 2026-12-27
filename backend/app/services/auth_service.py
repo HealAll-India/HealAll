@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -77,12 +77,28 @@ async def create_user(db: AsyncSession, signup_data: SignupRequest) -> User:
     return user
 
 
+async def delete_old_codes(db: AsyncSession) -> None:
+    """Delete every code record the hourly request limit no longer needs.
+
+    Runs when anyone asks for a code, as no worker is deployed to do it on a
+    schedule. Rows another request is deleting are skipped, not waited for.
+    """
+    old = (
+        select(OTPAttempt.id)
+        .where(OTPAttempt.created_at < datetime.now(UTC) - timedelta(hours=1))
+        .with_for_update(skip_locked=True)
+    )
+    await db.execute(delete(OTPAttempt).where(OTPAttempt.id.in_(old)).execution_options(synchronize_session=False))
+
+
 async def create_otp(
     db: AsyncSession,
     phone_or_email: str,
     purpose: str = "signup",
 ) -> tuple[str, OTPAttempt]:
     """Create a new OTP for verification."""
+    await delete_old_codes(db)
+
     # Check rate limit
     one_hour_ago = datetime.now(UTC) - timedelta(hours=1)
     result = await db.execute(
@@ -141,10 +157,15 @@ async def verify_otp_code(
         raise ExpiredException("OTP has expired. Please request a new one.")
 
     # Reserve this guess atomically before checking it, so parallel requests
-    # cannot each read the same count and all slip under the limit.
+    # cannot each read the same count and all slip under the limit. A code
+    # another request used in the meantime no longer matches.
     reserved = await db.execute(
         update(OTPAttempt)
-        .where(OTPAttempt.id == otp_attempt.id, OTPAttempt.attempts < OTP_MAX_ATTEMPTS)
+        .where(
+            OTPAttempt.id == otp_attempt.id,
+            OTPAttempt.attempts < OTP_MAX_ATTEMPTS,
+            OTPAttempt.verified_at.is_(None),
+        )
         .values(attempts=OTPAttempt.attempts + 1)
         .returning(OTPAttempt.attempts)
         .execution_options(synchronize_session=False)
@@ -159,9 +180,15 @@ async def verify_otp_code(
         # the error response; get_db would otherwise roll it back.
         raise InvalidOTPException(f"Invalid OTP. {OTP_MAX_ATTEMPTS - attempts_used} attempts remaining.")
 
-    # Mark as verified
-    otp_attempt.verified_at = datetime.now(UTC)
-    await db.flush()
+    # The privacy policy says codes are deleted after use. The row stays for up
+    # to an hour without its code, so using one doesn't reset the hourly limit.
+    # Older unused codes for the same address go too: they must not still work.
+    await db.execute(
+        update(OTPAttempt)
+        .where(OTPAttempt.phone_or_email == phone_or_email, OTPAttempt.verified_at.is_(None))
+        .values(otp_hash="", verified_at=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
+    )
     await db.refresh(otp_attempt)
 
     return otp_attempt
