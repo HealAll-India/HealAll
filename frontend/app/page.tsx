@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
+import { HomeFilm } from "@/components/landing/home-film";
 import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
@@ -142,6 +143,8 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <HomeFilm />
 
       {/* ── Community Guidelines ── */}
       <section id="community-guidelines" className="hsec">
