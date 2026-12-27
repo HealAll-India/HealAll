@@ -117,6 +117,13 @@ class Settings(BaseSettings):
     # Gateway directly. Unset (local dev, Railway): no check.
     ORIGIN_VERIFY_SECRET: str | None = None
 
+    # Sign-in for app store reviewers, who can't read the account's inbox. A
+    # code requested for this one address is always REVIEW_LOGIN_CODE instead
+    # of a random one. Off unless both are set; set them only while an app is
+    # in review. See auth_service.review_code_for for its limits.
+    REVIEW_LOGIN_EMAIL: str | None = None
+    REVIEW_LOGIN_CODE: str | None = Field(default=None, pattern=r"^\d{6}$")
+
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)
 

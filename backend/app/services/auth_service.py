@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.constants import OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS, VerificationLevel
+from app.core.constants import OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS, UserRole, VerificationLevel
 from app.core.exceptions import (
     DuplicateException,
     ExpiredException,
@@ -76,12 +76,30 @@ async def create_user(db: AsyncSession, signup_data: SignupRequest) -> User:
     return user
 
 
+def review_code_for(user: User) -> str | None:
+    """The fixed sign-in code for the app store reviewers' account, or None.
+
+    Only for the one address in REVIEW_LOGIN_EMAIL, and never for an account
+    with a staff role. The code goes through the same one-time record as any
+    other, so it expires, allows OTP_MAX_ATTEMPTS guesses, and can be asked for
+    five times an hour: at most 25 guesses an hour against a million codes.
+    """
+    if not settings.REVIEW_LOGIN_EMAIL or not settings.REVIEW_LOGIN_CODE:
+        return None
+    if user.email.lower() != settings.REVIEW_LOGIN_EMAIL.strip().lower():
+        return None
+    if not set(user.roles) <= {UserRole.HELPER.value, UserRole.HELP_SEEKER.value}:
+        return None
+    return settings.REVIEW_LOGIN_CODE
+
+
 async def create_otp(
     db: AsyncSession,
     phone_or_email: str,
     purpose: str = "signup",
+    code: str | None = None,
 ) -> tuple[str, OTPAttempt]:
-    """Create a new OTP for verification."""
+    """Create a new OTP for verification: random, unless ``code`` fixes it."""
     # Check rate limit
     one_hour_ago = datetime.now(UTC) - timedelta(hours=1)
     result = await db.execute(
@@ -96,7 +114,7 @@ async def create_otp(
         raise RateLimitException("Too many OTP requests. Please try again in an hour.")
 
     # Generate OTP
-    otp_plain = generate_otp()
+    otp_plain = code or generate_otp()
     otp_hashed = hash_otp(otp_plain)
 
     # Create OTP attempt

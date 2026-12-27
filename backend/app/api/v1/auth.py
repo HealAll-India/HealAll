@@ -229,7 +229,8 @@ async def resend_otp(
         user = None
 
     if user is not None:
-        otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login")
+        code = auth_service.review_code_for(user) if medium == "email" else None
+        otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login", code=code)
         await db.commit()
         sender = notification_service.send_otp_sms if medium == "phone" else notification_service.send_otp_email
         await after_response(background_tasks, sender, resend_data.phone_or_email, otp, "login")
