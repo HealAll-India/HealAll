@@ -8,6 +8,8 @@ and a Case is created automatically (mirroring `verification_service`).
 Guards:
 - Voter cannot be the author.
 - Voter must have verification_level >= 1.
+- Voter who joined without an invite must be ID-verified, or three throwaway
+  accounts could approve their own request.
 - One vote per user per post (DB UNIQUE constraint).
 - Post must be in SUBMITTED status.
 - Post row is SELECT ... FOR UPDATE locked before threshold transition to
@@ -23,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.constants import VerificationLevel
 from app.core.exceptions import (
     ForbiddenException,
     InvalidStateException,
@@ -33,6 +36,14 @@ from app.models.post import Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User
 
 PENDING_STATUS = PostStatus.SUBMITTED.value
+
+
+def ensure_can_vote(user: User) -> None:
+    """Raise unless this member may help decide which requests go live."""
+    if user.verification_level < VerificationLevel.PHONE_EMAIL_VERIFIED:
+        raise ForbiddenException("Only verified members (L1+) can vote on community verification")
+    if user.joined_without_invite and user.verification_level < VerificationLevel.ID_VERIFIED:
+        raise ForbiddenException("You can help check requests once your ID is verified")
 
 
 async def list_pending_for_user(
@@ -117,8 +128,7 @@ async def cast_vote(
     transaction; this serialises concurrent APPROVE votes so the threshold
     transition (status -> ACTIVE + Case creation) runs at most once.
     """
-    if voter.verification_level < 1:
-        raise ForbiddenException("Only verified members (L1+) can vote on community verification")
+    ensure_can_vote(voter)
 
     # Lock the post row for the rest of this transaction — concurrent voters
     # will queue behind us, so only one of them can cross the threshold.

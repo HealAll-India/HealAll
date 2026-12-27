@@ -91,3 +91,6 @@ label.auth-check--consent a { font-weight: 600; }
 
 /* Long button labels wrap inside the card instead of widening it on small phones. */
 .auth-card .btn-block { white-space: normal; text-align: center; }
+
+/* Cloudflare's bot check on open sign-up; keeps its height so the form doesn't jump. */
+.bot-check { min-height: 65px; }

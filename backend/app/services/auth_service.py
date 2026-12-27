@@ -67,6 +67,7 @@ async def create_user(db: AsyncSession, signup_data: SignupRequest) -> User:
         age_range=signup_data.age_range.value,
         roles=[role.value for role in signup_data.roles],
         verification_level=VerificationLevel.UNVERIFIED,
+        joined_without_invite=signup_data.invite_code is None,
     )
 
     db.add(user)
