@@ -142,6 +142,15 @@ struct AboutView: View {
     var body: some View {
         List {
             Section("In an emergency") { CrisisNote().listRowInsets(EdgeInsets()) }
+            if AppConfig.communityIsOpen {
+                Section {
+                    Button { page = WebPage(url: AppConfig.page("community")) } label: {
+                        Label { Text("Community on WhatsApp") } icon: { Image("WhatsApp").accessibilityHidden(true) }
+                    }
+                } footer: {
+                    Text("Others in the group will see your phone number.")
+                }
+            }
             Section("Rules") {
                 link("Community guidelines", "community-guidelines.pdf")
                 link("Terms", "terms")
