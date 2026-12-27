@@ -35,6 +35,8 @@ struct SignupRequest: Encodable {
 
 struct SignupResponse: Decodable { let message: String }
 
+struct SignupMode: Decodable { let inviteRequired: Bool }
+
 struct VerifyOTPResponse: Decodable {
     let verified: Bool
     let message: String

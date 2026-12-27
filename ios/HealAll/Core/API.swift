@@ -17,6 +17,12 @@ enum API {
         return StoredSession(accessToken: answer.accessToken, refreshToken: refresh, user: answer.user)
     }
 
+    /// Whether joining needs an invite code right now.
+    static func inviteRequired() async throws -> Bool {
+        let mode: SignupMode = try await client.get("/v1/public/signup", signedIn: false)
+        return mode.inviteRequired
+    }
+
     static func signUp(_ form: SignupRequest) async throws {
         let _: SignupResponse = try await client.post("/v1/auth/signup", body: form, signedIn: false)
     }
