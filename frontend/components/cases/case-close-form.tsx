@@ -26,16 +26,18 @@ interface Props {
   part: CasePart;
   /** Staff close at once; everyone else asks a verifier to. */
   closesDirectly: boolean;
-  onSubmit: (outcome: CaseOutcome, remarks: string) => Promise<boolean>;
+  /** Kept by the page, so the words outlive the form when the case changes under it. */
+  remarks: string;
+  onRemarks: (remarks: string) => void;
+  onSubmit: (outcome: CaseOutcome) => Promise<boolean>;
   onCancel: () => void;
 }
 
 /** How a case ended, in the closer's words. */
-export function CaseCloseForm({ part, closesDirectly, onSubmit, onCancel }: Props) {
+export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubmit, onCancel }: Props) {
   const remarksId = useId();
   const hintId = useId();
   const [outcome, setOutcome] = useState<CaseOutcome>("resolved");
-  const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
   const text = remarks.trim();
 
@@ -46,7 +48,7 @@ export function CaseCloseForm({ part, closesDirectly, onSubmit, onCancel }: Prop
     event.preventDefault();
     if (text.length < MIN_LENGTH || busy) return;
     setBusy(true);
-    const ok = await onSubmit(outcome, text);
+    const ok = await onSubmit(outcome);
     // On success the page swaps this form out.
     if (!ok) setBusy(false);
   }
@@ -82,7 +84,7 @@ export function CaseCloseForm({ part, closesDirectly, onSubmit, onCancel }: Prop
           maxLength={MAX_LENGTH}
           value={remarks}
           aria-describedby={hintId}
-          onChange={(e) => setRemarks(e.target.value)}
+          onChange={(e) => onRemarks(e.target.value)}
         />
         <p id={hintId} className="case-section__hint">
           A sentence is enough, at least {MIN_LENGTH} characters.{" "}

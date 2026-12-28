@@ -89,6 +89,7 @@ describe("CasesPage", () => {
     showMore();
     await screen.findByText("Case 45");
     expect(shown()).toEqual(upTo(45));
+    expect(screen.getByRole("status").textContent).toBe("Showing 45 cases");
     expect(api.listCases.mock.calls.map((c) => c.slice(1))).toEqual([[1, 20], [1, 40], [1, 60]]);
     expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
   });
@@ -107,6 +108,26 @@ describe("CasesPage", () => {
     await screen.findByText(`Case ${before}`);
     expect(shown()).toEqual(now);
     expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
+  });
+
+  it("keeps the focus on the button, and asks only once, while more are on their way", async () => {
+    let finish: (p: unknown) => void = () => {};
+    api.listCases
+      .mockResolvedValueOnce(page([item("1")], true))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    render(<CasesPage />);
+    await screen.findByText("Case 1");
+    const more = screen.getByRole("button", { name: /show more/i }) as HTMLButtonElement;
+    more.focus();
+    fireEvent.click(more);
+    // A disabled button would lose the focus in a browser.
+    expect(more.disabled).toBe(false);
+    expect(more.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(more);
+    expect(api.listCases).toHaveBeenCalledTimes(2);
+    await act(async () => finish(page([item("1"), item("2")], true)));
+    expect(document.activeElement).toBe(more);
+    expect(more.textContent).toBe("Show more cases");
   });
 
   it("says so when there are more than the API gives at once", async () => {

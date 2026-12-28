@@ -47,6 +47,11 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 
+/** Focuses what just appeared. Kept outside, so that a re-render doesn't call it again and take the focus back. */
+function focusOnce(el: HTMLElement | null) {
+  el?.focus();
+}
+
 function CaseView({ caseId, token, viewer }: { caseId: string; token: string; viewer: UserInfo }) {
   const [item, setItem] = useState<CaseResponse | null>(null);
   // undefined = still loading, null = failed to load, [] = none yet.
@@ -57,6 +62,9 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const [busy, setBusy] = useState(false);
   // The state of the case that the close form was opened on, while it's open.
   const [closingOn, setClosingOn] = useState<string | null>(null);
+  const [remarks, setRemarks] = useState("");
+  // What was in a close form that went away because the case changed.
+  const [unsent, setUnsent] = useState("");
   const [left, setLeft] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
@@ -83,10 +91,17 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
   const loadNotes = useCallback(async () => {
     const mine = ++latestNotes.current;
-    // Trying again after a failure is loading, not failed. Notes on screen stay there.
+    // Trying again after a failure is loading, not failed. Notes on screen stay there, unless this
+    // person may no longer read them.
     setNotes((prev) => prev ?? undefined);
-    const list = await listCaseNotes(token, caseId).catch(() => null);
-    if (mine === latestNotes.current) setNotes(list);
+    let list: CaseNoteResponse[] | null = null;
+    let refused = false;
+    try {
+      list = await listCaseNotes(token, caseId);
+    } catch (err) {
+      refused = err instanceof ApiError && [403, 404].includes(err.status);
+    }
+    if (mine === latestNotes.current) setNotes((prev) => list ?? (refused ? null : prev ?? null));
   }, [token, caseId]);
 
   /** Reads both again, but only waits for the case: slow notes mustn't hold it up. */
@@ -126,7 +141,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   if (noAccess && left) {
     // Focused, so a screen reader says what happened: the button they pressed is gone.
     return (
-      <div tabIndex={-1} ref={(el) => el?.focus()}>
+      <div tabIndex={-1} ref={focusOnce}>
         <EmptyState
           Icon={HandHelping}
           title="You've stopped helping on this case"
@@ -169,6 +184,18 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   // goes, so an answer to one request to close can't be sent as the answer to another.
   const caseState = `${item.status} ${askedAt ?? ""}`;
   const closing = closingOn === caseState;
+  if (closingOn !== null && !closing) {
+    // For good, so the form can't come back by itself. The words stay, in case they're still needed.
+    setClosingOn(null);
+    setRemarks("");
+    // After a lost reply, what they wrote may be the very reason shown.
+    if (remarks.trim() && remarks.trim() !== item.closure_request?.remarks) setUnsent(remarks.trim());
+  }
+
+  function stopClosing() {
+    setClosingOn(null);
+    setRemarks("");
+  }
 
   const offer = () =>
     act(
@@ -197,23 +224,24 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         setItem(await reopenCase(token, caseId, askedAt));
-        setClosingOn(null);
+        stopClosing();
         await load();
       },
       item.status === "closed" ? "The case is open again." : "The case stays open.",
       "We couldn't reopen this case. Try again.",
     );
 
-  const close = (outcome: CaseOutcome, remarks: string) =>
+  const close = (outcome: CaseOutcome) =>
     act(
       async () => {
         await closeCase(token, caseId, {
-          closure_remarks: remarks,
+          closure_remarks: remarks.trim(),
           resolution_type: outcome,
           impact_consent: false,
           closure_requested_at: access.closesDirectly ? askedAt : undefined,
         });
-        setClosingOn(null);
+        stopClosing();
+        setUnsent("");
         await load();
       },
       access.closesDirectly ? "The case is closed." : "Sent. A verifier will confirm it.",
@@ -270,6 +298,15 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <CaseNotes notes={notes} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 
+      {unsent ? (
+        <section className="notice notice--warning case-closure" role="alert">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>The case has changed since you wrote this. Here it is, in case you still need it.</p>
+          <blockquote className="case-closure__reason">{unsent}</blockquote>
+          <button type="button" className="ghost btn-sm" onClick={() => setUnsent("")}>Discard</button>
+        </section>
+      ) : null}
+
       {access.canClose && closing ? (
         <section className="card case-section" aria-labelledby="case-close-title">
           <h2 id="case-close-title" className="case-section__title">
@@ -278,10 +315,12 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
           <CaseCloseForm
             part={access.part}
             closesDirectly={access.closesDirectly}
+            remarks={remarks}
+            onRemarks={setRemarks}
             onSubmit={close}
             onCancel={() => {
               // The form goes with the focus in it. Back to the button that opened it.
-              flushSync(() => setClosingOn(null));
+              flushSync(stopClosing);
               closeButton.current?.focus();
             }}
           />

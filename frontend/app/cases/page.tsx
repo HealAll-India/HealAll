@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { listCases } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
+import { plural } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseResponse, UserInfo } from "@/lib/types/api";
@@ -105,6 +106,9 @@ function CaseList({ user }: { user: UserInfo }) {
         }
       />
 
+      {/* Always here, so a screen reader says when a longer list has arrived. */}
+      <p className="sr-only" role="status">{data?.items.length ? `Showing ${plural(data.items.length, "case")}` : ""}</p>
+
       {data === null && !error ? <ListSkeleton label="Loading cases" /> : null}
 
       {data && data.items.length === 0 ? (
@@ -132,7 +136,13 @@ function CaseList({ user }: { user: UserInfo }) {
           <button type="button" className="ghost btn-sm" onClick={() => void load(error.count)}>Try again</button>
         </div>
       ) : data?.hasNext && data.count < MOST ? (
-        <button type="button" className="ghost cases-page__more" onClick={() => void load(data.count + STEP)} disabled={loading}>
+        // Not `disabled` while it loads: that would drop the keyboard's place in the page.
+        <button
+          type="button"
+          className="ghost cases-page__more"
+          aria-disabled={loading}
+          onClick={() => { if (!loading) void load(data.count + STEP); }}
+        >
           {loading ? "Loading…" : "Show more cases"}
         </button>
       ) : data?.hasNext ? (

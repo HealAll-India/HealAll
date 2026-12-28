@@ -88,6 +88,10 @@ describe("CaseDetailPage", () => {
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.contains(done)).toBe(true);
     expect(api.withdrawHelp).toHaveBeenCalledWith("t", "k1", "h");
+    // Only once: drawing the page again doesn't take the focus back.
+    screen.getByRole("link", { name: /browse open requests/i }).focus();
+    await act(async () => useAuthStore.getState().setSession("t2", { id: "h", name: "Me", roles: ["helper"] } as UserInfo));
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: /browse open requests/i }));
   });
 
   it("keeps the case open for someone who may still see it after they stop helping", async () => {
@@ -240,6 +244,68 @@ describe("CaseDetailPage", () => {
     expect(await screen.findByText("A helper frightened me.")).toBeTruthy();
     expect(screen.queryByLabelText("What happened?")).toBeNull();
     expect(api.closeCase).not.toHaveBeenCalled();
+    // The words are still there to copy, until they say they don't need them.
+    expect(screen.getByText("Confirmed by phone.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByText("Confirmed by phone.")).toBeNull();
+  });
+
+  it("keeps the words of someone whose request to close came too late", async () => {
+    signIn("author");
+    api.closeCase.mockRejectedValue(new ApiError("Case is already closed", 409));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close this case" }));
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "A helper frightened me." } });
+    api.getCase.mockResolvedValue(detail({ status: "closed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close" }));
+    expect(await screen.findByText("This case is closed.")).toBeTruthy();
+    expect(screen.queryByLabelText("What happened?")).toBeNull();
+    expect(screen.getByText("A helper frightened me.")).toBeTruthy();
+  });
+
+  it("doesn't show someone's own reason twice when the answer to their request was lost", async () => {
+    signIn("author");
+    api.closeCase.mockRejectedValue(new TypeError("Failed to fetch"));
+    api.addCaseNote.mockResolvedValue(note("n1", "Thanks."));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close this case" }));
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "All sorted now. " } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close" }));
+    await screen.findByRole("alert");
+    api.getCase.mockResolvedValue(
+      detail({
+        status: "closure_requested",
+        closure_requested_by: "author",
+        closure_requested_at: "2026-12-27T10:00:00Z",
+        closure_request: { remarks: "All sorted now.", resolution_type: "resolved" },
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Thanks." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await screen.findByText(/you asked to close this case/i);
+    expect(screen.getAllByText("All sorted now.")).toHaveLength(1);
+    expect(button(/discard/i)).toBeNull();
+  });
+
+  it("doesn't open the closing form again by itself when the case is back as it was", async () => {
+    signIn("s", "admin");
+    api.addCaseNote.mockResolvedValue(note("n1", "Called them."));
+    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: /close this case/i }));
+    const reread = async (now: CaseResponse, badge: string) => {
+      api.getCase.mockResolvedValue(now);
+      fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Called them." } });
+      fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+      await screen.findByText(badge);
+    };
+    await reread(detail({ status: "closure_requested", closure_requested_by: "author", closure_requested_at: "2026-12-27T10:00:00Z" }), "Closing");
+    expect(screen.queryByLabelText("What happened?")).toBeNull();
+    await reread(detail({ status: "reopened" }), "Reopened");
+    expect(screen.queryByLabelText("What happened?")).toBeNull();
   });
 
   it("tells the API when staff close a case without having seen a request to close it", async () => {
@@ -311,6 +377,26 @@ describe("CaseDetailPage", () => {
     expect(screen.queryByText(/no notes yet/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Dropped off rice.")).toBeTruthy();
+  });
+
+  it("keeps the notes on screen when reading them again fails, but not when that's refused", async () => {
+    signIn("author");
+    api.listCaseNotes.mockResolvedValueOnce([note("n1", "Dropped off rice.")]).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.addCaseNote.mockResolvedValue(note("n2", "Milk came."));
+    render(<CaseDetailPage />);
+    await screen.findByText("Dropped off rice.");
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Milk came." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await screen.findByText("Note added.");
+    await waitFor(() => expect(api.listCaseNotes).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.getByText("Milk came.")).toBeTruthy();
+    expect(screen.getByText("Dropped off rice.")).toBeTruthy();
+    expect(button(/try again/i)).toBeNull();
+
+    api.listCaseNotes.mockRejectedValue(new ApiError("Only case team members can view notes", 403));
+    await act(async () => useAuthStore.getState().setSession("t2", { id: "author", name: "Me", roles: ["helper"] } as UserInfo));
+    await waitFor(() => expect(screen.queryByText("Dropped off rice.")).toBeNull());
   });
 
   it("keeps a new note when an older, slower load finishes after it", async () => {
