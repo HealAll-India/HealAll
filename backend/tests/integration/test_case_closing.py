@@ -2,13 +2,18 @@
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.case import CaseClosure, CaseStatus
-from app.models.post import PostStatus
+from app.models.case import Case, CaseClosure, CaseStatus
+from app.models.post import Post, PostStatus
+from app.models.user import User
+from app.services import case_helper_service, case_service, user_service
 from tests.integration.conftest import get_seeker_id, seed_case
 
 
@@ -286,3 +291,78 @@ async def test_an_account_can_be_deleted_while_its_case_is_being_closed(
         await deleting.commit()
 
     assert await db_session.scalar(select(Case.id).where(Case.id == case_id)) is None
+
+
+async def _is_free(db: AsyncSession, query: Select) -> bool:
+    """Whether no other session holds these rows."""
+    try:
+        await db.execute(query.with_for_update(nowait=True))
+    except DBAPIError:
+        return False
+    finally:
+        await db.rollback()
+    return True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("what", ["ask to close", "add a note", "offer help", "become coordinator"])
+async def test_nothing_holds_a_case_while_it_waits_for_an_account_being_deleted(
+    engine, until_blocked, db_session: AsyncSession, seeker_headers: dict[str, str], other_user_headers, what: str
+):
+    """Deleting takes the account first and its cases later. The other way round, they'd wait for each other."""
+    post, case = await seed_case(db_session, await get_seeker_id(db_session))
+    member = (await db_session.execute(select(User).where(User.phone == "+919000000003"))).scalar_one()
+    admin = await db_session.get(User, post.author_id)
+    admin.roles = [*admin.roles, "admin"]
+    if what != "become coordinator":
+        case.owner_id = member.id
+    await db_session.commit()
+
+    async def save(db: AsyncSession) -> None:
+        if what == "ask to close":
+            await case_service.close_case(db, case.id, member, "resolved", "Done.", None, False)
+        elif what == "add a note":
+            await case_service.add_case_note(db, case.id, member, "Called them.", None, None, None)
+        elif what == "offer help":
+            await case_helper_service.offer_help_on_case(db, case.id, member)
+        else:
+            await case_service.update_case_owner(db, case.id, admin, member.id)
+
+    async with AsyncSession(engine) as deleting, AsyncSession(engine) as saving, AsyncSession(engine) as other:
+        deleting_pid, saving_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (deleting, saving)]
+        await deleting.execute(select(User.id).where(User.id == member.id).with_for_update())
+        waiting = asyncio.create_task(save(saving))
+        await until_blocked(saving_pid, deleting_pid)
+        free = await _is_free(other, select(Case.id).join(Post).where(Case.id == case.id))
+        await deleting.rollback()
+        await waiting
+    assert free
+
+
+@pytest.mark.asyncio
+async def test_deleting_an_account_takes_its_cases_in_the_same_order_as_a_block(
+    engine, until_blocked, db_session: AsyncSession, seeker_headers: dict[str, str], other_user_headers
+):
+    """In another order, each could hold a case that the other one waits for."""
+    member = (await db_session.execute(select(User).where(User.phone == "+919000000003"))).scalar_one()
+    member_id, cases = member.id, []
+    # The second one comes first by the id of its post.
+    for number in (2, 1):
+        post, case = await seed_case(db_session, await get_seeker_id(db_session))
+        await db_session.execute(delete(Case).where(Case.id == case.id))
+        await db_session.execute(update(Post).where(Post.id == post.id).values(id=UUID(int=number)))
+        case = Case(post_id=UUID(int=number), status=CaseStatus.ACTIVE.value, owner_id=member_id)
+        db_session.add(case)
+        await db_session.commit()
+        cases.append(case.id)
+    second, first = cases
+
+    async with AsyncSession(engine) as blocking, AsyncSession(engine) as deleting, AsyncSession(engine) as other:
+        blocking_pid, deleting_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (blocking, deleting)]
+        await blocking.execute(select(Case.id).where(Case.id == first).with_for_update())
+        waiting = asyncio.create_task(user_service.delete_account(deleting, member_id))
+        await until_blocked(deleting_pid, blocking_pid)
+        free = await _is_free(other, select(Case.id).where(Case.id == second))
+        await blocking.rollback()
+        await waiting
+    assert free

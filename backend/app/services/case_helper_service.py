@@ -125,6 +125,7 @@ async def _get_helper(db: AsyncSession, case_id: UUID, user_id: UUID) -> CaseHel
 
 async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User) -> CaseHelper:
     """Ask to help on an open case. The post's author decides."""
+    await user_service.keep_account(db, current_user.id)
     case, post = await get_case_and_post(db, case_id, lock=True)
 
     if post.author_id == current_user.id:

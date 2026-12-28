@@ -91,7 +91,7 @@ async def verify_post(
     post, action, created_case = await verification_service.apply_verification_decision(
         db=db,
         post_id=post_id,
-        verifier_id=current_user.id,
+        verifier=current_user,
         decision=VerificationDecision.VERIFIED,
         remarks=payload.remarks,
         evidence_s3_key=payload.evidence_s3_key,
@@ -123,7 +123,7 @@ async def request_more_info(
     post, action, _ = await verification_service.apply_verification_decision(
         db=db,
         post_id=post_id,
-        verifier_id=current_user.id,
+        verifier=current_user,
         decision=VerificationDecision.NEEDS_INFO,
         remarks=payload.remarks,
         evidence_s3_key=payload.evidence_s3_key,
@@ -155,7 +155,7 @@ async def reject_post(
     post, action, _ = await verification_service.apply_verification_decision(
         db=db,
         post_id=post_id,
-        verifier_id=current_user.id,
+        verifier=current_user,
         decision=VerificationDecision.REJECTED,
         remarks=payload.remarks,
         evidence_s3_key=payload.evidence_s3_key,

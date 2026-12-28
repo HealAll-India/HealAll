@@ -304,13 +304,11 @@ async def test_a_block_and_choosing_a_coordinator_at_once(
     assert case.owner_id is None
 
 
-@pytest.mark.asyncio
-async def test_a_case_that_starts_during_a_block_comes_after_it(engine, until_blocked, db_session: AsyncSession):
-    """Otherwise the block misses the new case, and the member could be made its coordinator before the block is saved."""
-    author, checker = await _user(db_session, "0001"), await _user(db_session, "0002", VERIFIER)
-    admin, member = await _user(db_session, "0005", ADMIN), await _user(db_session, "0006")
+@pytest.fixture
+async def submitted(db_session: AsyncSession) -> Post:
+    """A request nobody has checked yet."""
     post = Post(
-        author_id=author.id,
+        author_id=(await _user(db_session, "0001")).id,
         title="Groceries for a week",
         description="I can't leave the house for a week and need groceries.",
         category="on_ground",
@@ -321,23 +319,59 @@ async def test_a_case_that_starts_during_a_block_comes_after_it(engine, until_bl
     )
     db_session.add(post)
     await db_session.commit()
+    return post
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("checker_blocked", [False, True])
+async def test_a_case_that_starts_during_a_block_comes_after_it(
+    engine, until_blocked, db_session: AsyncSession, submitted: Post, checker_blocked: bool
+):
+    """Otherwise the block misses the new case, and who was blocked could check it, or be made its coordinator."""
+    checker, member = await _user(db_session, "0002", VERIFIER), await _user(db_session, "0006")
+    admin, author_id = await _user(db_session, "0005", ADMIN), submitted.author_id
+    await db_session.commit()
+    blocked = checker if checker_blocked else member
 
     async with AsyncSession(engine) as blocking, AsyncSession(engine) as checking:
         blocking_pid, checking_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (blocking, checking)]
-        await user_service.block_user(blocking, author.id, member.id)
-        await case_helper_service.part_ways(blocking, author.id, member.id)
+        await user_service.block_user(blocking, author_id, blocked.id)
+        await case_helper_service.part_ways(blocking, author_id, blocked.id)
         waiting = asyncio.create_task(
             verification_service.apply_verification_decision(
-                checking, post.id, checker.id, VerificationDecision.VERIFIED, "Checked it."
+                checking, submitted.id, checker, VerificationDecision.VERIFIED, "Checked it."
             )
         )
         await until_blocked(checking_pid, blocking_pid)
         await blocking.commit()
+        if checker_blocked:
+            with pytest.raises(ForbiddenException):
+                await waiting
+            return
         _post, _verification, case = await waiting
         case_id = case.id
         await checking.commit()
         with pytest.raises(ForbiddenException):
             await case_service.update_case_owner(checking, case_id, admin, member.id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("author_blocked_them", [True, False])
+@pytest.mark.parametrize("decision", ["verify", "request-info", "reject"])
+async def test_after_a_block_only_admins_check_each_others_requests(
+    client: AsyncClient, db_session: AsyncSession, submitted: Post, author_blocked_them: bool, decision: str
+):
+    """Checking a request opens its exact address. Admins see that anyway, so someone can always decide."""
+    verifier, admin = await _user(db_session, "0002", VERIFIER), await _user(db_session, "0005", VERIFIER, ADMIN)
+    for staff in (verifier, admin):
+        pair = (submitted.author_id, staff.id) if author_blocked_them else (staff.id, submitted.author_id)
+        db_session.add(UserBlock(blocker_id=pair[0], blocked_id=pair[1]))
+    await db_session.commit()
+
+    url, payload = f"/v1/verification/{submitted.id}/{decision}", {"remarks": "I called them and checked it."}
+    assert (await client.post(url, json=payload, headers=_auth(verifier))).status_code == 403
+    decided = await client.post(url, json=payload, headers=_auth(admin))
+    assert decided.status_code == 200, decided.text
 
 
 @pytest.mark.asyncio

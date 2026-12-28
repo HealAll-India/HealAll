@@ -236,6 +236,8 @@ async def update_case_owner(
     The post's author can clear it too: the owner sees their exact address.
     ``seen_owner_id`` is the owner the member saw, if the client said so.
     """
+    if owner_id is not None:
+        await user_service.keep_account(db, owner_id)
     # Locked, so someone being taken off the case can't still pass the check below.
     case, post = await get_case_and_post(db, case_id, lock=True)
     if owner_id is not None or current_user.id != post.author_id:
@@ -274,6 +276,7 @@ async def add_case_note(
     attachment_s3_key: str | None,
 ) -> CaseNote:
     """Create a case note for case team members."""
+    await user_service.keep_account(db, current_user.id)
     case, post = await get_case_and_post(db, case_id)
 
     if not await _is_case_team_member(db, case, post, current_user):
@@ -323,6 +326,7 @@ async def close_case(
 
     For ``seen_request`` see ``_check_seen_request``.
     """
+    await user_service.keep_account(db, current_user.id)
     case, post = await get_case_and_post(db, case_id, lock=True)
 
     can_confirm = has_any_role(current_user, VERIFIER_ROLES)
