@@ -187,6 +187,14 @@ describe("CaseDetailPage", () => {
     expect(api.reopenCase).toHaveBeenCalledWith("t", "k1", "2026-12-27T10:00:00.123456Z");
   });
 
+  it("tells staff when the reason for closing went with the account of whoever asked", async () => {
+    signIn("s", "admin");
+    api.getCase.mockResolvedValue(detail({ status: "closure_requested", closure_requested_at: "2026-12-27T10:00:00Z", closure_request: null }));
+    render(<CaseDetailPage />);
+    expect(await screen.findByText(/we can't show their reason/i)).toBeTruthy();
+    expect(button(/keep it open/i)).toBeTruthy();
+  });
+
   it("confirms the request to close it showed, and shows the case as it is when that one is gone", async () => {
     signIn("s", "admin");
     api.getCase.mockResolvedValue(

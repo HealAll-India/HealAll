@@ -194,7 +194,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     setRemarks("");
     const words = remarks.trim();
     // After a lost reply, what they wrote may be the very reason shown.
-    if (words && words !== item.closure_request?.remarks) setUnsent([...unsent.filter((w) => w !== words), words]);
+    const arrived = item.closure_requested_by === viewer.id && words === item.closure_request?.remarks;
+    if (words && !arrived) setUnsent([...unsent.filter((w) => w !== words), words]);
   }
 
   function stopClosing() {
@@ -391,6 +392,8 @@ function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps
           {outcome ? <strong>{outcome}</strong> : null}
           {reason.remarks}
         </blockquote>
+      ) : canReopen ? (
+        <p className="case-closure__gone">We can&apos;t show their reason. Check with the people on this case before you close it.</p>
       ) : null}
       {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
     </section>

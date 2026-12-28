@@ -40,7 +40,8 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
     canLeave: item.viewer_is_helper === true && !isClosed,
     canClose: !isClosed && (isStaff || ((isAuthor || isCoordinator) && !isClosing)),
     closesDirectly: isStaff,
-    canReopen: isStaff && (isClosed || isClosing),
+    // An API that's a version behind can't tell which request to close is turned down.
+    canReopen: isStaff && (isClosed || (isClosing && item.viewer_is_helper !== undefined)),
   };
 }
 

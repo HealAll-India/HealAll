@@ -204,17 +204,14 @@ async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) ->
     if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
         return None
 
-    # close_case gives both the same time, so this is the request ``case`` shows, not one that
-    # replaced it since. Rows from before it did that are a moment older.
+    # close_case gives both the same time, so this is the very request ``case`` shows. None beats a
+    # guess: the reason may be gone with the account of whoever wrote it.
     result = await db.execute(
-        select(CaseClosure)
-        .where(
+        select(CaseClosure).where(
             CaseClosure.case_id == case.id,
             CaseClosure.closed_by == case.closure_requested_by,
-            CaseClosure.created_at <= case.closure_requested_at,
+            CaseClosure.created_at == case.closure_requested_at,
         )
-        .order_by(CaseClosure.created_at.desc())
-        .limit(1)
     )
     return result.scalar_one_or_none()
 

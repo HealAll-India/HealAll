@@ -62,6 +62,12 @@ describe("caseAccess", () => {
     expect(caseAccess(make({ viewer_is_helper: undefined }), member("s", "case_verifier")).part).toBe("staff");
   });
 
+  it("doesn't let staff turn down a request to close until the API can tell which one", () => {
+    const staff = member("s", "admin");
+    expect(caseAccess(make({ status: "closure_requested", viewer_is_helper: undefined }), staff).canReopen).toBe(false);
+    expect(caseAccess(make({ status: "closed", viewer_is_helper: undefined }), staff).canReopen).toBe(true);
+  });
+
   it("offers neither joining nor leaving while the API doesn't say whether you help", () => {
     const access = caseAccess(make({ viewer_is_helper: undefined }), member("s", "admin"));
     expect(access).toMatchObject({ canOffer: false, canLeave: false });

@@ -90,6 +90,7 @@
   overflow-wrap: anywhere;
 }
 .case-closure__reason strong { display: block; font-size: var(--fs-small); }
+.case-closure .case-closure__gone { flex-basis: 100%; }
 
 .case-section { display: flex; flex-direction: column; gap: 14px; }
 .case-section__title { margin: 0; font-family: var(--font-sans); font-size: var(--fs-h3); font-weight: var(--fw-bold); }

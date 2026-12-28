@@ -54,7 +54,8 @@ class CaseResponse(BaseModel):
     viewer_is_helper: bool
     closure_requested_by: UUID | None = None
     closure_requested_at: datetime | None = None
-    # In a single case only, for verifiers, admins and whoever asked, while it waits.
+    # In a single case only, for verifiers, admins and whoever asked, while it waits. None for them
+    # too once the account of whoever asked is gone.
     closure_request: CaseClosureRequestInfo | None = None
     closed_at: datetime | None = None
     created_at: datetime

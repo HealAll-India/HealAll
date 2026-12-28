@@ -521,29 +521,51 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
 
 
 @pytest.mark.asyncio
-async def test_a_request_from_before_the_times_matched_still_shows_its_reason(
-    db_session: AsyncSession, seeker_headers: dict[str, str]
+async def test_no_reason_is_shown_rather_than_another_one(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    helper_headers: dict[str, str],
+    other_user_headers: dict[str, str],
 ):
-    """Those rows were stored a moment before the time on the case."""
-    from app.models.user import User as UserModel
-    from app.services import case_service
+    """Not one that isn't surely theirs, nor one that went with their account. Staff can still decide."""
+    from sqlalchemy import select
 
-    seeker = await db_session.get(UserModel, await _get_seeker_user_id(db_session))
-    _post, case = await _seed_case(db_session, seeker.id)
+    from app.models.user import User as UserModel
+    from app.services import case_service, user_service
+
+    async def member(phone: str) -> UserModel:
+        return (await db_session.execute(select(UserModel).where(UserModel.phone == phone))).scalar_one()
+
+    _post, case = await _seed_case(db_session, await _get_seeker_user_id(db_session))
+    coordinator, admin = await member("+919000000002"), await member("+919000000003")
+    admin.roles = [*admin.roles, "admin"]
     asked = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
-    for age, remarks in ((timedelta(days=2), "An older one."), (timedelta(milliseconds=8), "All done.")):
+    case.owner_id = case.closure_requested_by = coordinator.id
+    case.status, case.closure_requested_at = "closure_requested", asked
+    url = f"/v1/cases/{case.id}"
+
+    async def shown_after_writing(remarks: str, at: datetime) -> CaseClosure | None:
         db_session.add(
             CaseClosure(
-                case_id=case.id,
-                closed_by=seeker.id,
-                resolution_type="resolved",
-                remarks=remarks,
-                created_at=asked - age,
+                case_id=case.id, closed_by=coordinator.id, resolution_type="resolved", remarks=remarks, created_at=at
             )
         )
-    case.status, case.closure_requested_by, case.closure_requested_at = "closure_requested", seeker.id, asked
-    await db_session.flush()
-    assert (await case_service.pending_closure_request(db_session, case, seeker)).remarks == "All done."
+        await db_session.commit()
+        return await case_service.pending_closure_request(db_session, case, admin)
+
+    assert await shown_after_writing("Another one.", asked - timedelta(milliseconds=8)) is None
+    assert (await shown_after_writing("All done.", asked)).remarks == "All done."
+
+    await user_service.delete_account(db_session, coordinator.id)
+    await db_session.commit()
+    db_session.expire_all()
+    waiting = (await client.get(url, headers=other_user_headers)).json()
+    assert waiting["status"] == "closure_requested"
+    assert waiting["closure_requested_by"] is None
+    assert waiting["closure_request"] is None
+    payload = {"closure_requested_at": waiting["closure_requested_at"]}
+    assert (await client.post(f"{url}/reopen", json=payload, headers=other_user_headers)).status_code == 200
 
 
 @pytest.mark.asyncio
