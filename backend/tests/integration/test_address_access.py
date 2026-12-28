@@ -254,10 +254,12 @@ async def test_only_verifiers_on_the_case_take_helpers_off_it(
     await db_session.commit()
 
     url = f"/v1/cases/{case.id}/helpers/{helper.id}"
-    assert (await client.delete(url, headers=_auth(verifier))).status_code == (200 if on_the_case else 403)
+    by_verifier = await client.delete(url, headers=_auth(verifier))
+    assert by_verifier.status_code == (200 if on_the_case else 403)
     assert await _sees_address(client, case, helper) is (not on_the_case)
     if not on_the_case:
-        assert (await client.delete(url, headers=_auth(admin))).status_code == 200
+        by_admin = await client.delete(url, headers=_auth(admin))
+        assert by_admin.status_code == 200
 
 
 @pytest.mark.asyncio
