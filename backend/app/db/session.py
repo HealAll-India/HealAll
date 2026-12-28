@@ -3,7 +3,9 @@
 import os
 from collections.abc import AsyncGenerator
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy import event
+from sqlalchemy.engine import ExceptionContext
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
 from app.db.url import asyncpg_url
@@ -17,15 +19,40 @@ _db_url, _connect_args = asyncpg_url(str(settings.DATABASE_URL))
 # AWS_LAMBDA_FUNCTION_NAME is set for every Lambda function.
 _ON_LAMBDA = bool(os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
 
-# Create async engine
-engine = create_async_engine(
-    _db_url,
-    echo=settings.APP_DEBUG,
-    pool_pre_ping=True,
-    pool_size=1 if _ON_LAMBDA else 5,
-    max_overflow=2 if _ON_LAMBDA else 10,
-    connect_args=_connect_args,
-)
+
+def create_engine(url: str, connect_args: dict[str, str] | None = None) -> AsyncEngine:
+    """The API's engine. Its errors never quote what a member wrote.
+
+    An error ends up in the logs and in Sentry. Without this it lists the
+    statement's values, an exact address included.
+    """
+    new_engine = create_async_engine(
+        url,
+        echo=settings.APP_DEBUG,
+        hide_parameters=True,
+        pool_pre_ping=True,
+        pool_size=1 if _ON_LAMBDA else 5,
+        max_overflow=2 if _ON_LAMBDA else 10,
+        connect_args=connect_args or {},
+    )
+    event.listen(new_engine.sync_engine, "handle_error", _drop_detail)
+    return new_engine
+
+
+def _drop_detail(context: ExceptionContext) -> None:
+    """Remove PostgreSQL's DETAIL, which quotes the row or key that failed.
+
+    The driver's error and SQLAlchemy's copy of it each have one. Tracebacks
+    print the first and Sentry sends the second.
+    """
+    error: BaseException | None = context.original_exception
+    while error is not None:
+        if getattr(error, "detail", None):
+            error.detail = None  # type: ignore[attr-defined]
+        error = error.__cause__
+
+
+engine = create_engine(_db_url, _connect_args)
 
 # Create session factory
 async_session_maker = async_sessionmaker(

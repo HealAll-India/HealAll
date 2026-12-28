@@ -13,6 +13,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.router import router as v1_router
+from app.core.after_response import FinishFirstMiddleware, runs_on_lambda
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
@@ -34,6 +35,8 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
+# At INFO it logs whole addresses, and MSG91's holds the phone number, the code and our key.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 settings = get_settings()
 
@@ -59,6 +62,9 @@ def create_app() -> FastAPI:
             environment=settings.APP_ENV,
             traces_sample_rate=0.1,
             send_default_pii=False,
+            # Both can hold a member's words or exact address, whatever send_default_pii says.
+            max_request_body_size="never",
+            include_local_variables=False,
         )
 
     app = FastAPI(
@@ -95,6 +101,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    if runs_on_lambda():
+        app.add_middleware(FinishFirstMiddleware)
 
     # Added last, so it runs first: refuse traffic that skipped Cloudflare.
     if settings.ORIGIN_VERIFY_SECRET:
