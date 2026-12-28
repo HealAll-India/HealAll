@@ -1,20 +1,30 @@
-"""What a member wrote must not reach the logs or Sentry when saving it fails."""
+"""What a member wrote, and how to reach them, must not end up in the logs or in Sentry."""
 
 import logging
 import traceback
+from collections.abc import Iterator
 
+import httpx
 import pytest
+import sentry_sdk
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
 from sentry_sdk.utils import get_error_message
+from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app import main
+from app.db import session
 from app.db.session import create_engine
 from app.models.post import Post
 from app.models.user import User
+from app.services import notification_service as notify
 
 ADDRESS = "12 Lotus Lane, Kothrud"
 EMAIL = "asha@example.com"
+PHONE = "+919811100001"
+CODE = "482913"
 
 
 def _member(phone: str) -> User:
@@ -47,16 +57,98 @@ async def test_database_errors_name_the_problem_but_not_the_values(engine: Async
         await ours.dispose()
 
 
-def test_sentry_gets_no_request_bodies_or_variables(monkeypatch: pytest.MonkeyPatch) -> None:
-    options: dict[str, object] = {}
+def test_the_api_uses_that_engine() -> None:
+    assert session.engine.sync_engine.hide_parameters
+    assert event.contains(session.engine.sync_engine, "handle_error", session._drop_detail)
+
+
+@pytest.fixture
+def sent_to_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Everything an app created in this test would send to Sentry."""
+    sent: list[str] = []
+
+    class Memory(Transport):
+        def capture_envelope(self, envelope: Envelope) -> None:
+            sent.append(envelope.serialize().decode())
+
+    init = sentry_sdk.init
     monkeypatch.setattr(main.settings, "SENTRY_DSN", "https://key@sentry.example.com/1")
-    monkeypatch.setattr(main.sentry_sdk, "init", lambda **given: options.update(given))
+    monkeypatch.setattr(
+        sentry_sdk, "init", lambda **ours: init(**{**ours, "transport": Memory, "traces_sample_rate": 1.0})
+    )
+    yield sent
+    sentry_sdk.get_client().close()
+    sentry_sdk.get_global_scope().set_client(None)
 
-    main.create_app()
 
-    assert options["max_request_body_size"] == "never"
-    assert options["include_local_variables"] is False
-    assert options["send_default_pii"] is False
+async def test_sentry_gets_the_error_and_the_route_but_nothing_private(
+    sent_to_sentry: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse(*_: object) -> httpx.Response:
+        return httpx.Response(401, text="{}")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", refuse)
+    monkeypatch.setattr(notify.settings, "MSG91_API_KEY", "msg91-key")
+    app = main.create_app()
+
+    @app.post("/fails")
+    async def fails(body: dict[str, str]) -> None:
+        address = body["address"]
+        logging.getLogger("app").info("Email sent to %s", EMAIL)
+        await notify.MSG91Provider().send_sms(PHONE, CODE)
+        raise RuntimeError(f"broke after {len(address)} letters")
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        answer = await client.post(
+            "/fails",
+            params={"search": "Lotus"},
+            json={"address": ADDRESS},
+            headers={"X-Origin-Verify": "origin-secret", "CF-Connecting-IP": "203.0.113.9"},
+        )
+    assert answer.status_code == 500
+
+    sent = "".join(sent_to_sentry)
+    assert "broke after 22 letters" in sent
+    assert "http://test/fails" in sent
+    assert '"type":"transaction"' in sent
+    for private in ("Lotus", EMAIL, PHONE.lstrip("+"), CODE, "msg91-key", "origin-secret", "203.0.113.9"):
+        assert private not in sent
+
+
+@pytest.mark.parametrize(
+    "provider", [notify.MSG91Provider, notify.WhatsAppProvider, notify.ResendProvider, notify.SMTPProvider]
+)
+async def test_a_message_that_could_not_be_sent_is_not_logged_or_called_sent(
+    provider: type[notify.NotificationProvider], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def time_out(*_: object) -> httpx.Response:
+        raise httpx.ConnectTimeout("")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", time_out)
+    monkeypatch.setattr(notify.settings, "SMTP_HOST", "127.0.0.1")
+    monkeypatch.setattr(notify.settings, "SMTP_PORT", 1)  # nothing listens there
+    caplog.set_level(logging.INFO)
+
+    if provider in (notify.MSG91Provider, notify.WhatsAppProvider):
+        sent = await provider().send_sms(PHONE, CODE)
+    else:
+        sent = await provider().send_email(EMAIL, "Your code", CODE)
+
+    assert sent is False
+    assert provider.__name__ in caplog.text
+    for private in (PHONE, EMAIL, CODE):
+        assert private not in caplog.text
+
+
+def test_the_access_log_leaves_out_searches(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+
+    # As uvicorn writes it.
+    line = '%s - "%s %s HTTP/%s" %d'
+    logging.getLogger("uvicorn.access").info(line, "10.0.0.1:5", "GET", "/v1/feed?search=12+Lotus+Lane", "1.1", 200)
+
+    assert caplog.messages == ['10.0.0.1:5 - "GET /v1/feed HTTP/1.1" 200']
 
 
 def test_web_addresses_we_call_are_not_logged() -> None:
