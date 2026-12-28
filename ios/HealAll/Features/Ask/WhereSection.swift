@@ -41,7 +41,7 @@ struct WhereSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if let note { Text(note).foregroundStyle(Theme.warning) }
-                Text("Name a public landmark, never a home address. Members see only the rough area until they join your case. Your live location is never shared.")
+                Text("Name a public landmark, never a home address. Other members see only the rough area. Helpers you accept, your case's coordinator, the verifiers who checked your request and HealAll admins see the exact spot. Your live location is never shared.")
             }
         }
         .sheet(isPresented: $pinning) {

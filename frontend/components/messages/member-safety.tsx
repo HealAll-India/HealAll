@@ -147,7 +147,7 @@ export function MemberSafety({ token, memberId, name, onBlocked }: Props) {
               <p className="thread__safety-title">Block {name}?</p>
               <p className="thread__safety-hint">
                 {first} won&apos;t be able to message you or offer you help, and this chat will close.
-                You can unblock them later from your profile.
+                If one of you is on the other&apos;s case, that ends too. You can unblock them later from your profile.
               </p>
               {error ? <p className="notice notice--error" role="alert">{error}</p> : null}
               <div className="row">

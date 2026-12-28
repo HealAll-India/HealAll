@@ -158,10 +158,12 @@ async def get_blocked_users(db: AsyncSession, user_id: UUID) -> list[UserBlock]:
 async def is_user_blocked(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) -> bool:
     """Check if user is blocked (bidirectional)."""
     result = await db.execute(
-        select(UserBlock).where(
+        select(UserBlock)
+        .where(
             ((UserBlock.blocker_id == blocker_id) & (UserBlock.blocked_id == blocked_id))
             | ((UserBlock.blocker_id == blocked_id) & (UserBlock.blocked_id == blocker_id))
         )
+        .limit(1)  # two rows when both blocked each other
     )
     return result.scalar_one_or_none() is not None
 

@@ -27,6 +27,7 @@ function detail(overrides: Partial<CaseResponse> = {}): CaseResponse {
     status: "active",
     helper_count: 1,
     viewer_is_helper: false,
+    viewer_has_offered: false,
     closure_requested_by: null,
     closure_requested_at: null,
     closed_at: null,
@@ -70,7 +71,7 @@ describe("CaseDetailPage", () => {
     api.withdrawHelp.mockResolvedValue({});
     render(<CaseDetailPage />);
     await loaded();
-    expect(button(/join as a helper/i)).toBeNull();
+    expect(button(/ask to join/i)).toBeNull();
     expect(button(/close/i)).toBeNull();
     expect(button(/reopen/i)).toBeNull();
 
@@ -334,16 +335,7 @@ describe("CaseDetailPage", () => {
     expect(await screen.findByText("This case is closed.")).toBeTruthy();
     expect(button(/close this case/i)).toBeNull();
     expect(button(/reopen/i)).toBeNull();
-    expect(button(/join as a helper/i)).toBeNull();
-  });
-
-  it("lets staff join", async () => {
-    signIn("s", "admin");
-    api.offerHelp.mockResolvedValue({});
-    render(<CaseDetailPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /join as a helper/i }));
-    await waitFor(() => expect(api.offerHelp).toHaveBeenCalledWith("t", "k1"));
-    await waitFor(() => expect(api.getCase).toHaveBeenCalledTimes(2));
+    expect(button(/ask to join/i)).toBeNull();
   });
 
   it("puts a new note at the top, where the API lists it", async () => {

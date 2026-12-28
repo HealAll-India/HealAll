@@ -129,7 +129,7 @@ async def test_landing_stats_returns_counts(client: AsyncClient, db_session: Asy
     await _make_post(db_session, verified_two, status=PostStatus.ACTIVE.value, city="Mumbai")
 
     await _make_case(db_session, active_post, status=CaseStatus.ACTIVE.value)
-    closed_post = await _make_post(db_session, verified_two, status=PostStatus.RESOLVED.value, city="Mumbai")
+    closed_post = await _make_post(db_session, verified_two, status=PostStatus.RESOLVED.value, city="Pune")
     await _make_case(db_session, closed_post, status=CaseStatus.CLOSED.value)
 
     resp = await client.get("/v1/public/stats")
@@ -139,8 +139,8 @@ async def test_landing_stats_returns_counts(client: AsyncClient, db_session: Asy
     assert body["helped"] == 1
     assert body["verified_members"] == 2
     assert body["active_cases"] == 1
-    # 2 distinct cities across ACTIVE posts (Delhi, Mumbai).
-    assert body["cities"] == 2
+    # Delhi and Mumbai have open requests, Pune one that's done.
+    assert body["cities"] == 3
     assert "generated_at" in body
 
 

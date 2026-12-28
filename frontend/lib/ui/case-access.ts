@@ -13,8 +13,12 @@ export type CasePart = "author" | "coordinator" | "helper" | "staff" | "checker"
 
 export interface CaseAccess {
   part: CasePart;
-  /** Join as a helper. */
+  /** Ask to join as a helper. The author decides. */
   canOffer: boolean;
+  /** Got a no: when they can ask to join again. */
+  askAgainAt: string | null;
+  /** Asked to join and still waiting, so they can take it back. */
+  isWaiting: boolean;
   /** Stop helping. */
   canLeave: boolean;
   /** Close the case, or ask for it to be closed. */
@@ -31,6 +35,9 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
   const isStaff = viewer.roles.some((role) => STAFF_ROLES.includes(role));
   const isClosed = item.status === "closed";
   const isClosing = item.status === "closure_requested";
+  const isWaiting = item.viewer_has_offered === true;
+  // Undefined while the API is a version behind: joining there takes effect at once, without the author's yes.
+  const mayJoin = item.viewer_has_offered === false && item.viewer_is_helper === false && !isAuthor && !isCoordinator && !isClosed && !isClosing;
 
   // An API that's a version behind doesn't say whether the viewer helps, and doesn't check which request
   // to close staff have seen. Until it does, they can't decide, not even on their own case: it might be
@@ -42,7 +49,9 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
 
   return {
     part: isAuthor ? "author" : isCoordinator ? "coordinator" : isHelper ? "helper" : isStaff ? "staff" : "checker",
-    canOffer: item.viewer_is_helper === false && !isAuthor && !isCoordinator && !isClosed && !isClosing,
+    canOffer: mayJoin && !item.ask_again_at,
+    askAgainAt: mayJoin && item.ask_again_at ? item.ask_again_at : null,
+    isWaiting,
     canLeave: item.viewer_is_helper === true && !isClosed,
     canClose: !isClosed && (isStaff ? decides : (isAuthor || isCoordinator) && !isClosing),
     closesDirectly: isStaff,

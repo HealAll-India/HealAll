@@ -158,8 +158,20 @@ export interface PostResponse {
   location_precision?: "exact" | "area";
   status: string;
   author: AuthorInfo;
+  /** The case behind this post, on a single post that has one. */
+  case?: PostCaseInfo | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface PostCaseInfo {
+  id: UUID;
+  /** People can ask to join right now. */
+  open: boolean;
+  /** Your own request to join. Only "active" is on the case. */
+  helper_status: "pending" | "active" | "declined" | "withdrawn" | null;
+  /** After a no: when you can ask again. Null once you can. */
+  ask_again_at: string | null;
 }
 
 export interface PostSummary {
@@ -247,6 +259,12 @@ export interface CaseResponse {
   helper_count: number;
   /** Whether you are an active helper here. Missing from an API older than this field. */
   viewer_is_helper?: boolean;
+  /** You asked to join and the author hasn't answered yet. */
+  viewer_has_offered?: boolean;
+  /** After a no: when you can ask to join again. */
+  ask_again_at?: string | null;
+  /** Only for the author: how many people are waiting for an answer. */
+  waiting_count?: number;
   closure_requested_by: UUID | null;
   closure_requested_at: string | null;
   /** Why someone asked to close, while it waits. Only for who decides and who asked. */
@@ -271,6 +289,13 @@ export interface CaseHelperResponse {
   status: string;
   offered_at: string;
   withdrawn_at: string | null;
+}
+
+/** Someone who wants to help, or is helping, as the author sees them. */
+export interface CaseHelperDetail {
+  member: { id: UUID; name: string; verification_level: number };
+  status: "pending" | "active";
+  offered_at: string;
 }
 
 export interface CaseNoteResponse {
@@ -314,6 +339,8 @@ export interface IncomingRequest {
   post_id: UUID | null;
   /** Title of the request it is about, while that request is live. */
   post_title: string | null;
+  /** They wrote that request: they want to talk about it, not to help with it. Missing on an older API. */
+  sent_by_author?: boolean;
   created_at: string;
 }
 

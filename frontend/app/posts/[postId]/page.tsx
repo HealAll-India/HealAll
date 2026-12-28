@@ -37,9 +37,10 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
     // network blip can't trigger deindexing of a still-valid post.
     const confirmedGone = status === 404 || status === 410 || status === 403;
     return {
-      title: confirmedGone ? "Post not available · HealAll" : "HealAll",
+      // Members can still read a closed request, and its author a draft, so don't call it gone.
+      title: confirmedGone ? "Help request · HealAll" : "HealAll",
       description: confirmedGone
-        ? "This help request is no longer publicly visible."
+        ? "This help request isn't public."
         : "India's invite-only mutual-aid community.",
       ...(confirmedGone ? { robots: { index: false, follow: false } } : {})
     };

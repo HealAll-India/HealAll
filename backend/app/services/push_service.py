@@ -151,15 +151,12 @@ async def post_author_id(db: AsyncSession, post_id: UUID) -> UUID | None:
     return result.scalar_one_or_none()
 
 
-async def case_team_ids(db: AsyncSession, case_id: UUID) -> list[UUID | None]:
-    """Who hears about a new help offer: the post's author and the case owner."""
+async def case_author_id(db: AsyncSession, case_id: UUID) -> UUID | None:
+    """Who hears about a new help offer: the post's author, as nobody else may see who is waiting."""
     if not push_enabled():  # skip the query: nobody will be notified
-        return []
-    result = await db.execute(
-        select(Post.author_id, Case.owner_id).join(Post, Case.post_id == Post.id).where(Case.id == case_id)
-    )
-    row = result.one_or_none()
-    return [] if row is None else [row.author_id, row.owner_id]
+        return None
+    result = await db.execute(select(Post.author_id).join(Case, Case.post_id == Post.id).where(Case.id == case_id))
+    return result.scalar_one_or_none()
 
 
 # ---------------------------------------------------------------------------
@@ -223,6 +220,15 @@ def help_offered(helper: User, case_id: UUID) -> Notice:
     return Notice(
         title="Someone offered to help",
         body=f"{first_name(helper)} offered to help with your case",
+        url=f"/cases/{case_id}",
+        tag=f"helpers-{case_id}",
+    )
+
+
+def help_accepted(author: User, case_id: UUID) -> Notice:
+    return Notice(
+        title="You're on the case",
+        body=f"{first_name(author)} accepted your offer to help",
         url=f"/cases/{case_id}",
         tag=f"helpers-{case_id}",
     )

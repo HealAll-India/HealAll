@@ -1,6 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api/client";
 import type {
   CaseClosureResponse,
+  CaseHelperDetail,
   CaseHelperResponse,
   CaseListResponse,
   CaseNoteResponse,
@@ -26,10 +27,26 @@ export function updateCaseOwner(token: string, caseId: UUID, ownerId: UUID | nul
   });
 }
 
+/** Who wants to help and who is helping. The author only. */
+export function listCaseHelpers(token: string, caseId: UUID) {
+  return apiGet<CaseHelperDetail[]>(`/v1/cases/${caseId}/helpers`, { token });
+}
+
+/** Accepting shares the exact address with them. The author only. */
+export function acceptHelper(token: string, caseId: UUID, userId: UUID) {
+  return apiPost<CaseHelperResponse>(`/v1/cases/${caseId}/helpers/${userId}/accept`, { token });
+}
+
+export function declineHelper(token: string, caseId: UUID, userId: UUID) {
+  return apiPost<CaseHelperResponse>(`/v1/cases/${caseId}/helpers/${userId}/decline`, { token });
+}
+
+/** Asks to join. Nothing opens until the author accepts. */
 export function offerHelp(token: string, caseId: UUID) {
   return apiPost<CaseHelperResponse>(`/v1/cases/${caseId}/helpers`, { token });
 }
 
+/** Takes back your own request, stops helping, or takes someone off the case. */
 export function withdrawHelp(token: string, caseId: UUID, userId: UUID) {
   return apiDelete<CaseHelperResponse>(`/v1/cases/${caseId}/helpers/${userId}`, { token });
 }

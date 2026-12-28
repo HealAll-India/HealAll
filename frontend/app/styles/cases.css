@@ -61,6 +61,19 @@
 .case-card__foot .meta-row { flex: 1; min-width: 0; align-items: center; }
 .case-card__chevron { color: var(--text-subtle); }
 .case-card__part { font-weight: var(--fw-semibold); color: var(--primary-ink); }
+.case-card__waiting {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+}
 .cases-page__more { justify-self: center; }
 .cases-page__more[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
 
@@ -100,9 +113,12 @@
 /* People */
 .case-team { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .case-team__row { display: flex; align-items: center; gap: 12px; }
+.case-team__row--answer { flex-wrap: wrap; }
+.case-team__row--answer .case-team__who { flex-basis: 140px; }
 .case-team__who { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
 .case-team__who strong { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .case-team__who > span { font-size: var(--fs-small); color: var(--text-2); }
+.case-team__row .question { flex-basis: 100%; }
 .case-team__icon {
   display: inline-flex;
   align-items: center;
@@ -114,7 +130,6 @@
   background: var(--primary-soft);
   color: var(--primary);
 }
-.case-leave { flex-direction: column; gap: 12px; }
 
 /* Notes */
 .case-note-form { display: flex; flex-direction: column; gap: 8px; }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, MapPin, Users } from "lucide-react";
+import { ChevronRight, HandHelping, MapPin, Users } from "lucide-react";
 
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
@@ -16,6 +16,7 @@ interface Props {
 export function CaseCard({ item, viewer }: Props) {
   const part = PART_LABEL[caseAccess(item, viewer).part];
   const open = item.status !== "closed";
+  const waiting = item.waiting_count ?? 0;
 
   return (
     <article className="case-card">
@@ -34,6 +35,13 @@ export function CaseCard({ item, viewer }: Props) {
           {item.post.title}
         </Link>
       </h2>
+
+      {waiting > 0 ? (
+        <p className="case-card__waiting">
+          <HandHelping size={16} aria-hidden="true" />
+          {waiting === 1 ? "1 person wants to help" : `${waiting} people want to help`}
+        </p>
+      ) : null}
 
       <div className="case-card__foot">
         <div className="meta-row">

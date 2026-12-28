@@ -18,12 +18,13 @@ from app.schemas.post import (
     AuthorInfo,
     CreatePostRequest,
     FeedResponse,
+    PostCaseInfo,
     PostResponse,
     PostSummary,
     UpdatePostRequest,
     area_coordinate,
 )
-from app.services import case_service, post_service
+from app.services import case_helper_service, case_service, post_service
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -98,7 +99,16 @@ async def get_post(
         raise NotFoundException("Post not found") from None
 
     exact = await case_service.can_see_exact_location(db, post, current_user)
-    return _post_to_response(post, author, exact_location=exact)
+    response = _post_to_response(post, author, exact_location=exact)
+    if found := await case_helper_service.post_case(db, post.id, current_user):
+        case, helper = found
+        response.case = PostCaseInfo(
+            id=case.id,
+            open=case.status in case_helper_service.JOINABLE_STATUSES,
+            helper_status=helper.status if helper else None,
+            ask_again_at=case_helper_service.can_ask_again_at(helper) if helper else None,
+        )
+    return response
 
 
 @router.patch("/{post_id}", response_model=PostResponse)

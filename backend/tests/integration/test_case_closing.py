@@ -7,7 +7,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.case import CaseClosure
+from app.models.case import CaseClosure, CaseStatus
+from app.models.post import PostStatus
 from tests.integration.conftest import get_seeker_id, seed_case
 
 
@@ -193,7 +194,7 @@ async def test_what_comes_after_a_request_to_close_waits_for_it(
 
     from app.core.exceptions import InvalidStateException
     from app.models.user import User as UserModel
-    from app.services import case_service
+    from app.services import case_helper_service, case_service
 
     seeker_id = await get_seeker_id(db_session)
     helper_id = await db_session.scalar(select(UserModel.id).where(UserModel.phone == "+919000000002"))
@@ -204,7 +205,7 @@ async def test_what_comes_after_a_request_to_close_waits_for_it(
         await case_service.close_case(db, case.id, author, "resolved", remarks, None, False)
 
     async def join(db: AsyncSession) -> None:
-        await case_service.offer_help_on_case(db, case.id, await db.get(UserModel, helper_id))
+        await case_helper_service.offer_help_on_case(db, case.id, await db.get(UserModel, helper_id))
 
     async with AsyncSession(engine) as first, AsyncSession(engine) as second:
         first_pid, second_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (first, second)]
@@ -214,3 +215,74 @@ async def test_what_comes_after_a_request_to_close_waits_for_it(
         await first.commit()
         with pytest.raises(InvalidStateException):
             await waiting
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_does", ["close", "reopen"])
+async def test_closing_and_reopening_at_once_keep_the_case_and_its_request_together(
+    engine, until_blocked, db_session: AsyncSession, seeker_headers: dict[str, str], first_does: str
+):
+    """Whoever comes second sees what the first one did to the request too, not only to the case."""
+    from sqlalchemy import func, select
+
+    from app.models.user import User as UserModel
+    from app.services import case_service
+
+    post, case = await seed_case(db_session, await get_seeker_id(db_session))
+    admin = await db_session.get(UserModel, post.author_id)
+    admin.roles = [*admin.roles, "admin"]
+    if first_does == "reopen":
+        case.status, post.status = CaseStatus.CLOSED.value, PostStatus.RESOLVED.value
+    await db_session.commit()
+
+    async def do(what: str, db: AsyncSession) -> None:
+        if what == "close":
+            await case_service.close_case(db, case.id, admin, "resolved", "Done.", None, False)
+        else:
+            await case_service.reopen_case(db, case.id, admin)
+
+    async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+        first_pid, second_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (first, second)]
+        await do(first_does, first)
+        waiting = asyncio.create_task(do("reopen" if first_does == "close" else "close", second))
+        await until_blocked(second_pid, first_pid)
+        await first.commit()
+        await waiting
+        await second.commit()
+
+    await db_session.refresh(case)
+    await db_session.refresh(post)
+    reopened = (CaseStatus.REOPENED.value, PostStatus.ACTIVE.value)
+    closed = (CaseStatus.CLOSED.value, PostStatus.RESOLVED.value)
+    assert (case.status, post.status) == (reopened if first_does == "close" else closed)
+
+
+@pytest.mark.asyncio
+async def test_an_account_can_be_deleted_while_its_case_is_being_closed(
+    engine, until_blocked, db_session: AsyncSession, seeker_headers: dict[str, str], other_user_headers: dict[str, str]
+):
+    """Both take the request before its case. The other way round, they'd wait for each other until one fails."""
+    from sqlalchemy import func, select
+
+    from app.models.case import Case
+    from app.models.user import User as UserModel
+    from app.services import case_service, user_service
+
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
+    case_id = case.id
+    admin = (await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000003"))).scalar_one()
+    admin.roles = [*admin.roles, "admin"]
+    await db_session.commit()
+
+    async with AsyncSession(engine) as closing, AsyncSession(engine) as deleting:
+        closing_pid, deleting_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (closing, deleting)]
+        await case_service.get_case_and_post(closing, case_id, lock=True)
+        waiting = asyncio.create_task(user_service.delete_account(deleting, seeker_id))
+        await until_blocked(deleting_pid, closing_pid)
+        await case_service.close_case(closing, case_id, admin, "resolved", "Done.", None, False)
+        await closing.commit()
+        await waiting
+        await deleting.commit()
+
+    assert await db_session.scalar(select(Case.id).where(Case.id == case_id)) is None
