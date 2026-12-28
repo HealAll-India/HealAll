@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   getCase: vi.fn(),
   listCaseNotes: vi.fn(),
   addCaseNote: vi.fn(),
+  offerHelp: vi.fn(),
   closeCase: vi.fn(),
   reopenCase: vi.fn(),
 }));
@@ -98,6 +99,20 @@ describe("Changing a case", () => {
     fireEvent.click(button("Add note"));
     await screen.findByText("Note added.");
     expect(button("Keep it open").disabled).toBe(true);
+  });
+
+  it("doesn't join when a second tap on \"Keep it open\" lands on what comes up there", async () => {
+    api.getCase.mockResolvedValue(asked);
+    await open("s", "admin");
+    api.reopenCase.mockResolvedValue(detail());
+    api.getCase.mockResolvedValue(detail());
+    fireEvent.click(button("Keep it open"));
+    const join = await screen.findByRole<HTMLButtonElement>("button", { name: /join as a helper/i });
+    // The case has been read again by now: nothing else keeps the button off.
+    await act(async () => {});
+    fireEvent.click(join);
+    expect(api.offerHelp).not.toHaveBeenCalled();
+    await waitFor(() => expect(join.disabled).toBe(false));
   });
 
   it("tells staff to wait when the API is a version behind", async () => {

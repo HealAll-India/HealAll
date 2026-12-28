@@ -110,7 +110,9 @@ describe("CaseDetailPage", () => {
     // Back on it: nobody asked to leave again.
     api.offerHelp.mockResolvedValue({});
     api.getCase.mockResolvedValue(detail({ viewer_is_helper: true }));
-    fireEvent.click(screen.getByRole("button", { name: /join as a helper/i }));
+    const join = screen.getByRole<HTMLButtonElement>("button", { name: /join as a helper/i });
+    await waitFor(() => expect(join.disabled).toBe(false));
+    fireEvent.click(join);
     expect(await screen.findByRole("button", { name: "Stop helping" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: /stop helping/i })).toBeNull();
   });

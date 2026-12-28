@@ -24,6 +24,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
 import { caseAccess } from "@/lib/ui/case-access";
+import { doubleTap } from "@/lib/ui/double-tap";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -228,6 +229,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
         setLeft(true);
         // Most helpers can't open the case after this. Admins, say, still can.
         await load();
+        await doubleTap();
       },
       "We couldn't take you off this case. Try again.",
     );
@@ -238,6 +240,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
         setItem(await reopenCase(token, caseId, askedAt));
         say(item.status === "closed" ? "The case is open again." : "The case stays open.");
         await load();
+        await doubleTap();
       },
       "We couldn't reopen this case. Try again.",
     );
@@ -257,6 +260,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
         stopClosing();
         discard(words);
         await load();
+        await doubleTap();
       },
       "We couldn't close this case. Try again.",
     );
