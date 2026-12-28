@@ -20,7 +20,6 @@ import {
   HandHelping,
   HeartHandshake,
   Info,
-  RotateCcw,
   TriangleAlert,
   Ban,
   Wrench,
@@ -117,7 +116,8 @@ export const CASE_STATUS: Record<string, StatusMeta> = {
   active:            { label: "Active",           tone: "info",    Icon: CircleDot,    description: "Helpers are working on this." },
   closure_requested: { label: "Closing",          tone: "warning", Icon: Clock,        description: "Closure has been requested and is awaiting confirmation." },
   closed:            { label: "Closed",           tone: "neutral", Icon: CircleCheck,  description: "This case is closed." },
-  reopened:          { label: "Reopened",         tone: "info",    Icon: RotateCcw,    description: "This case was reopened after closing." },
+  // Also after a request to close is turned down, when the case was never closed.
+  reopened:          { label: "Active",           tone: "info",    Icon: CircleDot,    description: "This case is open again." },
 };
 
 export function caseStatusMeta(value: string): StatusMeta {

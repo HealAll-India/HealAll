@@ -42,8 +42,8 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
   const [busy, setBusy] = useState(false);
   const text = remarks.trim();
 
-  // Nobody needs to call their own request fake.
-  const outcomes = part === "author" ? OUTCOMES.filter((o) => o.value !== "invalid") : OUTCOMES;
+  // Nobody needs to call their own request fake, unless they're the one who decides.
+  const outcomes = part === "author" && !closesDirectly ? OUTCOMES.filter((o) => o.value !== "invalid") : OUTCOMES;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

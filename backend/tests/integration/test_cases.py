@@ -499,13 +499,10 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
         payload = {"closure_requested_at": requested_at}
         return (await client.post(f"{url}/reopen", json=payload, headers=other_user_headers)).status_code
 
-    async def status() -> str:
-        return (await client.get(url, headers=other_user_headers)).json()["status"]
-
     first = await ask("All done, thank you.")
     assert await turn_down(first) == 200
-    # It was never closed, so it isn't "reopened".
-    assert await status() == "active"
+    # Not "active" as before: that's how a page that missed all this can tell something was decided.
+    assert (await client.get(url, headers=other_user_headers)).json()["status"] == "reopened"
     # Turned down already: there is nothing left to confirm.
     assert await confirm(first) == 409
 
@@ -515,14 +512,13 @@ async def test_answer_to_a_request_to_close_that_is_gone_is_refused(
     # From a page opened before anyone asked: its reason hasn't been read.
     assert await confirm(None) == 409
     assert await turn_down(None) == 409
-    assert await status() == "closure_requested"
+    assert (await client.get(url, headers=other_user_headers)).json()["status"] == "closure_requested"
 
     assert await confirm(second) == 200
     # Closed by now, so "Keep it open" from an old page must not open it again.
     assert await turn_down(second) == 409
     # Nothing is waiting, and none was seen: an ordinary reopen, then an ordinary close.
     assert await turn_down(None) == 200
-    assert await status() == "reopened"
     assert await confirm(None) == 200
 
 
@@ -560,7 +556,10 @@ async def test_no_reason_is_shown_rather_than_another_one(
         await db_session.commit()
         return await case_service.pending_closure_request(db_session, case, admin)
 
-    assert await shown_after_writing("Another one.", asked - timedelta(milliseconds=8)) is None
+    # Before close_case gave both the same time, what they wrote was a moment older. Theirs if it's all they wrote.
+    moment = timedelta(milliseconds=8)
+    assert (await shown_after_writing("Thank you.", asked - moment)).remarks == "Thank you."
+    assert await shown_after_writing("Another one.", asked - 2 * moment) is None
     assert (await shown_after_writing("All done.", asked)).remarks == "All done."
 
     await user_service.delete_account(db_session, coordinator.id)

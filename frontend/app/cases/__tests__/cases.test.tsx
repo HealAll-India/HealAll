@@ -70,7 +70,7 @@ describe("CasesPage", () => {
     expect(cards[1].textContent).toContain("1 helper");
     expect(cards[2].textContent).toContain("Closed");
     expect(cards[2].textContent).toContain("3 helpers");
-    expect(cards[3].textContent).toContain("Reopened");
+    expect(cards[3].textContent).toContain("Active");
     expect(within(cards[0]).getByRole("link").getAttribute("href")).toBe("/cases/1");
   });
 

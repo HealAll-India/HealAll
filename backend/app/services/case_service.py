@@ -204,16 +204,20 @@ async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) ->
     if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
         return None
 
-    # close_case gives both the same time, so this is the very request ``case`` shows. None beats a
-    # guess: the reason may be gone with the account of whoever wrote it.
     result = await db.execute(
         select(CaseClosure).where(
             CaseClosure.case_id == case.id,
             CaseClosure.closed_by == case.closure_requested_by,
-            CaseClosure.created_at == case.closure_requested_at,
         )
     )
-    return result.scalar_one_or_none()
+    written = result.scalars().all()
+    # close_case gives both the same time, so this is the very request ``case`` shows.
+    for closure in written:
+        if closure.created_at == case.closure_requested_at:
+            return closure
+    # It didn't always, but if they only ever wrote one, that's it. Otherwise None, not a guess:
+    # the reason may also be gone with the account of whoever wrote it.
+    return written[0] if len(written) == 1 else None
 
 
 def _check_seen_request(case: Case, seen_request: datetime | None | EllipsisType) -> None:
@@ -460,8 +464,7 @@ async def reopen_case(
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Only closed or closure requested cases can be reopened")
 
-    # Turned down: it was never closed, so it's simply active.
-    case.status = CaseStatus.REOPENED.value if case.status == CaseStatus.CLOSED.value else CaseStatus.ACTIVE.value
+    case.status = CaseStatus.REOPENED.value
     case.closed_at = None
     case.closure_requested_by = None
     case.closure_requested_at = None

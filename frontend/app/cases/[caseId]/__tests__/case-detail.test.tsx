@@ -175,15 +175,17 @@ describe("CaseDetailPage", () => {
         closure_request: { remarks: "My cousin helped me.", resolution_type: "withdrawn" },
       }),
     );
-    api.reopenCase.mockResolvedValue(detail());
+    api.reopenCase.mockResolvedValue(detail({ status: "reopened" }));
     render(<CaseDetailPage />);
     expect(await screen.findByText(/the person who asked for help wants to close this case/i)).toBeTruthy();
     // The form promises a verifier reads this.
     expect(screen.getByText("My cousin helped me.")).toBeTruthy();
     expect(screen.getByText("No longer needed")).toBeTruthy();
-    api.getCase.mockResolvedValue(detail());
+    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
     fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
     expect(await screen.findByText("The case stays open.")).toBeTruthy();
+    expect(await screen.findByText("Active")).toBeTruthy();
+    expect(screen.queryByText(/to close this case\./i)).toBeNull();
     expect(api.reopenCase).toHaveBeenCalledWith("t", "k1", "2026-12-27T10:00:00.123456Z");
   });
 
@@ -214,7 +216,7 @@ describe("CaseDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^close/i }));
 
     expect(await screen.findByText(/already answered or replaced/i)).toBeTruthy();
-    expect(await screen.findByText("Reopened")).toBeTruthy();
+    expect(await screen.findByText("Active")).toBeTruthy();
     expect(api.closeCase.mock.calls[0][2]).toMatchObject({ closure_requested_at: "2026-12-27T10:00:00.123456Z" });
     // Their draft answered the old request. It mustn't be one tap away from closing the case anyway.
     expect(screen.queryByLabelText("What happened?")).toBeNull();
@@ -282,13 +284,9 @@ describe("CaseDetailPage", () => {
     fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "All sorted now. " } });
     fireEvent.click(screen.getByRole("button", { name: "Ask to close" }));
     await screen.findByRole("alert");
+    const request = { remarks: "All sorted now.", resolution_type: "resolved" };
     api.getCase.mockResolvedValue(
-      detail({
-        status: "closure_requested",
-        closure_requested_by: "author",
-        closure_requested_at: "2026-12-27T10:00:00Z",
-        closure_request: { remarks: "All sorted now.", resolution_type: "resolved" },
-      }),
+      detail({ status: "closure_requested", closure_requested_by: "author", closure_requested_at: "2026-12-27T10:00:00Z", closure_request: request }),
     );
     fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Thanks." } });
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
@@ -312,7 +310,7 @@ describe("CaseDetailPage", () => {
     };
     await reread(detail({ status: "closure_requested", closure_requested_by: "author", closure_requested_at: "2026-12-27T10:00:00Z" }), "Closing");
     expect(screen.queryByLabelText("What happened?")).toBeNull();
-    await reread(detail({ status: "reopened" }), "Reopened");
+    await reread(detail({ status: "reopened" }), "Active");
     expect(screen.queryByLabelText("What happened?")).toBeNull();
   });
 

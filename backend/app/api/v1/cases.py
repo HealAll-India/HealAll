@@ -168,6 +168,8 @@ async def update_case(
         current_user=current_user,
         owner_id=payload.owner_id,
     )
+    # Before the commit: once it's saved, a failed lookup mustn't say it wasn't.
+    viewer_is_helper = case.id in await case_service.helper_case_ids(db, [case.id], current_user)
     try:
         await db.commit()
     except IntegrityError:
@@ -184,7 +186,7 @@ async def update_case(
         post=post,
         helper_count=helper_count,
         owner=owner,
-        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], current_user),
+        viewer_is_helper=viewer_is_helper,
     )
 
 
@@ -394,6 +396,7 @@ async def reopen_case(
         case_id=case.id,
         current_user=current_user,
     )
+    viewer_is_helper = case.id in await case_service.helper_case_ids(db, [case.id], current_user)
     try:
         await db.commit()
     except IntegrityError:
@@ -410,5 +413,5 @@ async def reopen_case(
         post=post,
         helper_count=helper_count,
         owner=owner,
-        viewer_is_helper=detail_case.id in await case_service.helper_case_ids(db, [detail_case.id], current_user),
+        viewer_is_helper=viewer_is_helper,
     )

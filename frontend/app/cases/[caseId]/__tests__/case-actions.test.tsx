@@ -100,6 +100,35 @@ describe("Changing a case", () => {
     expect(button("Keep it open").disabled).toBe(true);
   });
 
+  it("warns staff that there's no reason to read when the API is a version behind", async () => {
+    api.getCase.mockResolvedValue({ ...asked, viewer_is_helper: undefined });
+    await open("s", "admin");
+    expect(screen.getByText(/you can close it below/i)).toBeTruthy();
+    expect(screen.getByText(/we can't show their reason/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep it open" })).toBeNull();
+  });
+
+  it.each([
+    ["only a verifier's own", ["case_verifier"], 1],
+    ["not the author's", [], 0],
+  ])("offers \"Not a genuine request\" to who decides: %s", async (_, roles, shown) => {
+    await open("author", ...roles);
+    fireEvent.click(button(/close this case/i));
+    expect(screen.queryAllByLabelText(/not a genuine request/i)).toHaveLength(shown);
+  });
+
+  it("drops a draft when a request came and was turned down in the meantime", async () => {
+    api.addCaseNote.mockResolvedValue({ id: "n1", body: "Called.", author: { name: "Me" }, created_at: "2026-12-27T09:00:00Z" });
+    await open("s", "admin");
+    fireEvent.click(button(/close this case/i));
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "All done." } });
+    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Called." } });
+    fireEvent.click(button("Add note"));
+    await waitFor(() => expect(screen.queryByLabelText("What happened?")).toBeNull());
+    expect(screen.getByText("All done.")).toBeTruthy();
+  });
+
   it("tells someone who isn't staff any more why they can see the case", async () => {
     await open("v");
     expect(screen.getByText("You can see this case because you checked the request.")).toBeTruthy();

@@ -22,7 +22,7 @@ import { dayLabel } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
-import { caseAccess } from "@/lib/ui/case-access";
+import { caseAccess, type CaseAccess } from "@/lib/ui/case-access";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -304,7 +304,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
         </Link>
       </section>
 
-      <CaseClosure item={item} viewerId={viewer.id} canReopen={access.canReopen} busy={busy} onReopen={reopen} />
+      <CaseClosure item={item} viewerId={viewer.id} access={access} busy={busy} onReopen={reopen} />
 
       <CaseTeam item={item} access={access} busy={busy} onOffer={offer} onLeave={leave} />
 
@@ -352,13 +352,13 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 interface ClosureProps {
   item: CaseResponse;
   viewerId: string;
-  canReopen: boolean;
+  access: CaseAccess;
   busy: boolean;
   onReopen: () => void;
 }
 
 /** Says where closing stands: asked for (and by whom), or done. Nothing while the case is open. */
-function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps) {
+function CaseClosure({ item, viewerId, access: { canClose, canReopen }, busy, onReopen }: ClosureProps) {
   if (item.status === "closed") {
     return (
       <section className="notice notice--success case-closure">
@@ -389,14 +389,14 @@ function CaseClosure({ item, viewerId, canReopen, busy, onReopen }: ClosureProps
       <Clock size={20} aria-hidden="true" />
       <p>
         <strong>{who} to close this case.</strong>{" "}
-        {canReopen ? "Close it below, or keep it open." : "It stays open until a verifier confirms."}
+        {canReopen ? "Close it below, or keep it open." : canClose ? "You can close it below." : "It stays open until a verifier confirms."}
       </p>
       {reason ? (
         <blockquote className="case-closure__reason">
           {outcome ? <strong>{outcome}</strong> : null}
           {reason.remarks}
         </blockquote>
-      ) : canReopen ? (
+      ) : canClose ? (
         <p className="case-closure__gone">We can&apos;t show their reason. Check with the people on this case before you close it.</p>
       ) : null}
       {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
