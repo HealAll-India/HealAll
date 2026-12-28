@@ -305,7 +305,14 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <CaseNotes notes={notes} body={note} onBody={setNote} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 
-      <UnsentWords words={unsent} onDiscard={discard} />
+      <UnsentWords
+        words={unsent}
+        onDiscard={(words) => {
+          discard(words);
+          // The button goes with the focus on it, and the next one along may discard other words.
+          document.getElementById("case-notes-title")?.focus({ preventScroll: true });
+        }}
+      />
 
       {closing ? (
         <section className="card case-section" aria-labelledby="case-close-title">

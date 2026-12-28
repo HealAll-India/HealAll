@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useId, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { CasePart } from "@/lib/ui/case-access";
 
@@ -47,10 +48,14 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (text.length < MIN_LENGTH || busy) return;
+    const from = document.activeElement as HTMLElement | null;
     setBusy(true);
     const ok = await onSubmit(outcome);
     // On success the page swaps this form out.
-    if (!ok) setBusy(false);
+    if (ok) return;
+    flushSync(() => setBusy(false));
+    // Turning the controls off took the focus. Back to where they were, to try again.
+    if (document.activeElement === document.body) from?.focus();
   }
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { type Dispatch, FormEvent, type SetStateAction, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { CircleAlert, Lock } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -31,9 +32,12 @@ export function CaseNotes({ notes, body, onBody, onAdd, onRetry, retrying }: Pro
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (text.length < MIN_LENGTH || busy) return;
+    const from = document.activeElement as HTMLElement | null;
     setBusy(true);
     const ok = await onAdd(text);
-    setBusy(false);
+    flushSync(() => setBusy(false));
+    // Turning the button off took the focus. Back to it, to try again.
+    if (!ok && document.activeElement === document.body) from?.focus();
     // Keeps what they went on typing while it was sent.
     if (ok) onBody((now) => (now.trim() === text ? "" : now));
   }
@@ -41,7 +45,7 @@ export function CaseNotes({ notes, body, onBody, onAdd, onRetry, retrying }: Pro
   return (
     <section className="card case-section" aria-labelledby="case-notes-title">
       <div>
-        <h2 id="case-notes-title" className="case-section__title">Notes</h2>
+        <h2 id="case-notes-title" tabIndex={-1} className="case-section__title">Notes</h2>
         <p className="case-section__hint">
           <Lock size={14} aria-hidden="true" /> Only the people on this case, the verifiers who checked it and HealAll admins can read these.
         </p>

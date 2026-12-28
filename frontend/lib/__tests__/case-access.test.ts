@@ -57,6 +57,11 @@ describe("caseAccess", () => {
     expect(caseAccess(item, member("h", "case_verifier"))).toMatchObject({ canLeave: false, canClose: false, canReopen: true });
   });
 
+  it("takes members for helpers, and staff for staff, while the API doesn't say", () => {
+    expect(caseAccess(make({ viewer_is_helper: undefined }), member("h")).part).toBe("helper");
+    expect(caseAccess(make({ viewer_is_helper: undefined }), member("s", "case_verifier")).part).toBe("staff");
+  });
+
   it("offers neither joining nor leaving while the API doesn't say whether you help", () => {
     const access = caseAccess(make({ viewer_is_helper: undefined }), member("s", "admin"));
     expect(access).toMatchObject({ canOffer: false, canLeave: false });

@@ -80,6 +80,8 @@ describe("Words someone didn't get to send", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Discard" })[0]);
     expect(screen.queryByText("First words.")).toBeNull();
     expect(screen.getByText("Second words.")).toBeTruthy();
+    // Not on the next "Discard", which is for other words.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Notes" }));
   });
 
   it("stay when something else is sent, and go when they are sent", async () => {
@@ -108,6 +110,25 @@ describe("Words someone didn't get to send", () => {
     expect(box("What happened?")?.readOnly).toBe(false);
     expect(box("What happened?")?.value).toBe("All done.");
     expect(screen.getByRole("radio", { name: /help was given/i }).matches(":disabled")).toBe(false);
+  });
+
+  it.each([
+    ["closing", "Ask to close"],
+    ["note", "Add note"],
+  ])("can be sent again from the same button when a %s fails", async (_, name) => {
+    let refuse: (err: Error) => void = () => {};
+    const never = () => new Promise((_resolve, reject) => { refuse = reject; });
+    api.closeCase.mockImplementation(never);
+    api.addCaseNote.mockImplementation(never);
+    await writeClosing("All done.");
+    type("Add a note", "Rice came on Tuesday.");
+    const send = screen.getByRole("button", { name });
+    send.focus();
+    fireEvent.click(send);
+    // Browsers take the focus off a button that's turned off. jsdom leaves it there.
+    send.blur();
+    await act(async () => refuse(new TypeError("Failed to fetch")));
+    expect(document.activeElement).toBe(send);
   });
 
   it("are kept when staff leave the case open after all", async () => {
@@ -152,5 +173,7 @@ describe("Words someone didn't get to send", () => {
     click(/yes|stop/i);
     await screen.findByRole("heading", { name: /you've stopped helping/i });
     expect(screen.getByText("Rice came on Tuesday.")).toBeTruthy();
+    // It's them who left: the case is as it was.
+    expect(screen.queryByText(/the case has changed/i)).toBeNull();
   });
 });

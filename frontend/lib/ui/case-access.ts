@@ -31,8 +31,11 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
   const isClosed = item.status === "closed";
   const isClosing = item.status === "closure_requested";
 
+  // An API that's a version behind doesn't say. Whoever else can open the case is almost always a helper.
+  const isHelper = item.viewer_is_helper ?? !isStaff;
+
   return {
-    part: isAuthor ? "author" : isCoordinator ? "coordinator" : item.viewer_is_helper ? "helper" : "staff",
+    part: isAuthor ? "author" : isCoordinator ? "coordinator" : isHelper ? "helper" : "staff",
     canOffer: item.viewer_is_helper === false && !isAuthor && !isCoordinator && !isClosed && !isClosing,
     canLeave: item.viewer_is_helper === true && !isClosed,
     canClose: !isClosed && (isStaff || ((isAuthor || isCoordinator) && !isClosing)),
