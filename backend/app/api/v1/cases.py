@@ -177,7 +177,8 @@ async def update_case(
         case_id=case_id,
         current_user=current_user,
         owner_id=payload.owner_id,
-        seen_owner_id=payload.seen_owner_id,
+        # As for closing: null means they saw no coordinator, left out means the client didn't say.
+        seen_owner_id=payload.seen_owner_id if "seen_owner_id" in payload.model_fields_set else ...,
     )
     # The whole reply before the commit: once it's saved, a failed lookup mustn't say it wasn't.
     response = await _case_response(db, case, post, helper_count, current_user)
@@ -399,7 +400,7 @@ async def close_case(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseClosureResponse:
-    """Request closure (owner/help-seeker) or confirm closure (verifier/admin)."""
+    """Request closure (owner/help-seeker) or confirm it (admins, and verifiers who are on the case)."""
     _case, closure = await case_service.close_case(
         db=db,
         case_id=case_id,
@@ -436,7 +437,7 @@ async def reopen_case(
     db: Annotated[AsyncSession, Depends(get_db)],
     payload: ReopenCaseRequest | None = None,
 ) -> CaseResponse:
-    """Reopen a case (verifier/admin/head_admin only)."""
+    """Reopen a case (admins, and verifiers who are on the case)."""
     case = await case_service.reopen_case(
         db=db,
         case_id=case_id,

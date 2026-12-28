@@ -83,7 +83,7 @@ class UpdateCaseRequest(BaseModel):
     """Update case metadata."""
 
     owner_id: UUID | None = None
-    # The coordinator the client showed. If that's someone else by now, nothing changes.
+    # The coordinator the client showed, null for none. If that has changed by now, nothing else does.
     seen_owner_id: UUID | None = None
 
 

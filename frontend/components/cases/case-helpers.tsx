@@ -11,6 +11,7 @@ import type { CaseHelperDetail } from "@/lib/types/api";
 interface Props {
   /** null = failed to load. */
   people: CaseHelperDetail[] | null;
+  coordinatorId?: string;
   busy: boolean;
   closed: boolean;
   onAccept: (person: CaseHelperDetail) => Promise<boolean>;
@@ -50,7 +51,7 @@ const WORDS: Record<Answer, { button: string; question: (name: string) => string
 type Pressed = { who: string; answer: Answer };
 
 /** For the author: who wants to help, to accept or decline, and who already sees their address. */
-export function CaseHelpers({ people, busy, closed, onAccept, onDecline, onRemove, onAskToChat, onRetry }: Props) {
+export function CaseHelpers({ people, coordinatorId, busy, closed, onAccept, onDecline, onRemove, onAskToChat, onRetry }: Props) {
   // Every answer asks first. When one is given its row goes, and the next person's buttons come up right
   // where it was: a second tap there mustn't share the author's address with them.
   const [asking, setAsking] = useState<Pressed | null>(null);
@@ -95,11 +96,13 @@ export function CaseHelpers({ people, busy, closed, onAccept, onDecline, onRemov
   function question(person: CaseHelperDetail, ...answers: Answer[]) {
     if (asking?.who !== person.member.id || !answers.includes(asking.answer)) return null;
     const word = WORDS[asking.answer];
+    // The API ends both, because the coordinator sees the address too.
+    const endsCoordinating = asking.answer !== "accept" && person.member.id === coordinatorId;
     const send = { accept: onAccept, decline: onDecline, remove: onRemove }[asking.answer];
     return (
       <Question
         question={word.question(person.member.name)}
-        detail={word.detail}
+        detail={endsCoordinating ? `They stop coordinating this case too. ${word.detail}` : word.detail}
         confirm={word.confirm}
         keep={word.keep}
         danger={asking.answer !== "accept"}

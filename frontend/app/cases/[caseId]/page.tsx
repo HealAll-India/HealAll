@@ -115,6 +115,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       if (mine !== latestDetail.current) return;
       if (err instanceof ApiError && [403, 404].includes(err.status)) setNoAccess(true);
       setLoadError(errorText(err, "We couldn't load this case."));
+      // Read again after a change, the people on an old list would still have the buttons just used.
+      setPeople((before) => (before?.length ? null : before));
     }
   }, [token, caseId, viewer.id]);
 
@@ -411,6 +413,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       {access.part === "author" ? (
         <CaseHelpers
           people={people}
+          coordinatorId={item.owner?.id}
           busy={busy}
           closed={item.status === "closed"}
           onAccept={accept}

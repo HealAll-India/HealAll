@@ -229,12 +229,13 @@ async def update_case_owner(
     case_id: UUID,
     current_user: User,
     owner_id: UUID | None,
-    seen_owner_id: UUID | None = None,
+    seen_owner_id: UUID | None | EllipsisType = ...,
 ) -> tuple[Case, Post, int]:
     """Assign or clear a case owner (admins, and verifiers who are on the case).
 
     The post's author can clear it too: the owner sees their exact address.
-    ``seen_owner_id`` is the owner the member saw, if the client said so.
+    ``seen_owner_id`` is the owner the member saw, None if they saw none, or
+    ``...`` when the client didn't say.
     """
     if owner_id is not None:
         await user_service.keep_account(db, owner_id)
@@ -247,8 +248,8 @@ async def update_case_owner(
         if not await _is_case_team_member(db, case, post, current_user):
             raise ForbiddenException("You don't have access to this case")
 
-    if seen_owner_id is not None and case.owner_id != seen_owner_id:
-        raise InvalidStateException("That person doesn't coordinate this case any more")
+    if seen_owner_id is not ... and case.owner_id != seen_owner_id:
+        raise InvalidStateException("The coordinator changed after you opened this case. Check the case again.")
 
     if owner_id is not None:
         if await user_service.is_user_blocked(db, post.author_id, owner_id):
@@ -322,7 +323,7 @@ async def close_case(
     impact_consent: bool,
     seen_request: datetime | None | EllipsisType = ...,
 ) -> tuple[Case, CaseClosure]:
-    """Create closure request or directly confirm closure (verifier/admin).
+    """Create closure request or directly confirm closure (admins, and verifiers who are on the case).
 
     For ``seen_request`` see ``_check_seen_request``.
     """
@@ -334,6 +335,9 @@ async def close_case(
 
     if not can_confirm and not can_request:
         raise ForbiddenException("Only case owner/help-seeker/verifier can close a case")
+    # Closing takes the request off the feed, and a verifier who isn't on the case can't read why it should close.
+    if not await _is_case_team_member(db, case, post, current_user):
+        raise ForbiddenException("You don't have access to this case")
 
     if case.status == CaseStatus.CLOSED.value:
         raise InvalidStateException("Case is already closed")
@@ -385,7 +389,7 @@ async def reopen_case(
     current_user: User,
     seen_request: datetime | None | EllipsisType = ...,
 ) -> Case:
-    """Reopen a closed case, or turn down a request to close one (verifier/admin).
+    """Reopen a closed case, or turn down a request to close one (admins, and verifiers who are on the case).
 
     For ``seen_request`` see ``_check_seen_request``.
     """
@@ -393,6 +397,8 @@ async def reopen_case(
         raise ForbiddenException("Only verifier/admin can reopen cases")
 
     case, post = await get_case_and_post(db, case_id, lock=True)
+    if not await _is_case_team_member(db, case, post, current_user):
+        raise ForbiddenException("You don't have access to this case")
     _check_seen_request(case, seen_request)
 
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:

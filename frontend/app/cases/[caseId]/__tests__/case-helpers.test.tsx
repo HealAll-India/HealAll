@@ -328,6 +328,33 @@ describe("Joining a case", () => {
     expect(await screen.findByRole("button", { name: "Accept Ravi Kumar" })).toBeTruthy();
   });
 
+  it("shows no old answers when the case can't be read again after one", async () => {
+    signIn("author");
+    api.getCase.mockResolvedValue(detail({ helper_count: 0, waiting_count: 1 }));
+    api.listCaseHelpers.mockResolvedValue([person("a", "Asha Rao", "pending")]);
+    api.acceptHelper.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Accept Asha Rao" }));
+    api.getCase.mockRejectedValue(new ApiError("Down", 503));
+    click("Yes, accept");
+    expect(await screen.findByText("We couldn't load who wants to help.")).toBeTruthy();
+    expect(button(/asha rao/i)).toBeNull();
+  });
+
+  it.each([
+    ["pending", "Decline Asha Rao"],
+    ["active", "Remove Asha Rao"],
+  ] as const)("says that a no to a coordinator who is %s ends coordinating too", async (status, name) => {
+    signIn("author");
+    api.getCase.mockResolvedValue(detail({ waiting_count: 1, owner: { id: "a", name: "Asha Rao", verification_level: 1 } }));
+    api.listCaseHelpers.mockResolvedValue([person("a", "Asha Rao", status), person("m", "Meera Shah", status)]);
+    render(<CaseDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name }));
+    expect(screen.getByText(/they stop coordinating this case too/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: name.replace("Asha Rao", "Meera Shah") }));
+    expect(screen.queryByText(/coordinating this case too/i)).toBeNull();
+  });
+
   it("ignores a slow, older list of people once a newer load is in", async () => {
     signIn("author");
     let finishOld: (people: CaseHelperDetail[]) => void = () => {};

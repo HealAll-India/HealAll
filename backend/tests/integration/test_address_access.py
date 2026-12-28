@@ -199,16 +199,45 @@ async def test_the_author_ends_coordinating_only_for_the_coordinator_they_saw(
     case.owner_id = now.id
     await db_session.commit()
 
-    async def end(seen: User) -> int:
-        payload = {"owner_id": None, "seen_owner_id": str(seen.id)}
+    async def end(seen: User | None) -> int:
+        payload = {"owner_id": None, "seen_owner_id": str(seen.id) if seen else None}
         return (await client.patch(f"/v1/cases/{case.id}", json=payload, headers=_auth(author))).status_code
 
     assert await end(before) == 409
+    # From a page opened before there was one.
+    assert await end(None) == 409
     assert await _sees_address(client, case, now) is True
     assert await end(now) == 200
     assert await _sees_address(client, case, now) is False
     # Already done, by another tab say.
     assert await end(now) == 409
+    assert await end(None) == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("on_the_case", [False, True])
+async def test_only_verifiers_on_the_case_close_or_reopen_it(
+    client: AsyncClient, db_session: AsyncSession, case: Case, on_the_case: bool
+):
+    """Closing takes the request off the feed, and others can't read why someone asked for it."""
+    verifier, admin = await _user(db_session, "0005", VERIFIER), await _user(db_session, "0006", ADMIN)
+    if on_the_case:
+        db_session.add(_checked(case.post_id, verifier, VerificationDecision.VERIFIED))
+    await db_session.commit()
+    url, payload = f"/v1/cases/{case.id}", {"resolution_type": "resolved", "closure_remarks": "All done."}
+
+    async def feed_shows_it() -> bool:
+        feed = await client.get("/v1/feed", headers=_auth(verifier))
+        assert feed.status_code == 200, feed.text
+        return str(case.post_id) in feed.text
+
+    allowed = 200 if on_the_case else 403
+    assert (await client.post(f"{url}/close", json=payload, headers=_auth(verifier))).status_code == allowed
+    assert await feed_shows_it() is (not on_the_case)
+    if not on_the_case:
+        assert (await client.post(f"{url}/close", json=payload, headers=_auth(admin))).status_code == 200
+    assert (await client.post(f"{url}/reopen", headers=_auth(verifier))).status_code == allowed
+    assert await feed_shows_it() is on_the_case
 
 
 @pytest.mark.asyncio
