@@ -9,6 +9,8 @@ import { ChevronLeft } from "lucide-react";
 import { signup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { ageRanges } from "@/lib/constants";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import type { SignupRequest } from "@/lib/types/api";
@@ -18,6 +20,7 @@ import { TermsConsent } from "@/components/auth/terms-consent";
 export default function OtpSignupPage() {
   const router = useRouter();
   useAuthRedirect();
+  const hydrated = useHydrated();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +33,20 @@ export default function OtpSignupPage() {
     age_range: "25-34",
     invite_code: "",
     roles: ["help_seeker"],
+  });
+  const formRef = useEarlyInput<HTMLFormElement>((form) => {
+    const early = new FormData(form);
+    const text = (name: string) => String(early.get(name) ?? "");
+    // The location picker looks after itself.
+    setFormData(prev => ({
+      ...prev,
+      invite_code: text("invite_code"),
+      name: text("name"),
+      email: text("email"),
+      phone: text("phone"),
+      age_range: text("age_range") as SignupRequest["age_range"],
+      roles: early.getAll("roles") as SignupRequest["roles"],
+    }));
   });
 
   function setRole(role: "helper" | "help_seeker", checked: boolean) {
@@ -70,10 +87,11 @@ export default function OtpSignupPage() {
           <ChevronLeft size={16} aria-hidden="true" /> Use Google instead, it&apos;s faster
         </Link>
 
-        <form className="auth-form auth-form--roomy" onSubmit={handleSubmit}>
+        <form ref={formRef} className="auth-form auth-form--roomy" onSubmit={handleSubmit}>
           <label>
             Invite code
             <input
+              name="invite_code"
               value={formData.invite_code}
               onChange={e => setFormData(prev => ({ ...prev, invite_code: e.target.value }))}
               placeholder="HEAL-XXXXXX"
@@ -84,15 +102,15 @@ export default function OtpSignupPage() {
           </label>
           <label>
             Full name
-            <input value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} placeholder="Your name" autoComplete="name" required />
+            <input name="name" value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} placeholder="Your name" autoComplete="name" required />
           </label>
           <label>
             Email
-            <input type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} placeholder="you@example.com" autoComplete="email" inputMode="email" required />
+            <input type="email" name="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} placeholder="you@example.com" autoComplete="email" inputMode="email" required />
           </label>
           <label>
             Mobile number
-            <input value={formData.phone} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
+            <input name="phone" value={formData.phone} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
             <span className="auth-hint">{PHONE_HINT}</span>
           </label>
           <IndiaLocationPicker
@@ -102,7 +120,7 @@ export default function OtpSignupPage() {
           />
           <label>
             Age range
-            <select value={formData.age_range} onChange={e => setFormData(prev => ({ ...prev, age_range: e.target.value as SignupRequest["age_range"] }))}>
+            <select name="age_range" value={formData.age_range} onChange={e => setFormData(prev => ({ ...prev, age_range: e.target.value as SignupRequest["age_range"] }))}>
               {ageRanges.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
             <span className="auth-hint">HealAll is for people 18 and over.</span>
@@ -110,16 +128,16 @@ export default function OtpSignupPage() {
           <fieldset className="auth-roles">
             <legend>I want to</legend>
             <label className="auth-check">
-              <input type="checkbox" checked={formData.roles.includes("help_seeker")} onChange={e => setRole("help_seeker", e.target.checked)} />
+              <input type="checkbox" name="roles" value="help_seeker" checked={formData.roles.includes("help_seeker")} onChange={e => setRole("help_seeker", e.target.checked)} />
               Ask the community for help
             </label>
             <label className="auth-check">
-              <input type="checkbox" checked={formData.roles.includes("helper")} onChange={e => setRole("helper", e.target.checked)} />
+              <input type="checkbox" name="roles" value="helper" checked={formData.roles.includes("helper")} onChange={e => setRole("helper", e.target.checked)} />
               Offer help to others
             </label>
           </fieldset>
           <TermsConsent />
-          <button disabled={loading} type="submit">
+          <button disabled={loading || !hydrated} type="submit">
             {loading ? "Creating your account…" : "Create account"}
           </button>
         </form>

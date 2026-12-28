@@ -11,6 +11,7 @@ import { googleSignup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { ageRanges } from "@/lib/constants";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import { TermsConsent } from "@/components/auth/terms-consent";
@@ -55,6 +56,7 @@ export default function SignupPage() {
 
   const [step, setStep]               = useState<Step>("invite");
   const [inviteCode, setInviteCode]   = useState("");
+  const inviteRef = useEarlyInput<HTMLInputElement>((field) => setInviteCode(field.value));
   const [googleData, setGoogleData]   = useState<GoogleData | null>(null);
 
   // Phone-step fields
@@ -152,6 +154,7 @@ export default function SignupPage() {
               <label htmlFor="signup-invite">Invite code</label>
               <input
                 id="signup-invite"
+                ref={inviteRef}
                 value={inviteCode}
                 onChange={e => { setInviteCode(e.target.value); setError(null); }}
                 placeholder="HEAL-XXXXXX"
