@@ -539,3 +539,24 @@ export interface Under18WarnResponse {
 export interface Under18CloseResponse {
   closed: number;
 }
+
+/** News from the HealAll team. */
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  created_at: string;
+  edited_at: string | null;
+  is_new: boolean;
+}
+
+export interface AnnouncementList {
+  items: Announcement[];
+  page: number;
+  per_page: number;
+  total: number;
+  has_next: boolean;
+  /** When the newest one was posted, or null with none. */
+  latest_at: string | null;
+}

@@ -6,14 +6,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
+import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
+import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { unsubscribeThisDevice } from "@/lib/push/web-push";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 import { AccountMenu } from "./account-menu";
+import { AnnouncementsButton } from "./announcements-button";
 import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
+import { useAnnouncementCount } from "./use-announcement-count";
 import { useRequestCount } from "./use-request-count";
 import { useVerifyCount } from "./use-verify-count";
 
@@ -30,6 +35,8 @@ export function AppShell({ children }: Props) {
   const isAuthed = hydrated && Boolean(accessToken) && Boolean(user);
   const verifyCount = useVerifyCount(isAuthed ? accessToken : null, user?.verification_level ?? 0, pathname);
   const requestCount = useRequestCount(isAuthed ? accessToken : null, pathname);
+  const newsCount = useAnnouncementCount(ANNOUNCEMENTS_LIVE && isAuthed ? accessToken : null, pathname);
+  const showNews = ANNOUNCEMENTS_LIVE && hydrated && (isAuthed || ANNOUNCEMENTS_PUBLIC);
   const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: requestCount };
   const showTabBar = isAuthed && !isTabBarHidden(pathname);
 
@@ -93,6 +100,12 @@ export function AppShell({ children }: Props) {
           ) : null}
 
           <div className="topbar__actions">
+            {COMMUNITY_IS_OPEN ? (
+              <Link href="/community" className="topbar__community" aria-label="Community on WhatsApp" title="Community on WhatsApp">
+                <WhatsAppIcon />
+              </Link>
+            ) : null}
+            {showNews ? <AnnouncementsButton pathname={pathname} unread={newsCount} /> : null}
             {isAuthed && user ? (
               <>
                 <Link href="/posts/new" className="btn-primary btn-sm topbar__ask">
@@ -119,7 +132,9 @@ export function AppShell({ children }: Props) {
             <Link href="/terms">Terms</Link>
             <Link href="/child-safety">Child safety</Link>
             <Link href="/#community-guidelines">Community guidelines</Link>
+            {COMMUNITY_IS_OPEN ? <Link href="/community">Community</Link> : null}
             <Link href="/contributors">Contributors</Link>
+            <Link href="/install">Get the app</Link>
             <Link href="/changelog">Changelog</Link>
             <a href="mailto:hello@healallindia.com">Contact</a>
           </div>

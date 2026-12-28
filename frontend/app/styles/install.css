@@ -22,3 +22,26 @@ main.install-page { max-width: 560px; }
 .install-steps .lucide { flex: none; margin-top: 2px; color: var(--primary); }
 
 .install-note { margin: 0; font-size: var(--fs-small); color: var(--text-2); }
+
+.install-body { display: grid; gap: 12px; }
+a.install-cta { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+
+.install-phones { display: grid; gap: 12px; }
+.install-phones__title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0; font-size: var(--fs-body); font-weight: 700;
+}
+.install-phones__title .lucide { color: var(--primary); }
+
+/* Home page card that leads here. */
+.hsec__head.home-get-app { align-items: center; margin-bottom: 0; }
+.home-get-app__icon {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+@media (max-width: 640px) {
+  .home-get-app .btn-primary { width: 100%; }
+}

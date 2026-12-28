@@ -120,7 +120,8 @@ const nextConfig: NextConfig = {
               `img-src ${mapImageSources.join(" ")};`,
               // drive.google.com is required so the Community Guidelines PDF
               // iframe on the landing page can render the file/preview URL.
-              `frame-src 'self' https://accounts.google.com https://drive.google.com ${vercelLiveFrame.join(" ")};`,
+              // www.youtube-nocookie.com plays the home page film (film-player.tsx).
+              `frame-src 'self' https://accounts.google.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
               `connect-src 'self' ${apiOrigin} ${mediaOrigins.join(" ")} ${vercelLiveConnect.join(" ")};`,
             ].join(' '),
           },

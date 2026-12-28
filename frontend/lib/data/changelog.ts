@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.13.0",
+    date: "2026-12-27",
+    title: "Join the community on WhatsApp",
+    items: [
+      { tag: "feature", text: "A new Community page says what our WhatsApp group is for and how to stay safe there, with a button to ask to join." },
+      { tag: "feature", text: "The WhatsApp icon in the top bar, a card on the home page and links in the footer and the Me tab take you there." }
+    ]
+  },
+  {
     version: "v0.12.0",
     date: "2026-12-26",
     title: "HealAll is back, with more ways to stay safe",
@@ -33,7 +42,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Redesigned invite and case pages for staff, matching the rest of the staff tools." },
       { tag: "fix", text: "The home page and the sign-up page no longer scroll sideways on phones." },
       { tag: "fix", text: "The map on the Ask form no longer slides over the top bar when you scroll." },
-      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." }
+      { tag: "fix", text: "The home and sign-up pages now say how to get an invite code." },
+      { tag: "fix", text: "A broken or old link now shows a friendly page with a way back, instead of a bare 404." }
     ]
   },
   {
