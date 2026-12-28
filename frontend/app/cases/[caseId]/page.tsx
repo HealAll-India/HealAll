@@ -10,6 +10,7 @@ import { CaseCloseForm, outcomeLabel, type CaseOutcome } from "@/components/case
 import { CaseNotes } from "@/components/cases/case-notes";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseTeam } from "@/components/cases/case-team";
+import { UnsentWords } from "@/components/cases/unsent-words";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
@@ -63,8 +64,9 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   // The state of the case that the close form was opened on, while it's open.
   const [closingOn, setClosingOn] = useState<string | null>(null);
   const [remarks, setRemarks] = useState("");
-  // What was in a close form that went away because the case changed.
-  const [unsent, setUnsent] = useState("");
+  const [note, setNote] = useState("");
+  // What was in close forms that went away because the case changed.
+  const [unsent, setUnsent] = useState<string[]>([]);
   const [left, setLeft] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
@@ -138,30 +140,32 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     }
   }
 
-  if (noAccess && left) {
-    // Focused, so a screen reader says what happened: the button they pressed is gone.
-    return (
-      <div tabIndex={-1} ref={focusOnce}>
-        <EmptyState
-          Icon={HandHelping}
-          title="You've stopped helping on this case"
-          action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
-        >
-          Thank you for the time you gave it.
-        </EmptyState>
-      </div>
-    );
-  }
-
   if (noAccess) {
     return (
-      <EmptyState
-        Icon={Lock}
-        title="You can't open this case"
-        action={<Link href="/cases" className="btn-secondary">See your cases</Link>}
-      >
-        Cases are private. You may have left this one, or the request was removed.
-      </EmptyState>
+      <>
+        {left ? (
+          // Focused, so a screen reader says what happened: the button they pressed is gone.
+          <div tabIndex={-1} ref={focusOnce}>
+            <EmptyState
+              Icon={HandHelping}
+              title="You've stopped helping on this case"
+              action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
+            >
+              Thank you for the time you gave it.
+            </EmptyState>
+          </div>
+        ) : (
+          <EmptyState
+            Icon={Lock}
+            title="You can't open this case"
+            action={<Link href="/cases" className="btn-secondary">See your cases</Link>}
+          >
+            Cases are private. You may have left this one, or the request was removed.
+          </EmptyState>
+        )}
+        {/* The forms went with the case, but not what was in them. */}
+        <UnsentWords words={[...new Set([...unsent, remarks.trim(), note.trim()])].filter(Boolean)} />
+      </>
     );
   }
 
@@ -183,19 +187,22 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   // What someone wrote to close the case is about the case as they saw it. If that changes, the form
   // goes, so an answer to one request to close can't be sent as the answer to another.
   const caseState = `${item.status} ${askedAt ?? ""}`;
-  const closing = closingOn === caseState;
+  const closing = access.canClose && closingOn === caseState;
   if (closingOn !== null && !closing) {
     // For good, so the form can't come back by itself. The words stay, in case they're still needed.
     setClosingOn(null);
     setRemarks("");
+    const words = remarks.trim();
     // After a lost reply, what they wrote may be the very reason shown.
-    if (remarks.trim() && remarks.trim() !== item.closure_request?.remarks) setUnsent(remarks.trim());
+    if (words && words !== item.closure_request?.remarks) setUnsent([...unsent.filter((w) => w !== words), words]);
   }
 
   function stopClosing() {
     setClosingOn(null);
     setRemarks("");
   }
+
+  const discard = (words: string) => setUnsent((prev) => prev.filter((w) => w !== words));
 
   const offer = () =>
     act(
@@ -224,7 +231,6 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         setItem(await reopenCase(token, caseId, askedAt));
-        stopClosing();
         await load();
       },
       item.status === "closed" ? "The case is open again." : "The case stays open.",
@@ -234,14 +240,15 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const close = (outcome: CaseOutcome) =>
     act(
       async () => {
+        const words = remarks.trim();
         await closeCase(token, caseId, {
-          closure_remarks: remarks.trim(),
+          closure_remarks: words,
           resolution_type: outcome,
           impact_consent: false,
           closure_requested_at: access.closesDirectly ? askedAt : undefined,
         });
         stopClosing();
-        setUnsent("");
+        discard(words);
         await load();
       },
       access.closesDirectly ? "The case is closed." : "Sent. A verifier will confirm it.",
@@ -296,18 +303,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <CaseTeam item={item} access={access} busy={busy} onOffer={offer} onLeave={leave} />
 
-      <CaseNotes notes={notes} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
+      <CaseNotes notes={notes} body={note} onBody={setNote} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 
-      {unsent ? (
-        <section className="notice notice--warning case-closure" role="alert">
-          <CircleAlert size={18} aria-hidden="true" />
-          <p>The case has changed since you wrote this. Here it is, in case you still need it.</p>
-          <blockquote className="case-closure__reason">{unsent}</blockquote>
-          <button type="button" className="ghost btn-sm" onClick={() => setUnsent("")}>Discard</button>
-        </section>
-      ) : null}
+      <UnsentWords words={unsent} onDiscard={discard} />
 
-      {access.canClose && closing ? (
+      {closing ? (
         <section className="card case-section" aria-labelledby="case-close-title">
           <h2 id="case-close-title" className="case-section__title">
             {access.closesDirectly ? "Close this case" : "Ask to close this case"}

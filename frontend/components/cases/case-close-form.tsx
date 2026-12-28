@@ -55,7 +55,8 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
 
   return (
     <form className="case-close" onSubmit={submit}>
-      <fieldset className="case-close__outcomes">
+      {/* Nothing changes while it's sent, so what's here is what went. */}
+      <fieldset className="case-close__outcomes" disabled={busy}>
         <legend>How did it end?</legend>
         {outcomes.map((o) => (
           <label key={o.value} className="case-close__outcome">
@@ -83,6 +84,7 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
           rows={3}
           maxLength={MAX_LENGTH}
           value={remarks}
+          readOnly={busy}
           aria-describedby={hintId}
           onChange={(e) => onRemarks(e.target.value)}
         />

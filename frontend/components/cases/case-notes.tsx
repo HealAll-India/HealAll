@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useId, useState } from "react";
+import { type Dispatch, FormEvent, type SetStateAction, useId, useState } from "react";
 import { CircleAlert, Lock } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -14,15 +14,17 @@ const MAX_LENGTH = 4000;
 interface Props {
   /** Newest first. `undefined` while they load, `null` if that failed, `[]` if there are none. */
   notes: CaseNoteResponse[] | null | undefined;
+  /** The note being written. Kept by the page, so the words outlive the form if they lose the case. */
+  body: string;
+  onBody: Dispatch<SetStateAction<string>>;
   onAdd: (body: string) => Promise<boolean>;
   onRetry: () => void;
   retrying: boolean;
 }
 
 /** The case team's private log: write a note, then every note, newest first. */
-export function CaseNotes({ notes, onAdd, onRetry, retrying }: Props) {
+export function CaseNotes({ notes, body, onBody, onAdd, onRetry, retrying }: Props) {
   const inputId = useId();
-  const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const text = body.trim();
 
@@ -33,7 +35,7 @@ export function CaseNotes({ notes, onAdd, onRetry, retrying }: Props) {
     const ok = await onAdd(text);
     setBusy(false);
     // Keeps what they went on typing while it was sent.
-    if (ok) setBody((now) => (now.trim() === text ? "" : now));
+    if (ok) onBody((now) => (now.trim() === text ? "" : now));
   }
 
   return (
@@ -52,7 +54,7 @@ export function CaseNotes({ notes, onAdd, onRetry, retrying }: Props) {
           rows={2}
           maxLength={MAX_LENGTH}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => onBody(e.target.value)}
           placeholder="What happened, and what's next?"
         />
         <button type="submit" className="secondary" disabled={text.length < MIN_LENGTH || busy}>
