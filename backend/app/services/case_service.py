@@ -447,7 +447,7 @@ async def reopen_case(
     current_user: User,
     seen_request: datetime | None | EllipsisType = ...,
 ) -> Case:
-    """Reopen case by verifier/admin.
+    """Reopen a closed case, or turn down a request to close one (verifier/admin).
 
     For ``seen_request`` see ``_check_seen_request``.
     """
@@ -460,7 +460,8 @@ async def reopen_case(
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Only closed or closure requested cases can be reopened")
 
-    case.status = CaseStatus.REOPENED.value
+    # Turned down: it was never closed, so it's simply active.
+    case.status = CaseStatus.REOPENED.value if case.status == CaseStatus.CLOSED.value else CaseStatus.ACTIVE.value
     case.closed_at = None
     case.closure_requested_by = None
     case.closure_requested_at = None

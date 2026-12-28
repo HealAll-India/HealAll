@@ -59,8 +59,8 @@ export function closeCase(
     resolution_type: "resolved" | "stale" | "invalid" | "withdrawn";
     impact_story?: string;
     impact_consent: boolean;
-    /** Staff: the time of the request to close on screen, or null. The API refuses if another is waiting by now. */
-    closure_requested_at?: string | null;
+    /** The time of the request to close on screen, or null. The API refuses staff if another is waiting by now. */
+    closure_requested_at: string | null;
   }
 ) {
   return apiPost<CaseClosureResponse>(`/v1/cases/${caseId}/close`, { token, data: payload });

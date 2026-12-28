@@ -60,7 +60,9 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const [loadError, setLoadError] = useState<string | null>(null);
   // 403 (not on this case) and 404 (gone): trying again can't help.
   const [noAccess, setNoAccess] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // How many changes are on their way: a note can be sent along with another one.
+  const [running, setRunning] = useState(0);
+  const busy = running > 0;
   // The state of the case that the close form was opened on, while it's open.
   const [closingOn, setClosingOn] = useState<string | null>(null);
   const [remarks, setRemarks] = useState("");
@@ -122,13 +124,12 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     setRetrying(false);
   }
 
-  /** Runs one change and reports how it went. */
-  async function act(change: () => Promise<void>, success: string, failure: string): Promise<boolean> {
-    setBusy(true);
+  /** Runs one change. It calls `say` once saved, before the case is read again: that may take a while. */
+  async function act(change: () => Promise<void>, failure: string): Promise<boolean> {
+    setRunning((n) => n + 1);
     setResult({ success: null, error: null });
     try {
       await change();
-      setResult({ success, error: null });
       return true;
     } catch (err) {
       setResult({ success: null, error: errorText(err, failure) });
@@ -136,9 +137,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       if (err instanceof ApiError && [403, 404, 409].includes(err.status)) await load();
       return false;
     } finally {
-      setBusy(false);
+      setRunning((n) => n - 1);
     }
   }
+
+  const say = (success: string) => setResult({ success, error: null });
 
   if (noAccess) {
     return (
@@ -209,10 +212,10 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         await offerHelp(token, caseId);
+        say("You're on this case now.");
         setLeft(false);
         await load();
       },
-      "You're on this case now.",
       "We couldn't add you to this case. Try again.",
     );
 
@@ -220,11 +223,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         await withdrawHelp(token, caseId, viewer.id);
+        say("You've stopped helping on this case.");
         setLeft(true);
         // Most helpers can't open the case after this. Admins, say, still can.
         await load();
       },
-      "You've stopped helping on this case.",
       "We couldn't take you off this case. Try again.",
     );
 
@@ -232,9 +235,9 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         setItem(await reopenCase(token, caseId, askedAt));
+        say(item.status === "closed" ? "The case is open again." : "The case stays open.");
         await load();
       },
-      item.status === "closed" ? "The case is open again." : "The case stays open.",
       "We couldn't reopen this case. Try again.",
     );
 
@@ -242,17 +245,18 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         const words = remarks.trim();
-        await closeCase(token, caseId, {
+        const { confirmed_by } = await closeCase(token, caseId, {
           closure_remarks: words,
           resolution_type: outcome,
           impact_consent: false,
-          closure_requested_at: access.closesDirectly ? askedAt : undefined,
+          closure_requested_at: askedAt,
         });
+        // Going by the answer: their role may have changed since they signed in.
+        say(confirmed_by ? "The case is closed." : "Sent. A verifier will confirm it.");
         stopClosing();
         discard(words);
         await load();
       },
-      access.closesDirectly ? "The case is closed." : "Sent. A verifier will confirm it.",
       "We couldn't close this case. Try again.",
     );
 
@@ -260,13 +264,13 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         const note = await addCaseNote(token, caseId, { body });
+        say("Note added.");
         // The API lists notes newest first.
         setNotes((prev) => prev && [note, ...prev.filter((n) => n.id !== note.id)]);
         // Brings the notes back after a failed load, and replaces one still on its way.
         // Not awaited: the note is saved, so the form needn't wait.
         void load();
       },
-      "Note added.",
       "We couldn't add your note. Try again.",
     );
 
@@ -334,7 +338,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
           />
         </section>
       ) : access.canClose ? (
-        <button type="button" ref={closeButton} className="ghost case-page__close" onClick={() => setClosingOn(caseState)}>
+        <button type="button" ref={closeButton} className="ghost case-page__close" disabled={busy} onClick={() => setClosingOn(caseState)}>
           <CircleCheck size={18} aria-hidden="true" />
           {access.closesDirectly ? "Close this case" : "Ask to close this case"}
         </button>

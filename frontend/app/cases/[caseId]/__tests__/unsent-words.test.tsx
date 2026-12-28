@@ -87,8 +87,8 @@ describe("Words someone didn't get to send", () => {
   it("are kept even when someone else asks to close in the same words", async () => {
     await writeClosing("All done.", "admin");
     await change({ ...asked("10:00"), closure_request: { remarks: "All done.", resolution_type: "resolved" } });
-    api.reopenCase.mockResolvedValue(detail({ status: "reopened" }));
-    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
+    api.reopenCase.mockResolvedValue(detail());
+    api.getCase.mockResolvedValue(detail());
     click("Keep it open");
     await screen.findByText("The case stays open.");
     expect(screen.getByText("All done.")).toBeTruthy();

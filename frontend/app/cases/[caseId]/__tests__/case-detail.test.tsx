@@ -137,6 +137,7 @@ describe("CaseDetailPage", () => {
       closure_remarks: "My cousin helped me.",
       resolution_type: "withdrawn",
       impact_consent: false,
+      closure_requested_at: null,
     });
     expect(button(/ask to close/i)).toBeNull();
   });
@@ -174,16 +175,15 @@ describe("CaseDetailPage", () => {
         closure_request: { remarks: "My cousin helped me.", resolution_type: "withdrawn" },
       }),
     );
-    api.reopenCase.mockResolvedValue(detail({ status: "reopened" }));
+    api.reopenCase.mockResolvedValue(detail());
     render(<CaseDetailPage />);
     expect(await screen.findByText(/the person who asked for help wants to close this case/i)).toBeTruthy();
     // The form promises a verifier reads this.
     expect(screen.getByText("My cousin helped me.")).toBeTruthy();
     expect(screen.getByText("No longer needed")).toBeTruthy();
-    api.getCase.mockResolvedValue(detail({ status: "reopened" }));
+    api.getCase.mockResolvedValue(detail());
     fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
-    expect(await screen.findByText("Reopened")).toBeTruthy();
-    expect(screen.getByText("The case stays open.")).toBeTruthy();
+    expect(await screen.findByText("The case stays open.")).toBeTruthy();
     expect(api.reopenCase).toHaveBeenCalledWith("t", "k1", "2026-12-27T10:00:00.123456Z");
   });
 

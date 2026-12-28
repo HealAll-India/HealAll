@@ -8,7 +8,8 @@ import type { CaseResponse, UserInfo } from "@/lib/types/api";
 /** Same roles as `VERIFIER_ROLES` in the API. */
 const STAFF_ROLES = ["case_verifier", "admin", "head_admin"];
 
-export type CasePart = "author" | "coordinator" | "helper" | "staff";
+/** "checker": checked the request once, but isn't staff any more. */
+export type CasePart = "author" | "coordinator" | "helper" | "staff" | "checker";
 
 export interface CaseAccess {
   part: CasePart;
@@ -35,7 +36,7 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
   const isHelper = item.viewer_is_helper ?? !isStaff;
 
   return {
-    part: isAuthor ? "author" : isCoordinator ? "coordinator" : isHelper ? "helper" : "staff",
+    part: isAuthor ? "author" : isCoordinator ? "coordinator" : isHelper ? "helper" : isStaff ? "staff" : "checker",
     canOffer: item.viewer_is_helper === false && !isAuthor && !isCoordinator && !isClosed && !isClosing,
     canLeave: item.viewer_is_helper === true && !isClosed,
     canClose: !isClosed && (isStaff || ((isAuthor || isCoordinator) && !isClosing)),
@@ -45,10 +46,11 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
   };
 }
 
-/** The member's own part in a case, for lists. Staff just looking in get none. */
+/** The member's own part in a case, for lists. Those just looking in get none. */
 export const PART_LABEL: Record<CasePart, string | null> = {
   author: "Your request",
   coordinator: "You're coordinating",
   helper: "You're helping",
   staff: null,
+  checker: null,
 };

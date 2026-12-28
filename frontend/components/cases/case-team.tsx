@@ -22,6 +22,7 @@ const YOUR_PART: Record<CaseAccess["part"], string> = {
   coordinator: "You're coordinating this case.",
   helper: "You're helping on this case.",
   staff: "You can see this case because of your HealAll role.",
+  checker: "You can see this case because you checked the request.",
 };
 
 /** Who is on the case, the viewer's own part in it, and joining or leaving. */
