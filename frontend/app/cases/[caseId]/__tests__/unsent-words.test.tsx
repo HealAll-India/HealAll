@@ -125,8 +125,11 @@ describe("Words someone didn't get to send", () => {
     const send = screen.getByRole("button", { name });
     send.focus();
     fireEvent.click(send);
-    // Browsers take the focus off a button that's turned off. jsdom leaves it there.
-    send.blur();
+    // Browsers take the focus off a button that's turned off. jsdom leaves it there, so move it by hand.
+    const elsewhere = screen.getByRole("link", { name: /read the full request/i });
+    elsewhere.focus();
+    elsewhere.blur();
+    expect(document.activeElement).toBe(document.body);
     await act(async () => refuse(new TypeError("Failed to fetch")));
     expect(document.activeElement).toBe(send);
   });
