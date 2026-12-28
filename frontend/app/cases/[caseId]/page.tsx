@@ -1,303 +1,355 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useParams } from "next/navigation";
+import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, HandHelping, Lock, MapPin } from "lucide-react";
 
+import { CaseCloseForm, type CaseOutcome } from "@/components/cases/case-close-form";
+import { CaseClosure } from "@/components/cases/case-closure";
+import { CaseNotes } from "@/components/cases/case-notes";
+import { CaseStatusBadge } from "@/components/cases/case-status-badge";
+import { CaseTeam } from "@/components/cases/case-team";
+import { UnsentWords } from "@/components/cases/unsent-words";
 import { AuthRequired } from "@/components/ui/auth-required";
-import { addCaseNote, closeCase, getCase, listCaseNotes, offerHelp, reopenCase } from "@/lib/api/cases";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Flash } from "@/components/ui/flash";
+import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { addCaseNote, closeCase, getCase, listCaseNotes, offerHelp, reopenCase, withdrawHelp } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
+import { dayLabel } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CaseNoteResponse, CaseResponse } from "@/lib/types/api";
+import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
+import { caseAccess } from "@/lib/ui/case-access";
+import { doubleTap } from "@/lib/ui/double-tap";
 
-const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
-  open:            { bg: "#dbeafe", color: "#1d4ed8" },
-  in_progress:     { bg: "#fef3c7", color: "#92400e" },
-  pending_closure: { bg: "#ffedd5", color: "#9a3412" },
-  closed:          { bg: "#f3f4f6", color: "#6b7280" },
-  invalid:         { bg: "#fee2e2", color: "#dc2626" },
-};
+export default function CaseDetailPage() {
+  const { caseId } = useParams<{ caseId: string }>();
+  const hydrated = useHydrated();
+  const token = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
 
-const URGENCY_COLORS: Record<string, string> = {
-  critical: "#dc2626",
-  high:     "#d97706",
-  medium:   "#2563eb",
-  low:      "#6b7280",
-};
+  if (!hydrated) return null;
+  if (!token || !user) return <AuthRequired />;
 
-function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_COLORS[status] ?? { bg: "#f3f4f6", color: "#374151" };
   return (
-    <span
-      style={{
-        background: s.bg,
-        color: s.color,
-        padding: "3px 12px",
-        borderRadius: "999px",
-        fontSize: "11px",
-        fontWeight: 700,
-        textTransform: "uppercase",
-        letterSpacing: "0.04em",
-      }}
-    >
-      {status.replace("_", " ")}
-    </span>
+    <main className="page case-page">
+      <Link href="/cases" className="pd-back-link">
+        <ChevronLeft size={18} aria-hidden="true" /> Cases
+      </Link>
+      {/* Keyed, so another case or another account never shows this one's state. */}
+      <CaseView key={`${user.id}/${caseId}`} caseId={caseId} token={token} viewer={user} />
+    </main>
   );
 }
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
 }
 
-const ACTIVE_STATUSES = new Set(["open", "in_progress"]);
-const RESOLUTION_OPTIONS = [
-  { value: "resolved",  label: "Resolved: support provided" },
-  { value: "stale",     label: "Stale: no activity" },
-  { value: "invalid",   label: "Invalid: not a real request" },
-  { value: "withdrawn", label: "Withdrawn: the requester withdrew" },
-] as const;
+/** Focuses what just appeared. Kept outside, so that a re-render doesn't call it again and take the focus back. */
+function focusOnce(el: HTMLElement | null) {
+  el?.focus();
+}
 
-type ResolutionType = "resolved" | "stale" | "invalid" | "withdrawn";
+function CaseView({ caseId, token, viewer }: { caseId: string; token: string; viewer: UserInfo }) {
+  const [item, setItem] = useState<CaseResponse | null>(null);
+  // undefined = still loading, null = failed to load, [] = none yet.
+  const [notes, setNotes] = useState<CaseNoteResponse[] | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // 403 (not on this case) and 404 (gone): trying again can't help.
+  const [noAccess, setNoAccess] = useState(false);
+  // How many changes are on their way: a note can be sent along with another one.
+  const [running, setRunning] = useState(0);
+  const busy = running > 0;
+  // The state of the case that the close form was opened on, while it's open.
+  const [closingOn, setClosingOn] = useState<string | null>(null);
+  const [remarks, setRemarks] = useState("");
+  const [note, setNote] = useState("");
+  // What was in close forms that went away because the case changed.
+  const [unsent, setUnsent] = useState<string[]>([]);
+  const [left, setLeft] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
 
-export default function CaseDetailPage() {
-  const params = useParams<{ caseId: string }>();
-  const caseId = params.caseId;
-  const hydrated = useHydrated();
-  const token = useAuthStore((s) => s.accessToken);
+  // Count loads, so that a slow old one can't overwrite a newer one.
+  const latestDetail = useRef(0);
+  const latestNotes = useRef(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
-  const [caseDetail, setCaseDetail] = useState<CaseResponse | null>(null);
-  const [notes, setNotes] = useState<CaseNoteResponse[]>([]);
-  const [noteBody, setNoteBody] = useState("");
-  const [closureRemarks, setClosureRemarks] = useState("");
-  const [resolutionType, setResolutionType] = useState<ResolutionType>("resolved");
-  const [loading, setLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-
-  async function loadData() {
-    if (!token) return;
-    setLoading(true);
-    setError(null);
+  const loadDetail = useCallback(async () => {
+    const mine = ++latestDetail.current;
     try {
-      const [detail, caseNotes] = await Promise.all([
-        getCase(token, caseId),
-        listCaseNotes(token, caseId),
-      ]);
-      setCaseDetail(detail);
-      setNotes(caseNotes);
+      const detail = await getCase(token, caseId);
+      if (mine !== latestDetail.current) return;
+      setLoadError(null);
+      setNoAccess(false);
+      setItem(detail);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load case");
-    } finally {
-      setLoading(false);
+      if (mine !== latestDetail.current) return;
+      if (err instanceof ApiError && [403, 404].includes(err.status)) setNoAccess(true);
+      setLoadError(errorText(err, "We couldn't load this case."));
     }
-  }
-
-  useEffect(() => {
-    if (token) void loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, caseId]);
 
-  async function withAction(fn: () => Promise<void>) {
-    setActionLoading(true);
-    setError(null);
-    setSuccess(null);
+  const loadNotes = useCallback(async () => {
+    const mine = ++latestNotes.current;
+    // Trying again after a failure is loading, not failed. Notes on screen stay there, unless this
+    // person may no longer read them.
+    setNotes((prev) => prev ?? undefined);
+    let list: CaseNoteResponse[] | null = null;
+    let refused = false;
     try {
-      await fn();
+      list = await listCaseNotes(token, caseId);
+    } catch (err) {
+      refused = err instanceof ApiError && [403, 404].includes(err.status);
+    }
+    if (mine === latestNotes.current) setNotes((prev) => list ?? (refused ? null : prev ?? null));
+  }, [token, caseId]);
+
+  /** Reads both again, but only waits for the case: slow notes mustn't hold it up. */
+  const load = useCallback(() => {
+    void loadNotes();
+    return loadDetail();
+  }, [loadDetail, loadNotes]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function retry() {
+    setRetrying(true);
+    await Promise.all([loadDetail(), loadNotes()]);
+    setRetrying(false);
+  }
+
+  /** Runs one change. It calls `say` once saved, before the case is read again: that may take a while. */
+  async function act(change: () => Promise<void>, failure: string): Promise<boolean> {
+    setRunning((n) => n + 1);
+    setResult({ success: null, error: null });
+    try {
+      await change();
+      return true;
+    } catch (err) {
+      setResult({ success: null, error: errorText(err, failure) });
+      // Refused, not failed: the case has changed since this page read it.
+      if (err instanceof ApiError && [403, 404, 409].includes(err.status)) await load();
+      return false;
     } finally {
-      setActionLoading(false);
+      setRunning((n) => n - 1);
     }
   }
 
-  async function handleOfferHelp() {
-    await withAction(async () => {
-      await offerHelp(token!, caseId);
-      setSuccess("You've offered to help. The case owner will be told.");
-      await loadData();
-    }).catch((err) => setError(err instanceof ApiError ? err.message : "Failed to offer help"));
+  const say = (success: string) => setResult({ success, error: null });
+
+  if (noAccess) {
+    return (
+      <>
+        {left ? (
+          // Focused, so a screen reader says what happened: the button they pressed is gone.
+          <div tabIndex={-1} ref={focusOnce}>
+            <EmptyState
+              Icon={HandHelping}
+              title="You've stopped helping on this case"
+              action={<Link href="/feed" className="btn-secondary">Browse open requests</Link>}
+            >
+              Thank you for the time you gave it.
+            </EmptyState>
+          </div>
+        ) : (
+          <EmptyState
+            Icon={Lock}
+            title="You can't open this case"
+            action={<Link href="/cases" className="btn-secondary">See your cases</Link>}
+          >
+            Cases are private. You may have left this one, or the request was removed.
+          </EmptyState>
+        )}
+        {/* The forms went with the case, but not what was in them. */}
+        <UnsentWords words={[...new Set([...unsent, remarks.trim(), note.trim()])].filter(Boolean)} />
+      </>
+    );
   }
 
-  async function handleReopen() {
-    await withAction(async () => {
-      const updated = await reopenCase(token!, caseId);
-      setCaseDetail(updated);
-      setSuccess("Case reopened.");
-    }).catch((err) => setError(err instanceof ApiError ? err.message : "Failed to reopen case"));
+  const loadNotice = loadError ? (
+    <div className="notice notice--error" role="alert">
+      <CircleAlert size={18} aria-hidden="true" />
+      <p>{loadError}</p>
+      <button type="button" className="ghost btn-sm" onClick={() => void retry()} disabled={retrying}>
+        {retrying ? "Trying…" : "Try again"}
+      </button>
+    </div>
+  ) : null;
+
+  if (!item) return loadNotice ?? <ListSkeleton count={2} label="Loading case" />;
+
+  const access = caseAccess(item, viewer);
+  // The request to close shown here, if any. Staff can't decide past one that came in since.
+  const askedAt = item.status === "closure_requested" ? item.closure_requested_at : null;
+  // What someone wrote to close the case is about the case as they saw it. If that changes, the form
+  // goes, so an answer to one request to close can't be sent as the answer to another.
+  const caseState = `${item.status} ${askedAt ?? ""}`;
+  const closing = access.canClose && closingOn === caseState;
+  if (closingOn !== null && !closing) {
+    // For good, so the form can't come back by itself. The words stay, in case they're still needed.
+    setClosingOn(null);
+    setRemarks("");
+    const words = remarks.trim();
+    // After a lost reply, what they wrote may be the very reason shown.
+    const arrived = item.closure_requested_by === viewer.id && words === item.closure_request?.remarks;
+    if (words && !arrived) setUnsent([...unsent.filter((w) => w !== words), words]);
   }
 
-  async function handleAddNote(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!noteBody.trim()) return;
-    await withAction(async () => {
-      const note = await addCaseNote(token!, caseId, { body: noteBody.trim() });
-      setNotes((prev) => [...prev, note]);
-      setNoteBody("");
-      setSuccess("Note added.");
-    }).catch((err) => setError(err instanceof ApiError ? err.message : "Failed to add note"));
+  function stopClosing() {
+    setClosingOn(null);
+    setRemarks("");
   }
 
-  async function handleClose(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!closureRemarks.trim()) return;
-    await withAction(async () => {
-      await closeCase(token!, caseId, {
-        closure_remarks: closureRemarks.trim(),
-        resolution_type: resolutionType,
-        impact_consent: false,
-      });
-      setSuccess("Closure requested.");
-      await loadData();
-    }).catch((err) => setError(err instanceof ApiError ? err.message : "Failed to request closure"));
-  }
+  const discard = (words: string) => setUnsent((prev) => prev.filter((w) => w !== words));
 
-  if (!hydrated) return null;
-  if (!token) return <AuthRequired />;
+  const offer = () =>
+    act(
+      async () => {
+        await offerHelp(token, caseId);
+        say("You're on this case now.");
+        setLeft(false);
+        await load();
+      },
+      "We couldn't add you to this case. Try again.",
+    );
 
-  const isActive = caseDetail ? ACTIVE_STATUSES.has(caseDetail.status) : false;
-  const isClosed = caseDetail?.status === "closed";
+  const leave = () =>
+    act(
+      async () => {
+        await withdrawHelp(token, caseId, viewer.id);
+        say("You've stopped helping on this case.");
+        setLeft(true);
+        // Most helpers can't open the case after this. Admins, say, still can.
+        await load();
+        await doubleTap();
+      },
+      "We couldn't take you off this case. Try again.",
+    );
+
+  const reopen = () =>
+    act(
+      async () => {
+        setItem(await reopenCase(token, caseId, askedAt));
+        say(item.status === "closed" ? "The case is open again." : "The case stays open.");
+        await load();
+        await doubleTap();
+      },
+      "We couldn't reopen this case. Try again.",
+    );
+
+  const close = (outcome: CaseOutcome) =>
+    act(
+      async () => {
+        const words = remarks.trim();
+        const { confirmed_by } = await closeCase(token, caseId, {
+          closure_remarks: words,
+          resolution_type: outcome,
+          impact_consent: false,
+          closure_requested_at: askedAt,
+        });
+        // Going by the answer: their role may have changed since they signed in.
+        say(confirmed_by ? "The case is closed." : "Sent. A verifier will confirm it.");
+        stopClosing();
+        discard(words);
+        await load();
+        await doubleTap();
+      },
+      "We couldn't close this case. Try again.",
+    );
+
+  const addNote = (body: string) =>
+    act(
+      async () => {
+        const note = await addCaseNote(token, caseId, { body });
+        say("Note added.");
+        // The API lists notes newest first.
+        setNotes((prev) => prev && [note, ...prev.filter((n) => n.id !== note.id)]);
+        // Brings the notes back after a failed load, and replaces one still on its way.
+        // Not awaited: the note is saved, so the form needn't wait.
+        void load();
+      },
+      "We couldn't add your note. Try again.",
+    );
 
   return (
-    <main className="page">
-      {/* Back */}
-      <div style={{ marginBottom: "12px" }}>
-        <Link href="/cases" style={{ fontSize: "13px", color: "#16a34a", fontWeight: 600 }}>
-          ← All cases
+    <>
+      {/* A refresh that failed after a change: what's below may be out of date. */}
+      {loadNotice}
+
+      <section className="card case-head">
+        <div className="case-card__top">
+          <CaseStatusBadge status={item.status} />
+          {item.status !== "closed" ? <UrgencyBadge urgency={item.post.urgency} /> : null}
+          <CategoryBadge category={item.post.category} />
+        </div>
+        <h1 className="pd-title">{item.post.title}</h1>
+        <div className="meta-row">
+          <span className="meta-row__item"><MapPin size={16} aria-hidden="true" />{item.post.city}</span>
+          <span className="meta-row__item">
+            <CalendarDays size={16} aria-hidden="true" />
+            Opened <time dateTime={item.created_at}>{dayLabel(item.created_at)}</time>
+          </span>
+          {item.closed_at ? (
+            <span className="meta-row__item">
+              <CircleCheck size={16} aria-hidden="true" />
+              Closed <time dateTime={item.closed_at}>{dayLabel(item.closed_at)}</time>
+            </span>
+          ) : null}
+        </div>
+        <Link href={`/posts/${item.post.id}`} className="case-head__link">
+          Read the full request <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
-      </div>
+      </section>
 
-      {loading && !caseDetail ? (
-        <section className="card"><p className="muted">Loading case…</p></section>
-      ) : error && !caseDetail ? (
-        <section className="card"><p className="error">{error}</p></section>
-      ) : caseDetail ? (
-        <>
-          {/* Header */}
-          <section className="card stack" style={{ marginBottom: "16px", gap: "12px" }}>
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-              <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 800, lineHeight: 1.3 }}>
-                {caseDetail.post.title}
-              </h1>
-              <StatusBadge status={caseDetail.status} />
-            </div>
+      <CaseClosure item={item} viewerId={viewer.id} access={access} busy={busy} onReopen={reopen} />
 
-            <div className="row" style={{ gap: "14px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "13px", color: "#6b7280" }}>📍 {caseDetail.post.city}</span>
-              <span style={{ fontSize: "13px", color: "#6b7280" }}>🏷 {caseDetail.post.category}</span>
-              <span style={{ fontSize: "13px", color: URGENCY_COLORS[caseDetail.post.urgency] ?? "#6b7280", fontWeight: 600 }}>
-                ⚡ {caseDetail.post.urgency}
-              </span>
-              <span style={{ fontSize: "13px", color: "#6b7280" }}>
-                🙋 {caseDetail.helper_count} helper{caseDetail.helper_count !== 1 ? "s" : ""}
-              </span>
-            </div>
+      <CaseTeam item={item} access={access} busy={busy} onOffer={offer} onLeave={leave} />
 
-            {caseDetail.owner && (
-              <p style={{ margin: 0, fontSize: "13px", color: "#6b7280" }}>
-                Managed by <strong style={{ color: "#374151" }}>{caseDetail.owner.name}</strong>
-              </p>
-            )}
+      <CaseNotes notes={notes} body={note} onBody={setNote} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 
-            {/* Actions */}
-            {isActive && (
-              <div className="row" style={{ gap: "8px", marginTop: "4px" }}>
-                <button onClick={handleOfferHelp} disabled={actionLoading} type="button">
-                  🙋 Offer Help
-                </button>
-              </div>
-            )}
-            {isClosed && (
-              <div className="row" style={{ gap: "8px", marginTop: "4px" }}>
-                <button className="ghost" onClick={handleReopen} disabled={actionLoading} type="button">
-                  Reopen Case
-                </button>
-              </div>
-            )}
+      <UnsentWords
+        words={unsent}
+        onDiscard={(words) => {
+          discard(words);
+          // The button goes with the focus on it, and the next one along may discard other words.
+          document.getElementById("case-notes-title")?.focus({ preventScroll: true });
+        }}
+      />
 
-            {success && <p className="success" style={{ margin: 0 }}>{success}</p>}
-            {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
-          </section>
-
-          {/* Notes */}
-          <section className="card stack" style={{ marginBottom: "16px" }}>
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Case notes</h2>
-
-            {notes.length === 0 ? (
-              <p className="muted" style={{ fontSize: "13px" }}>No notes yet.</p>
-            ) : (
-              <div className="stack" style={{ gap: "8px" }}>
-                {notes.map((note) => (
-                  <div
-                    key={note.id}
-                    style={{ background: "var(--bg-subtle)", borderRadius: "10px", padding: "12px 14px" }}
-                  >
-                    <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.5 }}>{note.body}</p>
-                    <p style={{ margin: "6px 0 0", fontSize: "11px", color: "#9ca3af" }}>
-                      {note.author.name} · {timeAgo(note.created_at)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <form className="stack" onSubmit={handleAddNote} style={{ gap: "8px", marginTop: "4px" }}>
-              <textarea
-                value={noteBody}
-                onChange={(e) => setNoteBody(e.target.value)}
-                placeholder="Add a case note…"
-                rows={3}
-                style={{ resize: "vertical" }}
-              />
-              <button type="submit" className="ghost" disabled={actionLoading || !noteBody.trim()}>
-                Add note
-              </button>
-            </form>
-          </section>
-
-          {/* Closure — only shown for non-closed cases */}
-          {!isClosed && (
-            <section className="card stack">
-              <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>Request closure</h2>
-              <p className="muted" style={{ fontSize: "13px", margin: 0 }}>
-                Case owners and admins can close a case. A second party confirms.
-              </p>
-              <form className="stack" onSubmit={handleClose} style={{ gap: "10px" }}>
-                <label>
-                  Resolution type
-                  <select
-                    value={resolutionType}
-                    onChange={(e) => setResolutionType(e.target.value as ResolutionType)}
-                  >
-                    {RESOLUTION_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Closure remarks
-                  <textarea
-                    value={closureRemarks}
-                    onChange={(e) => setClosureRemarks(e.target.value)}
-                    placeholder="Describe how this case was resolved…"
-                    rows={3}
-                    style={{ resize: "vertical" }}
-                    required
-                  />
-                </label>
-                <button type="submit" className="ghost" disabled={actionLoading || !closureRemarks.trim()}>
-                  Request closure
-                </button>
-              </form>
-            </section>
-          )}
-        </>
+      {closing ? (
+        <section className="card case-section" aria-labelledby="case-close-title">
+          <h2 id="case-close-title" className="case-section__title">
+            {access.closesDirectly ? "Close this case" : "Ask to close this case"}
+          </h2>
+          <CaseCloseForm
+            part={access.part}
+            closesDirectly={access.closesDirectly}
+            remarks={remarks}
+            onRemarks={setRemarks}
+            onSubmit={close}
+            onCancel={() => {
+              // The form goes with the focus in it. Back to the button that opened it.
+              flushSync(stopClosing);
+              closeButton.current?.focus();
+            }}
+          />
+        </section>
+      ) : access.canClose ? (
+        <button type="button" ref={closeButton} className="ghost case-page__close" disabled={busy} onClick={() => setClosingOn(caseState)}>
+          <CircleCheck size={18} aria-hidden="true" />
+          {access.closesDirectly ? "Close this case" : "Ask to close this case"}
+        </button>
       ) : null}
-    </main>
+
+      <Flash success={result.success} error={result.error} />
+    </>
   );
 }

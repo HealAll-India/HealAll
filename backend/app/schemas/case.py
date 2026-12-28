@@ -35,6 +35,13 @@ class CaseOwnerInfo(BaseModel):
     verification_level: int
 
 
+class CaseClosureRequestInfo(BaseModel):
+    """What was written when asking to close a case."""
+
+    remarks: str
+    resolution_type: str
+
+
 class CaseResponse(BaseModel):
     """Case details."""
 
@@ -43,8 +50,13 @@ class CaseResponse(BaseModel):
     owner: CaseOwnerInfo | None
     status: str
     helper_count: int
+    # Whether the member asking is an active helper on this case.
+    viewer_is_helper: bool
     closure_requested_by: UUID | None = None
     closure_requested_at: datetime | None = None
+    # In a single case only, for verifiers, admins and whoever asked, while it waits. None for them
+    # too once the account of whoever asked is gone.
+    closure_request: CaseClosureRequestInfo | None = None
     closed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
@@ -114,6 +126,21 @@ class CloseCaseRequest(BaseModel):
     resolution_type: CaseResolutionType
     impact_story: str | None = Field(None, max_length=5000)
     impact_consent: bool = False
+    closure_requested_at: datetime | None = Field(
+        None,
+        description="Staff: the time of the request to close you saw, or null if you saw none. "
+        "409 if that isn't what is waiting now. Leave it out to skip the check.",
+    )
+
+
+class ReopenCaseRequest(BaseModel):
+    """Optional payload for reopening a case."""
+
+    closure_requested_at: datetime | None = Field(
+        None,
+        description="The time of the request to close you saw, or null if you saw none. "
+        "409 if that isn't what is waiting now. Leave it out to skip the check.",
+    )
 
 
 class CaseClosureResponse(BaseModel):

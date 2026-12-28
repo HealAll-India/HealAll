@@ -1,6 +1,8 @@
 """Case lifecycle endpoints."""
 
 from dataclasses import asdict
+from datetime import datetime
+from types import EllipsisType
 from typing import Annotated
 from uuid import UUID
 
@@ -13,9 +15,12 @@ from app.api.deps import get_current_user
 from app.core.after_response import after_response
 from app.core.exceptions import DuplicateException
 from app.db.session import get_db
+from app.models.case import Case
+from app.models.post import Post
 from app.models.user import User
 from app.schemas.case import (
     AddCaseNoteRequest,
+    CaseClosureRequestInfo,
     CaseClosureResponse,
     CaseHelperResponse,
     CaseListResponse,
@@ -25,6 +30,7 @@ from app.schemas.case import (
     CasePostInfo,
     CaseResponse,
     CloseCaseRequest,
+    ReopenCaseRequest,
     UpdateCaseRequest,
 )
 from app.services import case_service, push_service
@@ -45,6 +51,7 @@ def _to_case_response(
     post,
     helper_count: int,
     owner: User | None,
+    viewer_is_helper: bool,
 ) -> CaseResponse:
     owner_info = None
     if owner:
@@ -67,6 +74,7 @@ def _to_case_response(
         owner=owner_info,
         status=case.status,
         helper_count=helper_count,
+        viewer_is_helper=viewer_is_helper,
         closure_requested_by=case.closure_requested_by,
         closure_requested_at=case.closure_requested_at,
         closed_at=case.closed_at,
@@ -75,12 +83,26 @@ def _to_case_response(
     )
 
 
+async def _case_response(db: AsyncSession, case: Case, post: Post, helper_count: int, viewer: User) -> CaseResponse:
+    """The reply for a single case, with what it takes to look up."""
+    owners = await _load_user_map(db, [case.owner_id] if case.owner_id else [])
+    return _to_case_response(
+        case=case,
+        post=post,
+        helper_count=helper_count,
+        owner=owners.get(case.owner_id) if case.owner_id else None,
+        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], viewer),
+    )
+
+
 @router.get("", response_model=CaseListResponse)
 async def list_my_cases(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=50),
+    # High, so the website can read its whole list in one answer. The order changes with every activity,
+    # so pages read at different times repeat some cases and miss others.
+    per_page: int = Query(20, ge=1, le=500),
 ) -> CaseListResponse:
     """List cases visible to current user."""
     rows, total, helper_counts = await case_service.list_cases_for_user(
@@ -92,6 +114,7 @@ async def list_my_cases(
 
     owner_ids = [case.owner_id for case, _post in rows if case.owner_id is not None]
     owner_map = await _load_user_map(db, owner_ids)
+    helping_on = await case_service.helper_case_ids(db, [case.id for case, _post in rows], current_user)
 
     items = [
         _to_case_response(
@@ -99,6 +122,7 @@ async def list_my_cases(
             post=post,
             helper_count=helper_counts.get(case.id, 0),
             owner=owner_map.get(case.owner_id) if case.owner_id else None,
+            viewer_is_helper=case.id in helping_on,
         )
         for case, post in rows
     ]
@@ -125,17 +149,12 @@ async def get_case(
         current_user=current_user,
     )
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    return _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    response = await _case_response(db, case, post, helper_count, current_user)
+    if request := await case_service.pending_closure_request(db, case, current_user):
+        response.closure_request = CaseClosureRequestInfo(
+            remarks=request.remarks, resolution_type=request.resolution_type
+        )
+    return response
 
 
 @router.patch("/{case_id}", response_model=CaseResponse)
@@ -152,23 +171,15 @@ async def update_case(
         current_user=current_user,
         owner_id=payload.owner_id,
     )
+    # The whole reply before the commit: once it's saved, a failed lookup mustn't say it wasn't.
+    response = await _case_response(db, case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    return _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    return response
 
 
 @router.post(
@@ -188,15 +199,17 @@ async def offer_help(
         case_id=case_id,
         current_user=current_user,
     )
+    # Before the commit, as in update_case.
+    notice = push_service.help_offered(current_user, helper.case_id)
+    team_ids = await push_service.case_team_ids(db, helper.case_id)
+    user_ids = await push_service.recipients(db, current_user.id, team_ids)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    notice = push_service.help_offered(current_user, helper.case_id)
-    team_ids = await push_service.case_team_ids(db, helper.case_id)
-    if user_ids := await push_service.recipients(db, current_user.id, team_ids):
+    if user_ids:
         await after_response(background_tasks, push_service.notify_users, user_ids, **asdict(notice))
 
     return CaseHelperResponse(
@@ -313,6 +326,13 @@ async def list_case_notes(
     ]
 
 
+def _seen_request(payload: CloseCaseRequest | ReopenCaseRequest | None) -> datetime | None | EllipsisType:
+    """The request to close the client says it showed: null means none, left out means it didn't say."""
+    if payload is None or "closure_requested_at" not in payload.model_fields_set:
+        return ...
+    return payload.closure_requested_at
+
+
 @router.post("/{case_id}/close", response_model=CaseClosureResponse)
 async def close_case(
     case_id: UUID,
@@ -329,6 +349,7 @@ async def close_case(
         closure_remarks=payload.closure_remarks,
         impact_story=payload.impact_story,
         impact_consent=payload.impact_consent,
+        seen_request=_seen_request(payload),
     )
     try:
         await db.commit()
@@ -354,12 +375,14 @@ async def reopen_case(
     case_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    payload: ReopenCaseRequest | None = None,
 ) -> CaseResponse:
     """Reopen a case (verifier/admin/head_admin only)."""
     case = await case_service.reopen_case(
         db=db,
         case_id=case_id,
         current_user=current_user,
+        seen_request=_seen_request(payload),
     )
 
     detail_case, post, helper_count = await case_service.get_case_detail(
@@ -367,20 +390,12 @@ async def reopen_case(
         case_id=case.id,
         current_user=current_user,
     )
+    # Before the commit, as in update_case.
+    response = await _case_response(db, detail_case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if detail_case.owner_id:
-        owners = await _load_user_map(db, [detail_case.owner_id])
-        owner = owners.get(detail_case.owner_id)
-
-    return _to_case_response(
-        case=detail_case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    return response

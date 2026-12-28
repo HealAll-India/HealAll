@@ -245,8 +245,12 @@ export interface CaseResponse {
   owner: CaseOwnerInfo | null;
   status: string;
   helper_count: number;
+  /** Whether you are an active helper here. Missing from an API older than this field. */
+  viewer_is_helper?: boolean;
   closure_requested_by: UUID | null;
   closure_requested_at: string | null;
+  /** Why someone asked to close, while it waits. Only for who decides and who asked. */
+  closure_request?: { remarks: string; resolution_type: string } | null;
   closed_at: string | null;
   created_at: string;
   updated_at: string;

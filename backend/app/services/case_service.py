@@ -1,6 +1,7 @@
 """Services for case lifecycle management."""
 
 from datetime import UTC, datetime
+from types import EllipsisType
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -28,11 +29,12 @@ def _has_any_role(user: User, roles: set[str]) -> bool:
     return any(role in roles for role in user.roles)
 
 
-async def _get_case_and_post(db: AsyncSession, case_id: UUID) -> tuple[Case, Post]:
-    result = await db.execute(
-        select(Case, Post).join(Post, Case.post_id == Post.id).where(Case.id == case_id, Post.deleted_at.is_(None))
-    )
-    row = result.one_or_none()
+async def _get_case_and_post(db: AsyncSession, case_id: UUID, *, lock: bool = False) -> tuple[Case, Post]:
+    """The case and its post. ``lock`` holds the case row, freshly read, until the transaction ends."""
+    query = select(Case, Post).join(Post, Case.post_id == Post.id).where(Case.id == case_id, Post.deleted_at.is_(None))
+    if lock:
+        query = query.with_for_update(of=Case).execution_options(populate_existing=True)
+    row = (await db.execute(query)).one_or_none()
 
     if not row:
         raise NotFoundException("Case not found")
@@ -61,10 +63,13 @@ async def _is_case_team_member(db: AsyncSession, case: Case, post: Post, user: U
         return True
 
     verifier_result = await db.execute(
-        select(Verification.id).where(
+        select(Verification.id)
+        .where(
             Verification.post_id == case.post_id,
             Verification.verifier_id == user.id,
         )
+        # One row per decision: asking for more info and approving later makes two.
+        .limit(1)
     )
     return verifier_result.scalar_one_or_none() is not None
 
@@ -122,6 +127,21 @@ async def _get_helper_counts(db: AsyncSession, case_ids: list[UUID]) -> dict[UUI
     return {row[0]: row[1] for row in result.all()}
 
 
+async def helper_case_ids(db: AsyncSession, case_ids: list[UUID], user: User) -> set[UUID]:
+    """Which of ``case_ids`` the user is helping on right now (withdrawn doesn't count)."""
+    if not case_ids:
+        return set()
+
+    result = await db.execute(
+        select(CaseHelper.case_id).where(
+            CaseHelper.case_id.in_(case_ids),
+            CaseHelper.user_id == user.id,
+            CaseHelper.status == CaseHelperStatus.ACTIVE.value,
+        )
+    )
+    return set(result.scalars().all())
+
+
 async def list_cases_for_user(
     db: AsyncSession,
     current_user: User,
@@ -172,6 +192,48 @@ async def get_case_detail(
     return case, post, helper_counts.get(case.id, 0)
 
 
+async def pending_closure_request(db: AsyncSession, case: Case, viewer: User) -> CaseClosure | None:
+    """What was written when asking to close ``case``, while that waits for an answer.
+
+    ``viewer`` must already have access to the case. Only whoever decides on it
+    and whoever wrote it get it, not the whole team: it may be about someone on
+    the case.
+    """
+    if case.status != CaseStatus.CLOSURE_REQUESTED.value:
+        return None
+    if viewer.id != case.closure_requested_by and not _has_any_role(viewer, VERIFIER_ROLES):
+        return None
+
+    result = await db.execute(
+        select(CaseClosure).where(
+            CaseClosure.case_id == case.id,
+            CaseClosure.closed_by == case.closure_requested_by,
+        )
+    )
+    written = result.scalars().all()
+    # close_case gives both the same time, so this is the very request ``case`` shows.
+    for closure in written:
+        if closure.created_at == case.closure_requested_at:
+            return closure
+    # It didn't always, but if they only ever wrote one, that's it. Otherwise None, not a guess:
+    # the reason may also be gone with the account of whoever wrote it.
+    return written[0] if len(written) == 1 else None
+
+
+def _check_seen_request(case: Case, seen_request: datetime | None | EllipsisType) -> None:
+    """Refuse a decision made without seeing the request to close that is waiting now.
+
+    ``seen_request`` is the ``closure_requested_at`` of the request the member
+    saw, None if they saw none, or ``...`` when the client didn't say.
+    """
+    waiting = case.closure_requested_at if case.status == CaseStatus.CLOSURE_REQUESTED.value else None
+    if seen_request is ... or seen_request == waiting:
+        return
+    if seen_request is None:
+        raise InvalidStateException("Someone asked to close this case after you opened it. Read their reason first.")
+    raise InvalidStateException("This request to close was already answered or replaced. Check the case again.")
+
+
 async def update_case_owner(
     db: AsyncSession,
     case_id: UUID,
@@ -200,7 +262,7 @@ async def update_case_owner(
 
 async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User) -> CaseHelper:
     """Offer help on an active/reopened case."""
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
 
     if case.status in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Cannot join a case that is closed or pending closure")
@@ -228,6 +290,8 @@ async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User
             status=CaseHelperStatus.ACTIVE.value,
         )
         db.add(helper)
+    # The list of cases shows the latest activity first.
+    case.updated_at = datetime.now(UTC)
 
     await db.flush()
     await db.refresh(helper)
@@ -241,7 +305,7 @@ async def withdraw_help_from_case(
     current_user: User,
 ) -> CaseHelper:
     """Withdraw helper membership from a case."""
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
 
     actor_can_manage = (
         current_user.id == helper_user_id
@@ -265,6 +329,8 @@ async def withdraw_help_from_case(
 
     helper.status = CaseHelperStatus.WITHDRAWN.value
     helper.withdrawn_at = datetime.now(UTC)
+    # Moves the case up the list, as above.
+    case.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(helper)
 
@@ -295,6 +361,8 @@ async def add_case_note(
         attachment_s3_key=attachment_s3_key,
     )
     db.add(note)
+    # Moves the case up the list, as above.
+    case.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(note)
 
@@ -322,9 +390,13 @@ async def close_case(
     closure_remarks: str,
     impact_story: str | None,
     impact_consent: bool,
+    seen_request: datetime | None | EllipsisType = ...,
 ) -> tuple[Case, CaseClosure]:
-    """Create closure request or directly confirm closure (verifier/admin)."""
-    case, post = await _get_case_and_post(db, case_id)
+    """Create closure request or directly confirm closure (verifier/admin).
+
+    For ``seen_request`` see ``_check_seen_request``.
+    """
+    case, post = await _get_case_and_post(db, case_id, lock=True)
 
     can_confirm = _has_any_role(current_user, VERIFIER_ROLES)
     can_request = current_user.id == post.author_id or (case.owner_id and current_user.id == case.owner_id)
@@ -338,6 +410,10 @@ async def close_case(
     if not can_confirm and case.status == CaseStatus.CLOSURE_REQUESTED.value:
         raise InvalidStateException("Closure has already been requested")
 
+    if can_confirm:
+        _check_seen_request(case, seen_request)
+
+    now = datetime.now(UTC)
     closure = CaseClosure(
         case_id=case.id,
         closed_by=current_user.id,
@@ -346,20 +422,21 @@ async def close_case(
         remarks=closure_remarks,
         impact_story=impact_story,
         impact_consent=impact_consent,
+        created_at=now,
     )
     db.add(closure)
 
     if can_confirm:
         case.status = CaseStatus.CLOSED.value
-        case.closed_at = datetime.now(UTC)
+        case.closed_at = now
         if case.closure_requested_by is None:
             case.closure_requested_by = current_user.id
         if case.closure_requested_at is None:
-            case.closure_requested_at = datetime.now(UTC)
+            case.closure_requested_at = now
     else:
         case.status = CaseStatus.CLOSURE_REQUESTED.value
         case.closure_requested_by = current_user.id
-        case.closure_requested_at = datetime.now(UTC)
+        case.closure_requested_at = now
 
     await db.flush()
     await db.refresh(case)
@@ -368,12 +445,21 @@ async def close_case(
     return case, closure
 
 
-async def reopen_case(db: AsyncSession, case_id: UUID, current_user: User) -> Case:
-    """Reopen case by verifier/admin."""
+async def reopen_case(
+    db: AsyncSession,
+    case_id: UUID,
+    current_user: User,
+    seen_request: datetime | None | EllipsisType = ...,
+) -> Case:
+    """Reopen a closed case, or turn down a request to close one (verifier/admin).
+
+    For ``seen_request`` see ``_check_seen_request``.
+    """
     if not _has_any_role(current_user, VERIFIER_ROLES):
         raise ForbiddenException("Only verifier/admin can reopen cases")
 
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
+    _check_seen_request(case, seen_request)
 
     if case.status not in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Only closed or closure requested cases can be reopened")

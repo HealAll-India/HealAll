@@ -86,6 +86,7 @@ Same loop applies to **CodeQL** alerts (`github-advanced-security[bot]`).
 - Image tags: use `next/image` (with `unoptimized` for canonical S3 URLs). No raw `<img>` + `// eslint-disable @next/next/no-img-element`.
 - Third-party GitHub Actions pin to **commit SHAs** (not floating tags). Comment the tag name next to the SHA for readability.
 - Never commit secrets. `.env` is gitignored. Run `aws sts get-caller-identity` before any AWS action so you know which account you're touching.
+- Never call AWS Cost Explorer (`ce:*`, e.g. `GetCostAndUsage`) from a script, the CLI or an AWS connector: every request costs $0.01. To check spend, read AWS Budgets (`describe_budgets`, free) or look in the AWS console.
 
 ---
 

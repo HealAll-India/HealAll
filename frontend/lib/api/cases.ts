@@ -59,11 +59,14 @@ export function closeCase(
     resolution_type: "resolved" | "stale" | "invalid" | "withdrawn";
     impact_story?: string;
     impact_consent: boolean;
+    /** The time of the request to close on screen, or null. The API refuses staff if another is waiting by now. */
+    closure_requested_at: string | null;
   }
 ) {
   return apiPost<CaseClosureResponse>(`/v1/cases/${caseId}/close`, { token, data: payload });
 }
 
-export function reopenCase(token: string, caseId: UUID) {
-  return apiPost<CaseResponse>(`/v1/cases/${caseId}/reopen`, { token });
+/** `requestedAt`: the time of the request to close on screen, or null. The API refuses if another is waiting by now. */
+export function reopenCase(token: string, caseId: UUID, requestedAt: string | null) {
+  return apiPost<CaseResponse>(`/v1/cases/${caseId}/reopen`, { token, data: { closure_requested_at: requestedAt } });
 }
