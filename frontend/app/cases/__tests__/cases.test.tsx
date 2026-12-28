@@ -29,8 +29,8 @@ function item(id: string, overrides: Partial<CaseResponse> = {}): CaseResponse {
   };
 }
 
-function page(items: CaseResponse[], n = 1, has_next = false): CaseListResponse {
-  return { items, page: n, per_page: 20, total: items.length, has_next };
+function page(items: CaseResponse[], n = 1, has_next = false, total = 100): CaseListResponse {
+  return { items, page: n, per_page: 20, total, has_next };
 }
 
 beforeEach(() => {
@@ -70,16 +70,35 @@ describe("CasesPage", () => {
     expect(await screen.findAllByText("Critical")).toHaveLength(1);
   });
 
-  it("loads the next page, without repeating a case that moved between pages", async () => {
+  it("loads the next page", async () => {
     api.listCases
       .mockResolvedValueOnce(page([item("1"), item("2")], 1, true))
-      .mockResolvedValueOnce(page([item("2"), item("3")], 2, false));
+      .mockResolvedValueOnce(page([item("3")], 2));
     render(<CasesPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
     await screen.findByText("Case 3");
     expect(screen.getAllByRole("article")).toHaveLength(3);
     expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
+    expect(api.listCases).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
+  });
+
+  it.each([
+    // [what happened after page 1 was read, the list as it is now, two to a page]
+    ["a case further down got a note and moved to the top", ["4", "1", "2", "3"]],
+    ["a case on the first page was removed", ["2", "3", "4"]],
+  ])("misses no case and repeats none when %s", async (_what, now) => {
+    const read = (ids: string[], n: number) =>
+      page(ids.slice(2 * n - 2, 2 * n).map((id) => item(id)), n, ids.length > 2 * n, ids.length);
+    api.listCases.mockResolvedValueOnce(read(["1", "2", "3", "4"], 1));
+    api.listCases.mockImplementation(async (_token: string, n: number) => read(now, n));
+    render(<CasesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
+
+    await screen.findByText("Case 4");
+    const shown = screen.getAllByRole("article").map((card) => within(card).getByRole("link").textContent);
+    expect(shown).toEqual(now.map((id) => `Case ${id}`));
     expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
   });
 

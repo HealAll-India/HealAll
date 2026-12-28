@@ -292,8 +292,13 @@ async def test_viewer_is_helper_follows_the_viewer(
     helper = result.scalar_one()
     helper.roles = [*helper.roles, "admin"]
     await db_session.commit()
+    await db_session.refresh(case)
+    before = case.updated_at
     left = await client.delete(f"{url}/helpers/{helper.id}", headers=helper_headers)
     assert left.status_code == 200
+    # The list sorts by this, so leaving brings the case up, as joining does.
+    await db_session.refresh(case)
+    assert case.updated_at > before
     assert await seen_by(helper_headers) == (False, False)
 
 
@@ -519,29 +524,38 @@ async def test_a_request_from_before_the_times_matched_still_shows_its_reason(
 
 
 @pytest.mark.asyncio
-async def test_second_request_to_close_waits_for_the_first(
+@pytest.mark.parametrize("second_does", ["ask to close", "join"])
+async def test_what_comes_after_a_request_to_close_waits_for_it(
     engine,
+    until_blocked,
     db_session: AsyncSession,
     seeker_headers: dict[str, str],
+    helper_headers: dict[str, str],
+    second_does: str,
 ):
-    """Two requests at once: the later one is refused, so it can't overwrite the first."""
+    """Two at once: another request can't overwrite the first, and nobody joins a case that's closing."""
+    from sqlalchemy import func, select
+
     from app.core.exceptions import InvalidStateException
     from app.models.user import User as UserModel
     from app.services import case_service
 
     seeker_id = await _get_seeker_user_id(db_session)
+    helper_id = await db_session.scalar(select(UserModel.id).where(UserModel.phone == "+919000000002"))
     _post, case = await _seed_case(db_session, seeker_id)
-    await db_session.commit()
 
     async def ask(db: AsyncSession, remarks: str) -> None:
         author = await db.get(UserModel, seeker_id)
         await case_service.close_case(db, case.id, author, "resolved", remarks, None, False)
 
+    async def join(db: AsyncSession) -> None:
+        await case_service.offer_help_on_case(db, case.id, await db.get(UserModel, helper_id))
+
     async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+        first_pid, second_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (first, second)]
         await ask(first, "The first one.")
-        waiting = asyncio.create_task(ask(second, "The second one."))
-        await asyncio.sleep(0.3)
-        assert not waiting.done()
+        waiting = asyncio.create_task(join(second) if second_does == "join" else ask(second, "The second one."))
+        await until_blocked(second_pid, first_pid)
         await first.commit()
         with pytest.raises(InvalidStateException):
             await waiting

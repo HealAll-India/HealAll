@@ -48,33 +48,48 @@ function errorText(err: unknown, fallback: string): string {
 
 function CaseView({ caseId, token, viewer }: { caseId: string; token: string; viewer: UserInfo }) {
   const [item, setItem] = useState<CaseResponse | null>(null);
-  // null = failed to load, [] = none yet.
-  const [notes, setNotes] = useState<CaseNoteResponse[] | null>([]);
+  // undefined = still loading, null = failed to load, [] = none yet.
+  const [notes, setNotes] = useState<CaseNoteResponse[] | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   // 403 (not on this case) and 404 (gone): trying again can't help.
   const [noAccess, setNoAccess] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [closing, setClosing] = useState(false);
+  // The state of the case that the close form was opened on, while it's open.
+  const [closingOn, setClosingOn] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [result, setResult] = useState<{ success: string | null; error: string | null }>({ success: null, error: null });
 
-  // Counts loads, so that a slow old one can't overwrite a newer one.
-  const latestLoad = useRef(0);
+  // Count loads, so that a slow old one can't overwrite a newer one.
+  const latestDetail = useRef(0);
+  const latestNotes = useRef(0);
 
-  const load = useCallback(async () => {
-    const mine = ++latestLoad.current;
-    const [detail, list] = await Promise.allSettled([getCase(token, caseId), listCaseNotes(token, caseId)]);
-    if (mine !== latestLoad.current) return;
-    if (detail.status === "rejected") {
-      if (detail.reason instanceof ApiError && [403, 404].includes(detail.reason.status)) setNoAccess(true);
-      setLoadError(errorText(detail.reason, "We couldn't load this case."));
-      return;
+  const loadDetail = useCallback(async () => {
+    const mine = ++latestDetail.current;
+    try {
+      const detail = await getCase(token, caseId);
+      if (mine !== latestDetail.current) return;
+      setLoadError(null);
+      setNoAccess(false);
+      setItem(detail);
+    } catch (err) {
+      if (mine !== latestDetail.current) return;
+      if (err instanceof ApiError && [403, 404].includes(err.status)) setNoAccess(true);
+      setLoadError(errorText(err, "We couldn't load this case."));
     }
-    setLoadError(null);
-    setItem(detail.value);
-    setNotes(list.status === "fulfilled" ? list.value : null);
   }, [token, caseId]);
+
+  const loadNotes = useCallback(async () => {
+    const mine = ++latestNotes.current;
+    const list = await listCaseNotes(token, caseId).catch(() => null);
+    if (mine === latestNotes.current) setNotes(list);
+  }, [token, caseId]);
+
+  /** Reads both again, but only waits for the case: slow notes mustn't hold it up. */
+  const load = useCallback(() => {
+    void loadNotes();
+    return loadDetail();
+  }, [loadDetail, loadNotes]);
 
   useEffect(() => {
     void load();
@@ -82,7 +97,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
   async function retry() {
     setRetrying(true);
-    await load();
+    await Promise.all([loadDetail(), loadNotes()]);
     setRetrying(false);
   }
 
@@ -146,6 +161,10 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const access = caseAccess(item, viewer);
   // The request to close shown here, if any. Staff can't decide past one that came in since.
   const askedAt = item.status === "closure_requested" ? item.closure_requested_at : null;
+  // What someone wrote to close the case is about the case as they saw it. If that changes, the form
+  // goes, so an answer to one request to close can't be sent as the answer to another.
+  const caseState = `${item.status} ${askedAt ?? ""}`;
+  const closing = closingOn === caseState;
 
   const offer = () =>
     act(
@@ -174,7 +193,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         setItem(await reopenCase(token, caseId, askedAt));
-        setClosing(false);
+        setClosingOn(null);
         await load();
       },
       item.status === "closed" ? "The case is open again." : "The case stays open.",
@@ -190,7 +209,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
           impact_consent: false,
           closure_requested_at: access.closesDirectly ? askedAt : undefined,
         });
-        setClosing(false);
+        setClosingOn(null);
         await load();
       },
       access.closesDirectly ? "The case is closed." : "Sent. A verifier will confirm it.",
@@ -256,11 +275,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
             part={access.part}
             closesDirectly={access.closesDirectly}
             onSubmit={close}
-            onCancel={() => setClosing(false)}
+            onCancel={() => setClosingOn(null)}
           />
         </section>
       ) : access.canClose ? (
-        <button type="button" className="ghost case-page__close" onClick={() => setClosing(true)}>
+        <button type="button" className="ghost case-page__close" onClick={() => setClosingOn(caseState)}>
           <CircleCheck size={18} aria-hidden="true" />
           {access.closesDirectly ? "Close this case" : "Ask to close this case"}
         </button>

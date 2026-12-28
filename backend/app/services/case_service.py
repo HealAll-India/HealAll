@@ -261,7 +261,7 @@ async def update_case_owner(
 
 async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User) -> CaseHelper:
     """Offer help on an active/reopened case."""
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
 
     if case.status in {CaseStatus.CLOSED.value, CaseStatus.CLOSURE_REQUESTED.value}:
         raise InvalidStateException("Cannot join a case that is closed or pending closure")
@@ -304,7 +304,7 @@ async def withdraw_help_from_case(
     current_user: User,
 ) -> CaseHelper:
     """Withdraw helper membership from a case."""
-    case, _ = await _get_case_and_post(db, case_id)
+    case, _ = await _get_case_and_post(db, case_id, lock=True)
 
     actor_can_manage = (
         current_user.id == helper_user_id
@@ -328,6 +328,8 @@ async def withdraw_help_from_case(
 
     helper.status = CaseHelperStatus.WITHDRAWN.value
     helper.withdrawn_at = datetime.now(UTC)
+    # Moves the case up the list, as above.
+    case.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(helper)
 

@@ -12,8 +12,8 @@ const MIN_LENGTH = 2;
 const MAX_LENGTH = 4000;
 
 interface Props {
-  /** Newest first. `null` means they failed to load; `[]` means there are none. */
-  notes: CaseNoteResponse[] | null;
+  /** Newest first. `undefined` while they load, `null` if that failed, `[]` if there are none. */
+  notes: CaseNoteResponse[] | null | undefined;
   onAdd: (body: string) => Promise<boolean>;
   onRetry: () => void;
   retrying: boolean;
@@ -60,7 +60,9 @@ export function CaseNotes({ notes, onAdd, onRetry, retrying }: Props) {
         </button>
       </form>
 
-      {notes === null ? (
+      {notes === undefined ? (
+        <p className="case-section__hint" role="status">Loading the notes…</p>
+      ) : notes === null ? (
         <div className="notice notice--error" role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>We couldn&apos;t load the notes.</p>

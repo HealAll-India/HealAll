@@ -28,6 +28,28 @@ interface Loaded {
   items: CaseResponse[];
   page: number;
   hasNext: boolean;
+  /** How many there were on every page together, when the last one was read. */
+  total: number;
+}
+
+/** Each case once, where it first shows. */
+function unique(items: CaseResponse[]): CaseResponse[] {
+  return [...new Map(items.map((c) => [c.id, c])).values()];
+}
+
+/** Reads the first page, or the one after `shown` and adds it. */
+async function readNext(token: string, shown: Loaded | null): Promise<Loaded> {
+  const page = shown ? shown.page + 1 : 1;
+  const res = await listCases(token, page, PER_PAGE);
+  const items = unique([...(shown?.items ?? []), ...res.items]);
+  // The latest activity comes first, so a case can move up, or leave the list, while someone reads.
+  // That shifts the pages: one case comes twice or the total changes, and another may have slipped past.
+  const shifted = shown && (items.length < shown.items.length + res.items.length || res.total !== shown.total);
+  if (!shifted) return { items, page, hasNext: res.has_next, total: res.total };
+
+  const pages = await Promise.all(Array.from({ length: page }, (_, i) => listCases(token, i + 1, PER_PAGE)));
+  const last = pages[page - 1];
+  return { items: unique(pages.flatMap((p) => p.items)), page, hasNext: last.has_next, total: last.total };
 }
 
 export default function CasesPage() {
@@ -53,27 +75,23 @@ function CaseList({ user }: { user: UserInfo }) {
   // Goes up with every fresh start. Answers to an older one are dropped.
   const round = useRef(0);
 
-  const loadPage = useCallback(
-    async (page: number) => {
+  /** Starts the list over, or adds the page after `shown`. */
+  const loadNext = useCallback(
+    async (shown: Loaded | null) => {
       // Read when needed: a sign-in renews every few minutes, and that must not start the list over.
       const { accessToken, user: current } = useAuthStore.getState();
       if (!accessToken || current?.id !== viewerId) return;
-      if (page === 1) round.current += 1;
+      if (!shown) round.current += 1;
       const mine = round.current;
       setLoading(true);
       try {
-        const res = await listCases(accessToken, page, PER_PAGE);
+        const next = await readNext(accessToken, shown);
         if (mine !== round.current) return;
         setError(null);
-        setData((prev) => {
-          if (page === 1 || prev === null) return { items: res.items, page, hasNext: res.has_next };
-          // A case that moved between pages while reading must not show twice.
-          const seen = new Set(prev.items.map((c) => c.id));
-          return { items: [...prev.items, ...res.items.filter((c) => !seen.has(c.id))], page, hasNext: res.has_next };
-        });
+        setData(next);
       } catch (err) {
         if (mine !== round.current) return;
-        setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page });
+        setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page: shown ? shown.page + 1 : 1 });
       }
       setLoading(false);
     },
@@ -82,11 +100,11 @@ function CaseList({ user }: { user: UserInfo }) {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadPage(1);
-  }, [loadPage]);
+    void loadNext(null);
+  }, [loadNext]);
 
   function loadMore() {
-    if (data?.hasNext && !loading) void loadPage(data.page + 1);
+    if (data?.hasNext && !loading) void loadNext(data);
   }
 
   function retry() {
@@ -101,7 +119,7 @@ function CaseList({ user }: { user: UserInfo }) {
   function refresh() {
     setError(null);
     setData(null);
-    void loadPage(1);
+    void loadNext(null);
   }
 
   return (
