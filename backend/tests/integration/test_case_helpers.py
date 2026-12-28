@@ -186,7 +186,8 @@ async def test_only_the_author_can_answer(
     other = Actor(client, case, someone)
     assert (await other.answer(helper.user, "accept")).status_code == 403
     assert (await other.answer(helper.user, "decline")).status_code == 403
-    assert (await other.remove(helper.user)).status_code == 403
+    removal = await other.remove(helper.user)
+    assert removal.status_code == 403
     assert (await other.helpers()).status_code == 403
     assert await _status(db_session, case, helper.user) == "pending"
     assert await helper.sees_address() is False
@@ -217,7 +218,8 @@ async def test_the_case_tells_declined_staff_when_they_can_ask_again(
     await author.answer(admin.user, "decline")
     seen = (await admin.case()).json()
     assert seen["viewer_has_offered"] is False
-    assert seen["ask_again_at"] == (await admin.post())["case"]["ask_again_at"] is not None
+    assert seen["ask_again_at"] is not None
+    assert seen["ask_again_at"] == (await admin.post())["case"]["ask_again_at"]
 
 
 @pytest.mark.asyncio
@@ -283,7 +285,8 @@ async def test_leaving_ends_access_and_coming_back_needs_a_new_yes(author: Actor
 @pytest.mark.asyncio
 async def test_a_taken_back_offer_cannot_be_accepted(author: Actor, helper: Actor):
     await helper.offer()
-    assert (await helper.remove(helper.user)).status_code == 200
+    removal = await helper.remove(helper.user)
+    assert removal.status_code == 200
     assert (await author.answer(helper.user, "accept")).status_code == 409
     assert await helper.sees_address() is False
 
@@ -329,7 +332,8 @@ async def test_a_coordinator_who_stops_helping_still_coordinates(
     case.owner_id = helper.user.id
     await db_session.commit()
 
-    assert (await helper.remove(helper.user)).status_code == 200
+    removal = await helper.remove(helper.user)
+    assert removal.status_code == 200
     assert (await helper.case()).json()["owner"]["id"] == str(helper.user.id)
 
 
@@ -340,7 +344,8 @@ async def test_other_members_cannot_remove_a_helper(
     await helper.offer()
     await author.answer(helper.user, "accept")
     stranger = Actor(client, case, await _user(db_session, "0003", "Meera Shah"))
-    assert (await stranger.remove(helper.user)).status_code == 403
+    removal = await stranger.remove(helper.user)
+    assert removal.status_code == 403
     assert await helper.sees_address() is True
 
 

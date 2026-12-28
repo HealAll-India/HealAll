@@ -237,7 +237,8 @@ async def test_blocking_takes_the_two_off_each_others_cases(
 
     await check()
     # They can't get it back by being unblocked, only by a new yes.
-    assert (await client.delete(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))).status_code == 204
+    unblocked = await client.delete(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))
+    assert unblocked.status_code == 204
     await check()
     if place in {"active", "pending"}:
         asked = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(member))
