@@ -138,6 +138,20 @@ describe("Changing a case", () => {
     expect(status.contains(button("Keep it open"))).toBe(false);
   });
 
+  it("announces another request's reason, when only that changes", async () => {
+    api.addCaseNote.mockResolvedValue({ id: "n1", body: "Called.", author: { name: "Me" }, created_at: "2026-12-27T09:00:00Z" });
+    const request = (remarks: string, at: string) => ({ ...asked, closure_requested_at: at, closure_request: { remarks, resolution_type: "resolved" } });
+    api.getCase.mockResolvedValue(request("Ravi drove us.", "2026-12-27T10:00:00Z"));
+    await open("s", "admin");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("Ravi drove us.");
+    api.getCase.mockResolvedValue(request("Nobody came.", "2026-12-27T11:00:00Z"));
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Called." } });
+    fireEvent.click(button("Add note"));
+    await waitFor(() => expect(status.textContent).toContain("Nobody came."));
+    expect(status.isConnected).toBe(true);
+  });
+
   it("sends an outcome that is still on offer when a verifier stops being one", async () => {
     await open("author", "case_verifier");
     fireEvent.click(button(/close this case/i));

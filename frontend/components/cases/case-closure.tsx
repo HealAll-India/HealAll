@@ -35,13 +35,13 @@ export function CaseClosure({ item, viewerId, access, busy, onReopen }: Props) {
         {asked && !reason && access.canClose ? (
           <p>We can&apos;t show their reason. Check with the people on this case before you close it.</p>
         ) : null}
+        {reason ? (
+          <blockquote className="case-closure__reason">
+            {outcome ? <strong>{outcome}</strong> : null}
+            {reason.remarks}
+          </blockquote>
+        ) : null}
       </div>
-      {reason ? (
-        <blockquote className="case-closure__reason">
-          {outcome ? <strong>{outcome}</strong> : null}
-          {reason.remarks}
-        </blockquote>
-      ) : null}
       {access.canReopen ? (
         <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>
           {closed ? "Reopen" : "Keep it open"}

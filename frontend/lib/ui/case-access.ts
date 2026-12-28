@@ -33,7 +33,8 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
   const isClosing = item.status === "closure_requested";
 
   // An API that's a version behind doesn't say whether the viewer helps, and doesn't check which request
-  // to close staff have seen. Until it does, they can't decide: it might be about one they haven't read.
+  // to close staff have seen. Until it does, they can't decide, not even on their own case: it might be
+  // about one they haven't read.
   const decides = isStaff && item.viewer_is_helper !== undefined;
 
   // Whoever else can open the case is almost always a helper.
@@ -43,7 +44,7 @@ export function caseAccess(item: CaseResponse, viewer: Pick<UserInfo, "id" | "ro
     part: isAuthor ? "author" : isCoordinator ? "coordinator" : isHelper ? "helper" : isStaff ? "staff" : "checker",
     canOffer: item.viewer_is_helper === false && !isAuthor && !isCoordinator && !isClosed && !isClosing,
     canLeave: item.viewer_is_helper === true && !isClosed,
-    canClose: !isClosed && (decides || ((isAuthor || isCoordinator) && !isClosing)),
+    canClose: !isClosed && (isStaff ? decides : (isAuthor || isCoordinator) && !isClosing),
     closesDirectly: isStaff,
     canReopen: decides && (isClosed || isClosing),
   };

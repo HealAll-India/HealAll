@@ -65,6 +65,9 @@ describe("caseAccess", () => {
   it.each(["active", "closure_requested", "closed", "reopened"])("lets staff decide on a case that is %s only once the API checks what they saw", (status) => {
     const old = make({ status, viewer_is_helper: undefined });
     expect(caseAccess(old, member("s", "admin"))).toMatchObject({ canClose: false, canReopen: false });
+    // Their own case included, where they close at once too.
+    expect(caseAccess(old, member("author", "admin")).canClose).toBe(false);
+    expect(caseAccess(old, member("coordinator", "case_verifier")).canClose).toBe(false);
     // Asking to close works as before.
     const open = status === "active" || status === "reopened";
     expect(caseAccess(old, member("author")).canClose).toBe(open);

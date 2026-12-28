@@ -78,9 +78,9 @@
   color: var(--primary);
 }
 .case-closure { align-items: center; flex-wrap: wrap; }
+.case-closure:has(.case-closure__reason) { align-items: flex-start; }
 .case-closure__text { flex: 1 1 240px; display: grid; gap: 8px; }
 .case-closure__reason {
-  flex: 1 0 100%;
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--radius-md);

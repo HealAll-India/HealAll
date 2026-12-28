@@ -1,139 +1,48 @@
 """Fixtures and data for the case tests. Most other modules here define their own fixtures, some under the same names."""
 
-from datetime import UTC, datetime, timedelta
-from uuid import uuid4
-
 import pytest
-from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import UserRole, VerificationLevel
+from app.core.security import create_access_token
 from app.models.case import Case, CaseStatus
-from app.models.invite import InviteCode
 from app.models.post import Post, PostStatus
-
-# ---------------------------------------------------------------------------
-# Shared auth helper
-# ---------------------------------------------------------------------------
+from app.models.user import User
 
 
-async def _create_authenticated_user(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: str,
-    *,
-    name: str,
-    phone: str,
-    email: str,
-) -> dict[str, str]:
-    """
-    Sign up a user, verify phone + email OTPs, then log in.
-    Returns headers dict {"Authorization": "Bearer <token>"}.
-    """
-    from app.services.auth_service import create_otp
-
-    signup_data = {
-        "name": name,
-        "phone": phone,
-        "email": email,
-        "city": "Mumbai",
-        "age_range": "18-24",
-        "invite_code": invite_code,
-        "roles": ["helper", "help_seeker"],
-    }
-    resp = await client.post("/v1/auth/signup", json=signup_data)
-    assert resp.status_code == 201, resp.text
-
-    phone_otp, _ = await create_otp(db_session, phone, "signup")
-    resp = await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": phone, "otp_code": phone_otp},
+async def _member(db_session: AsyncSession, name: str, phone: str, email: str) -> dict[str, str]:
+    """A verified member's request headers, without going through sign-up."""
+    user = User(
+        name=name,
+        phone=phone,
+        email=email,
+        city="Mumbai",
+        age_range="18-24",
+        roles=[UserRole.HELPER.value, UserRole.HELP_SEEKER.value],
+        verification_level=VerificationLevel.PHONE_EMAIL_VERIFIED,
+        phone_verified=True,
+        email_verified=True,
     )
-    assert resp.status_code == 200, resp.text
-
-    email_otp, _ = await create_otp(db_session, email, "signup")
-    resp = await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": email, "otp_code": email_otp},
-    )
-    assert resp.status_code == 200, resp.text
-
-    login_otp, _ = await create_otp(db_session, phone, "login")
-    resp = await client.post(
-        "/v1/auth/token",
-        json={"phone_or_email": phone, "otp_code": login_otp},
-    )
-    assert resp.status_code == 200, resp.text
-    token = resp.json()["access_token"]
+    db_session.add(user)
+    await db_session.commit()
+    token = create_access_token(subject=str(user.id), roles=user.roles, verification_level=user.verification_level)
     return {"Authorization": f"Bearer {token}"}
 
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
+@pytest.fixture
+async def seeker_headers(db_session: AsyncSession) -> dict[str, str]:
+    return await _member(db_session, "Help Seeker", "+919000000001", "seeker@example.com")
 
 
 @pytest.fixture
-async def invite_code(db_session: AsyncSession) -> InviteCode:
-    invite = InviteCode(
-        code="CASE-INVITE-001",
-        created_by=uuid4(),
-        max_uses=10,
-        use_count=0,
-        expires_at=datetime.now(UTC) + timedelta(days=30),
-        revoked=False,
-    )
-    db_session.add(invite)
-    await db_session.commit()
-    await db_session.refresh(invite)
-    return invite
+async def helper_headers(db_session: AsyncSession) -> dict[str, str]:
+    return await _member(db_session, "Helper User", "+919000000002", "helper@example.com")
 
 
 @pytest.fixture
-async def seeker_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Help Seeker",
-        phone="+919000000001",
-        email="seeker@example.com",
-    )
-
-
-@pytest.fixture
-async def helper_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Helper User",
-        phone="+919000000002",
-        email="helper@example.com",
-    )
-
-
-@pytest.fixture
-async def other_user_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Other User",
-        phone="+919000000003",
-        email="other@example.com",
-    )
+async def other_user_headers(db_session: AsyncSession) -> dict[str, str]:
+    return await _member(db_session, "Other User", "+919000000003", "other@example.com")
 
 
 async def seed_case(db_session: AsyncSession, author_id) -> tuple[Post, Case]:
@@ -162,9 +71,5 @@ async def seed_case(db_session: AsyncSession, author_id) -> tuple[Post, Case]:
 
 
 async def get_seeker_id(db_session: AsyncSession) -> object:
-    from sqlalchemy import select
-
-    from app.models.user import User as UserModel
-
-    result = await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000001"))
+    result = await db_session.execute(select(User).where(User.phone == "+919000000001"))
     return result.scalar_one().id
