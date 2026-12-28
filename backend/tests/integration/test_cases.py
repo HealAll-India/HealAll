@@ -214,6 +214,29 @@ async def test_list_my_cases(
 
 
 @pytest.mark.asyncio
+async def test_the_whole_list_fits_in_one_answer(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+):
+    """The website asks for one longer list, as pages shift when a case gets activity."""
+    seeker_id = await _get_seeker_user_id(db_session)
+    seeded = [(await _seed_case(db_session, seeker_id))[1] for _ in range(3)]
+    older = seeded[0]
+    older.updated_at = datetime.now(UTC) + timedelta(minutes=1)
+    await db_session.commit()
+
+    resp = await client.get("/v1/cases?per_page=500", headers=seeker_headers)
+    assert resp.status_code == 200
+    ids = [item["id"] for item in resp.json()["items"]]
+    assert ids[0] == str(older.id)
+    assert sorted(ids) == sorted(str(case.id) for case in seeded)
+    assert resp.json()["has_next"] is False
+    assert (await client.get("/v1/cases?per_page=2", headers=seeker_headers)).json()["has_next"] is True
+    assert (await client.get("/v1/cases?per_page=501", headers=seeker_headers)).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_get_case_by_id(
     client: AsyncClient,
     db_session: AsyncSession,

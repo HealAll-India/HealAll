@@ -15,7 +15,10 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseResponse, UserInfo } from "@/lib/types/api";
 
-const PER_PAGE = 20;
+/** How many more each "Show more" asks for. */
+const STEP = 20;
+/** The most the API gives in one answer. */
+const MOST = 500;
 
 /** What the list holds for these roles, as `list_cases_for_user` picks it. */
 function subtitleFor(roles: string[]): string {
@@ -24,32 +27,15 @@ function subtitleFor(roles: string[]): string {
   return "Approved requests you asked for or are helping with.";
 }
 
+/**
+ * Always one answer from the API, never pages put together. The latest activity comes first, so a case can
+ * move while someone reads, and pages read at different times would repeat some and miss others.
+ */
 interface Loaded {
   items: CaseResponse[];
-  page: number;
+  /** How many were asked for. */
+  count: number;
   hasNext: boolean;
-  /** How many there were on every page together, when the last one was read. */
-  total: number;
-}
-
-/** Each case once, where it first shows. */
-function unique(items: CaseResponse[]): CaseResponse[] {
-  return [...new Map(items.map((c) => [c.id, c])).values()];
-}
-
-/** Reads the first page, or the one after `shown` and adds it. */
-async function readNext(token: string, shown: Loaded | null): Promise<Loaded> {
-  const page = shown ? shown.page + 1 : 1;
-  const res = await listCases(token, page, PER_PAGE);
-  const items = unique([...(shown?.items ?? []), ...res.items]);
-  // The latest activity comes first, so a case can move up, or leave the list, while someone reads.
-  // That shifts the pages: one case comes twice or the total changes, and another may have slipped past.
-  const shifted = shown && (items.length < shown.items.length + res.items.length || res.total !== shown.total);
-  if (!shifted) return { items, page, hasNext: res.has_next, total: res.total };
-
-  const pages = await Promise.all(Array.from({ length: page }, (_, i) => listCases(token, i + 1, PER_PAGE)));
-  const last = pages[page - 1];
-  return { items: unique(pages.flatMap((p) => p.items)), page, hasNext: last.has_next, total: last.total };
 }
 
 export default function CasesPage() {
@@ -64,34 +50,32 @@ export default function CasesPage() {
 }
 
 function CaseList({ user }: { user: UserInfo }) {
-  // null until the first page has loaded.
+  // null until the first cases have loaded.
   const [data, setData] = useState<Loaded | null>(null);
-  // Any page. One at a time, so "Show more" can't count on from a list that's being replaced.
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ text: string; page: number } | null>(null);
+  const [error, setError] = useState<{ text: string; count: number } | null>(null);
 
   const viewerId = user.id;
 
-  // Goes up with every fresh start. Answers to an older one are dropped.
+  // Goes up with every request. Answers to an older one are dropped.
   const round = useRef(0);
 
-  /** Starts the list over, or adds the page after `shown`. */
-  const loadNext = useCallback(
-    async (shown: Loaded | null) => {
+  /** Loads the `count` cases with the latest activity. What's shown stays until they're here. */
+  const load = useCallback(
+    async (count: number) => {
       // Read when needed: a sign-in renews every few minutes, and that must not start the list over.
       const { accessToken, user: current } = useAuthStore.getState();
       if (!accessToken || current?.id !== viewerId) return;
-      if (!shown) round.current += 1;
-      const mine = round.current;
+      const mine = ++round.current;
       setLoading(true);
+      setError(null);
       try {
-        const next = await readNext(accessToken, shown);
+        const res = await listCases(accessToken, 1, count);
         if (mine !== round.current) return;
-        setError(null);
-        setData(next);
+        setData({ items: res.items, count, hasNext: res.has_next });
       } catch (err) {
         if (mine !== round.current) return;
-        setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", page: shown ? shown.page + 1 : 1 });
+        setError({ text: err instanceof ApiError ? err.message : "We couldn't load your cases.", count });
       }
       setLoading(false);
     },
@@ -100,26 +84,12 @@ function CaseList({ user }: { user: UserInfo }) {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadNext(null);
-  }, [loadNext]);
-
-  function loadMore() {
-    if (data?.hasNext && !loading) void loadNext(data);
-  }
-
-  function retry() {
-    if (error && error.page > 1) {
-      setError(null);
-      loadMore();
-    } else {
-      refresh();
-    }
-  }
+    void load(STEP);
+  }, [load]);
 
   function refresh() {
-    setError(null);
     setData(null);
-    void loadNext(null);
+    void load(STEP);
   }
 
   return (
@@ -159,12 +129,14 @@ function CaseList({ user }: { user: UserInfo }) {
         <div className="notice notice--error" role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>{error.text}</p>
-          <button type="button" className="ghost btn-sm" onClick={retry}>Try again</button>
+          <button type="button" className="ghost btn-sm" onClick={() => void load(error.count)}>Try again</button>
         </div>
-      ) : data?.hasNext ? (
-        <button type="button" className="ghost cases-page__more" onClick={loadMore} disabled={loading}>
+      ) : data?.hasNext && data.count < MOST ? (
+        <button type="button" className="ghost cases-page__more" onClick={() => void load(data.count + STEP)} disabled={loading}>
           {loading ? "Loading…" : "Show more cases"}
         </button>
+      ) : data?.hasNext ? (
+        <p className="muted cases-page__more">These are the {MOST} cases with the latest activity.</p>
       ) : null}
     </main>
   );

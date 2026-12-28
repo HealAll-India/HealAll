@@ -86,7 +86,9 @@ async def list_my_cases(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=50),
+    # High, so the website can read its whole list in one answer. The order changes with every activity,
+    # so pages read at different times repeat some cases and miss others.
+    per_page: int = Query(20, ge=1, le=500),
 ) -> CaseListResponse:
     """List cases visible to current user."""
     rows, total, helper_counts = await case_service.list_cases_for_user(

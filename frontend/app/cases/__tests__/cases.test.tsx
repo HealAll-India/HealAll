@@ -29,9 +29,19 @@ function item(id: string, overrides: Partial<CaseResponse> = {}): CaseResponse {
   };
 }
 
-function page(items: CaseResponse[], n = 1, has_next = false, total = 100): CaseListResponse {
-  return { items, page: n, per_page: 20, total, has_next };
+function page(items: CaseResponse[], has_next = false): CaseListResponse {
+  return { items, page: 1, per_page: 20, total: 100, has_next };
 }
+
+/** The API holding these cases, latest activity first. Change `ids` to change the list. */
+function serve(list: { ids: number[] }) {
+  api.listCases.mockImplementation(async (_token: string, n: number, per: number) =>
+    page(list.ids.slice((n - 1) * per, n * per).map((id) => item(String(id))), n * per < list.ids.length));
+}
+
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const shown = () => screen.getAllByRole("article").map((card) => Number(within(card).getByRole("link").textContent?.replace("Case ", "")));
+const showMore = () => fireEvent.click(screen.getByRole("button", { name: /show more/i }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -70,43 +80,53 @@ describe("CasesPage", () => {
     expect(await screen.findAllByText("Critical")).toHaveLength(1);
   });
 
-  it("loads the next page", async () => {
-    api.listCases
-      .mockResolvedValueOnce(page([item("1"), item("2")], 1, true))
-      .mockResolvedValueOnce(page([item("3")], 2));
+  it("shows 20 more at a time, until there are no more", async () => {
+    serve({ ids: upTo(45) });
     render(<CasesPage />);
-
-    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
-    await screen.findByText("Case 3");
-    expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
-    expect(api.listCases).toHaveBeenCalledTimes(2);
+    await screen.findByText("Case 20");
+    showMore();
+    await screen.findByText("Case 40");
+    showMore();
+    await screen.findByText("Case 45");
+    expect(shown()).toEqual(upTo(45));
+    expect(api.listCases.mock.calls.map((c) => c.slice(1))).toEqual([[1, 20], [1, 40], [1, 60]]);
     expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
   });
 
   it.each([
-    // [what happened after page 1 was read, the list as it is now, two to a page]
-    ["a case further down got a note and moved to the top", ["4", "1", "2", "3"]],
-    ["a case on the first page was removed", ["2", "3", "4"]],
-  ])("misses no case and repeats none when %s", async (_what, now) => {
-    const read = (ids: string[], n: number) =>
-      page(ids.slice(2 * n - 2, 2 * n).map((id) => item(id)), n, ids.length > 2 * n, ids.length);
-    api.listCases.mockResolvedValueOnce(read(["1", "2", "3", "4"], 1));
-    api.listCases.mockImplementation(async (_token: string, n: number) => read(now, n));
+    ["a case further down got a note and moved to the top", 21, [21, ...upTo(20)]],
+    ["a case on the first page was removed", 21, upTo(21).slice(1)],
+    ["the viewer left one case and joined another, so there are as many as before", 25, [99, ...upTo(25).filter((id) => id !== 5)]],
+  ])("misses no case and repeats none when %s", async (_what, before, now) => {
+    const list = { ids: upTo(before) };
+    serve(list);
     render(<CasesPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
-
-    await screen.findByText("Case 4");
-    const shown = screen.getAllByRole("article").map((card) => within(card).getByRole("link").textContent);
-    expect(shown).toEqual(now.map((id) => `Case ${id}`));
+    await screen.findByText("Case 20");
+    list.ids = now;
+    showMore();
+    await screen.findByText(`Case ${before}`);
+    expect(shown()).toEqual(now);
     expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
   });
 
-  it("keeps what's loaded when the next page fails, and retries that page", async () => {
+  it("says so when there are more than the API gives at once", async () => {
+    // Only the last one of each answer, as drawing thousands of cards takes long.
+    api.listCases.mockImplementation(async (_token: string, _n: number, per: number) => page([item(String(per))], true));
+    render(<CasesPage />);
+    for (let n = 20; n < 500; n += 20) {
+      await screen.findByText(`Case ${n}`);
+      showMore();
+    }
+    expect(await screen.findByText(/these are the 500 cases with the latest activity/i)).toBeTruthy();
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 1, 500);
+    expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
+  });
+
+  it("keeps what's loaded when showing more fails, and tries that again", async () => {
     api.listCases
-      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockResolvedValueOnce(page([item("1")], true))
       .mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503))
-      .mockResolvedValueOnce(page([item("2")], 2, false));
+      .mockResolvedValueOnce(page([item("1"), item("2")]));
     render(<CasesPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
@@ -114,12 +134,13 @@ describe("CasesPage", () => {
     expect(screen.getByText("Case 1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await screen.findByText("Case 2");
-    expect(api.listCases).toHaveBeenLastCalledWith("t", 2, 20);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(api.listCases).toHaveBeenLastCalledWith("t", 1, 40);
   });
 
   it("retries a refresh that failed from the first page", async () => {
     api.listCases
-      .mockResolvedValueOnce(page([item("1")], 1, true))
+      .mockResolvedValueOnce(page([item("1")], true))
       .mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503))
       .mockResolvedValueOnce(page([item("3")]));
     render(<CasesPage />);
@@ -136,8 +157,8 @@ describe("CasesPage", () => {
     const old: { resolve: (p: unknown) => void; reject: (e: Error) => void }[] = [];
     const slow = () => new Promise((resolve, reject) => { old.push({ resolve, reject }); });
     api.listCases
-      .mockResolvedValueOnce(page([item("1")], 1, true))
-      .mockImplementationOnce(slow) // page 2
+      .mockResolvedValueOnce(page([item("1")], true))
+      .mockImplementationOnce(slow) // show more
       .mockImplementationOnce(slow) // first refresh
       .mockResolvedValueOnce(page([item("9")])); // second refresh
     render(<CasesPage />);
@@ -149,7 +170,7 @@ describe("CasesPage", () => {
 
     await act(async () => {
       old[0].reject(new ApiError("HealAll is temporarily unavailable.", 503));
-      old[1].resolve(page([item("5")], 1, true));
+      old[1].resolve(page([item("5")], true));
     });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Case 5")).toBeNull();
@@ -157,25 +178,24 @@ describe("CasesPage", () => {
     expect(screen.queryByRole("button", { name: /show more|loading/i })).toBeNull();
   });
 
-  it("keeps every page, and the one on its way, when the sign-in renews", async () => {
-    let finishThird: (p: unknown) => void = () => {};
+  it("keeps the list, and the longer one on its way, when the sign-in renews", async () => {
+    let finish: (p: unknown) => void = () => {};
     api.listCases
-      .mockResolvedValueOnce(page([item("1")], 1, true))
-      .mockResolvedValueOnce(page([item("2")], 2, true))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishThird = resolve; }))
-      .mockResolvedValueOnce(page([item("4")], 4, false));
+      .mockResolvedValueOnce(page([item("1")], true))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(page([item("1"), item("2"), item("3")]));
     render(<CasesPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /show more/i }));
-    await screen.findByText("Case 2");
-    fireEvent.click(screen.getByRole("button", { name: /show more/i }));
+    await screen.findByText("Case 1");
+    showMore();
     await act(async () => useAuthStore.getState().setSession("t2", ME));
-    await act(async () => finishThird(page([item("3")], 3, true)));
+    expect(screen.getByText("Case 1")).toBeTruthy();
+    await act(async () => finish(page([item("1"), item("2")], true)));
 
-    for (const title of ["Case 1", "Case 2", "Case 3"]) expect(screen.getByText(title)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /show more/i }));
-    await screen.findByText("Case 4");
-    expect(api.listCases).toHaveBeenLastCalledWith("t2", 4, 20);
-    expect(api.listCases).toHaveBeenCalledTimes(4);
+    expect(shown()).toEqual([1, 2]);
+    showMore();
+    await screen.findByText("Case 3");
+    expect(api.listCases).toHaveBeenLastCalledWith("t2", 1, 60);
+    expect(api.listCases).toHaveBeenCalledTimes(3);
   });
 
   it("never shows one account's cases to the next, nor after signing out", async () => {
