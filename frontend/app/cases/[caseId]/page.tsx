@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useParams } from "next/navigation";
-import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Clock, HandHelping, Lock, MapPin } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, HandHelping, Lock, MapPin } from "lucide-react";
 
-import { CaseCloseForm, outcomeLabel, type CaseOutcome } from "@/components/cases/case-close-form";
+import { CaseCloseForm, type CaseOutcome } from "@/components/cases/case-close-form";
+import { CaseClosure } from "@/components/cases/case-closure";
 import { CaseNotes } from "@/components/cases/case-notes";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseTeam } from "@/components/cases/case-team";
@@ -22,7 +23,7 @@ import { dayLabel } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
-import { caseAccess, type CaseAccess } from "@/lib/ui/case-access";
+import { caseAccess } from "@/lib/ui/case-access";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -346,60 +347,5 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <Flash success={result.success} error={result.error} />
     </>
-  );
-}
-
-interface ClosureProps {
-  item: CaseResponse;
-  viewerId: string;
-  access: CaseAccess;
-  busy: boolean;
-  onReopen: () => void;
-}
-
-/** Says where closing stands: asked for (and by whom), or done. Nothing while the case is open. */
-function CaseClosure({ item, viewerId, access: { canClose, canReopen }, busy, onReopen }: ClosureProps) {
-  if (item.status === "closed") {
-    return (
-      <section className="notice notice--success case-closure">
-        <CircleCheck size={20} aria-hidden="true" />
-        <p>
-          <strong>This case is closed.</strong> Thank you to everyone who helped.
-        </p>
-        {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Reopen</button> : null}
-      </section>
-    );
-  }
-  if (item.status !== "closure_requested") return null;
-
-  const reason = item.closure_request;
-  const outcome = reason ? outcomeLabel(reason.resolution_type) : null;
-  const by = item.closure_requested_by;
-  const who =
-    by === viewerId
-      ? "You asked"
-      : by === item.post.author_id
-        ? "The person who asked for help wants"
-        : by && by === item.owner?.id
-          ? `${item.owner.name} asked`
-          : "Someone on the case asked";
-
-  return (
-    <section className="notice notice--warning case-closure">
-      <Clock size={20} aria-hidden="true" />
-      <p>
-        <strong>{who} to close this case.</strong>{" "}
-        {canReopen ? "Close it below, or keep it open." : canClose ? "You can close it below." : "It stays open until a verifier confirms."}
-      </p>
-      {reason ? (
-        <blockquote className="case-closure__reason">
-          {outcome ? <strong>{outcome}</strong> : null}
-          {reason.remarks}
-        </blockquote>
-      ) : canClose ? (
-        <p className="case-closure__gone">We can&apos;t show their reason. Check with the people on this case before you close it.</p>
-      ) : null}
-      {canReopen ? <button type="button" className="ghost btn-sm" onClick={onReopen} disabled={busy}>Keep it open</button> : null}
-    </section>
   );
 }

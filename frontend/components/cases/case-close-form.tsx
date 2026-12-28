@@ -44,13 +44,15 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
 
   // Nobody needs to call their own request fake, unless they're the one who decides.
   const outcomes = part === "author" && !closesDirectly ? OUTCOMES.filter((o) => o.value !== "invalid") : OUTCOMES;
+  // What they chose, unless it's no longer offered: they may stop being a verifier while this is open.
+  const chosen = outcomes.some((o) => o.value === outcome) ? outcome : outcomes[0].value;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (text.length < MIN_LENGTH || busy) return;
     const from = document.activeElement as HTMLElement | null;
     setBusy(true);
-    const ok = await onSubmit(outcome);
+    const ok = await onSubmit(chosen);
     // On success the page swaps this form out.
     if (ok) return;
     flushSync(() => setBusy(false));
@@ -70,8 +72,8 @@ export function CaseCloseForm({ part, closesDirectly, remarks, onRemarks, onSubm
               name="outcome"
               value={o.value}
               // Only as the form opens, in place of the button that had the focus.
-              autoFocus={outcome === o.value}
-              checked={outcome === o.value}
+              autoFocus={chosen === o.value}
+              checked={chosen === o.value}
               onChange={() => setOutcome(o.value)}
             />
             <span>

@@ -62,10 +62,12 @@ describe("caseAccess", () => {
     expect(caseAccess(make({ viewer_is_helper: undefined }), member("s", "case_verifier")).part).toBe("staff");
   });
 
-  it("doesn't let staff turn down a request to close until the API can tell which one", () => {
-    const staff = member("s", "admin");
-    expect(caseAccess(make({ status: "closure_requested", viewer_is_helper: undefined }), staff).canReopen).toBe(false);
-    expect(caseAccess(make({ status: "closed", viewer_is_helper: undefined }), staff).canReopen).toBe(true);
+  it.each(["active", "closure_requested", "closed", "reopened"])("lets staff decide on a case that is %s only once the API checks what they saw", (status) => {
+    const old = make({ status, viewer_is_helper: undefined });
+    expect(caseAccess(old, member("s", "admin"))).toMatchObject({ canClose: false, canReopen: false });
+    // Asking to close works as before.
+    const open = status === "active" || status === "reopened";
+    expect(caseAccess(old, member("author")).canClose).toBe(open);
   });
 
   it("doesn't take someone who once checked the request for staff", () => {

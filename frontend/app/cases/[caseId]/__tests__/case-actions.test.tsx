@@ -100,12 +100,39 @@ describe("Changing a case", () => {
     expect(button("Keep it open").disabled).toBe(true);
   });
 
-  it("warns staff that there's no reason to read when the API is a version behind", async () => {
+  it("tells staff to wait when the API is a version behind", async () => {
     api.getCase.mockResolvedValue({ ...asked, viewer_is_helper: undefined });
     await open("s", "admin");
-    expect(screen.getByText(/you can close it below/i)).toBeTruthy();
-    expect(screen.getByText(/we can't show their reason/i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Keep it open" })).toBeNull();
+    expect(screen.getByText(/you can't answer yet/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /keep it open|close this case/i })).toBeNull();
+  });
+
+  it("announces a request to close that comes in while the page is open", async () => {
+    api.addCaseNote.mockResolvedValue({ id: "n1", body: "Called.", author: { name: "Me" }, created_at: "2026-12-27T09:00:00Z" });
+    await open("s", "admin");
+    await screen.findByText(/no notes yet/i);
+    // There from the start, or a screen reader stays silent.
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    api.getCase.mockResolvedValue(asked);
+    fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: "Called." } });
+    fireEvent.click(button("Add note"));
+    await waitFor(() => expect(status.textContent).toMatch(/wants to close this case.*we can't show their reason/i));
+    expect(status.isConnected).toBe(true);
+    // Only the words: a button isn't read out with them.
+    expect(status.contains(button("Keep it open"))).toBe(false);
+  });
+
+  it("sends an outcome that is still on offer when a verifier stops being one", async () => {
+    await open("author", "case_verifier");
+    fireEvent.click(button(/close this case/i));
+    fireEvent.click(screen.getByLabelText(/not a genuine request/i));
+    act(() => useAuthStore.getState().setSession("t", { id: "author", name: "Me", roles: [] as string[] } as UserInfo));
+    expect(screen.getByLabelText<HTMLInputElement>(/help was given/i).checked).toBe(true);
+    api.closeCase.mockResolvedValue({ confirmed_by: null });
+    fireEvent.change(screen.getByLabelText("What happened?"), { target: { value: "All done." } });
+    fireEvent.click(button("Ask to close"));
+    await waitFor(() => expect(api.closeCase.mock.calls[0]?.[2]).toMatchObject({ resolution_type: "resolved" }));
   });
 
   it.each([

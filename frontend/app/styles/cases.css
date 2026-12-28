@@ -78,7 +78,7 @@
   color: var(--primary);
 }
 .case-closure { align-items: center; flex-wrap: wrap; }
-.case-closure p { flex: 1 1 240px; }
+.case-closure__text { flex: 1 1 240px; display: grid; gap: 8px; }
 .case-closure__reason {
   flex: 1 0 100%;
   margin: 0;
@@ -90,7 +90,6 @@
   overflow-wrap: anywhere;
 }
 .case-closure__reason strong { display: block; font-size: var(--fs-small); }
-.case-closure .case-closure__gone { flex-basis: 100%; }
 
 .case-section { display: flex; flex-direction: column; gap: 14px; }
 .case-section__title { margin: 0; font-family: var(--font-sans); font-size: var(--fs-h3); font-weight: var(--fw-bold); }

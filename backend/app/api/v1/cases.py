@@ -15,6 +15,8 @@ from app.api.deps import get_current_user
 from app.core.after_response import after_response
 from app.core.exceptions import DuplicateException
 from app.db.session import get_db
+from app.models.case import Case
+from app.models.post import Post
 from app.models.user import User
 from app.schemas.case import (
     AddCaseNoteRequest,
@@ -81,6 +83,18 @@ def _to_case_response(
     )
 
 
+async def _case_response(db: AsyncSession, case: Case, post: Post, helper_count: int, viewer: User) -> CaseResponse:
+    """The reply for a single case, with what it takes to look up."""
+    owners = await _load_user_map(db, [case.owner_id] if case.owner_id else [])
+    return _to_case_response(
+        case=case,
+        post=post,
+        helper_count=helper_count,
+        owner=owners.get(case.owner_id) if case.owner_id else None,
+        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], viewer),
+    )
+
+
 @router.get("", response_model=CaseListResponse)
 async def list_my_cases(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -135,18 +149,7 @@ async def get_case(
         current_user=current_user,
     )
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    response = _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-        viewer_is_helper=case.id in await case_service.helper_case_ids(db, [case.id], current_user),
-    )
+    response = await _case_response(db, case, post, helper_count, current_user)
     if request := await case_service.pending_closure_request(db, case, current_user):
         response.closure_request = CaseClosureRequestInfo(
             remarks=request.remarks, resolution_type=request.resolution_type
@@ -168,26 +171,15 @@ async def update_case(
         current_user=current_user,
         owner_id=payload.owner_id,
     )
-    # Before the commit: once it's saved, a failed lookup mustn't say it wasn't.
-    viewer_is_helper = case.id in await case_service.helper_case_ids(db, [case.id], current_user)
+    # The whole reply before the commit: once it's saved, a failed lookup mustn't say it wasn't.
+    response = await _case_response(db, case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    return _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-        viewer_is_helper=viewer_is_helper,
-    )
+    return response
 
 
 @router.post(
@@ -207,15 +199,17 @@ async def offer_help(
         case_id=case_id,
         current_user=current_user,
     )
+    # Before the commit, as in update_case.
+    notice = push_service.help_offered(current_user, helper.case_id)
+    team_ids = await push_service.case_team_ids(db, helper.case_id)
+    user_ids = await push_service.recipients(db, current_user.id, team_ids)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    notice = push_service.help_offered(current_user, helper.case_id)
-    team_ids = await push_service.case_team_ids(db, helper.case_id)
-    if user_ids := await push_service.recipients(db, current_user.id, team_ids):
+    if user_ids:
         await after_response(background_tasks, push_service.notify_users, user_ids, **asdict(notice))
 
     return CaseHelperResponse(
@@ -396,22 +390,12 @@ async def reopen_case(
         case_id=case.id,
         current_user=current_user,
     )
-    viewer_is_helper = case.id in await case_service.helper_case_ids(db, [case.id], current_user)
+    # Before the commit, as in update_case.
+    response = await _case_response(db, detail_case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if detail_case.owner_id:
-        owners = await _load_user_map(db, [detail_case.owner_id])
-        owner = owners.get(detail_case.owner_id)
-
-    return _to_case_response(
-        case=detail_case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-        viewer_is_helper=viewer_is_helper,
-    )
+    return response
