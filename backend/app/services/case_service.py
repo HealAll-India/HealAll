@@ -52,7 +52,8 @@ async def get_case_and_post(db: AsyncSession, case_id: UUID, *, lock: bool = Fal
     return row[0], row[1]
 
 
-async def _is_case_team_member(db: AsyncSession, case: Case, post: Post, user: User) -> bool:
+async def is_on_case(db: AsyncSession, case: Case, post: Post, user: User) -> bool:
+    """Whether they may open the case: its author, coordinator, helpers and verifiers, and any admin."""
     if has_any_role(user, ADMIN_ROLES):
         return True
 
@@ -175,7 +176,7 @@ async def get_case_detail(
     """Get case detail for users with access."""
     case, post = await get_case_and_post(db, case_id)
 
-    if not await _is_case_team_member(db, case, post, current_user):
+    if not await is_on_case(db, case, post, current_user):
         raise ForbiddenException("You don't have access to this case")
 
     helper_counts = await _get_helper_counts(db, [case.id])
@@ -245,7 +246,7 @@ async def update_case_owner(
         if not has_any_role(current_user, VERIFIER_ROLES):
             raise ForbiddenException("Only verifier/admin can assign a case owner")
         # A verifier with no link to the case can't make themselves, or anyone else, its owner.
-        if not await _is_case_team_member(db, case, post, current_user):
+        if not await is_on_case(db, case, post, current_user):
             raise ForbiddenException("You don't have access to this case")
 
     if seen_owner_id is not ... and case.owner_id != seen_owner_id:
@@ -280,7 +281,7 @@ async def add_case_note(
     await user_service.keep_account(db, current_user.id)
     case, post = await get_case_and_post(db, case_id)
 
-    if not await _is_case_team_member(db, case, post, current_user):
+    if not await is_on_case(db, case, post, current_user):
         raise ForbiddenException("Only case team members can add notes")
 
     note = CaseNote(
@@ -304,7 +305,7 @@ async def list_case_notes(db: AsyncSession, case_id: UUID, current_user: User) -
     """List notes for case team members."""
     case, post = await get_case_and_post(db, case_id)
 
-    if not await _is_case_team_member(db, case, post, current_user):
+    if not await is_on_case(db, case, post, current_user):
         raise ForbiddenException("Only case team members can view notes")
 
     notes_result = await db.execute(
@@ -336,7 +337,7 @@ async def close_case(
     if not can_confirm and not can_request:
         raise ForbiddenException("Only case owner/help-seeker/verifier can close a case")
     # Closing takes the request off the feed, and a verifier who isn't on the case can't read why it should close.
-    if not await _is_case_team_member(db, case, post, current_user):
+    if not await is_on_case(db, case, post, current_user):
         raise ForbiddenException("You don't have access to this case")
 
     if case.status == CaseStatus.CLOSED.value:
@@ -397,7 +398,7 @@ async def reopen_case(
         raise ForbiddenException("Only verifier/admin can reopen cases")
 
     case, post = await get_case_and_post(db, case_id, lock=True)
-    if not await _is_case_team_member(db, case, post, current_user):
+    if not await is_on_case(db, case, post, current_user):
         raise ForbiddenException("You don't have access to this case")
     _check_seen_request(case, seen_request)
 

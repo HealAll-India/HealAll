@@ -24,7 +24,7 @@ from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
 from app.services import user_service
-from app.services.case_service import VERIFIER_ROLES, get_case_and_post, has_any_role
+from app.services.case_service import VERIFIER_ROLES, get_case_and_post, has_any_role, is_on_case
 
 # After a no, how long until the same person can ask again. Same as for messages.
 DECLINE_COOLDOWN_DAYS = 7
@@ -229,12 +229,14 @@ async def withdraw_help_from_case(
     """Take back an offer or stop helping, or take someone else off the case.
 
     Only the author can turn down an offer. Once someone is on the case, the
-    coordinator, verifiers and admins can take them off it too.
+    coordinator, verifiers on the case and admins can take them off it too.
     """
     case, post = await get_case_and_post(db, case_id, lock=True)
 
     is_self = current_user.id == helper_user_id
-    can_manage = current_user.id in {post.author_id, case.owner_id} or has_any_role(current_user, VERIFIER_ROLES)
+    can_manage = current_user.id in {post.author_id, case.owner_id} or (
+        has_any_role(current_user, VERIFIER_ROLES) and await is_on_case(db, case, post, current_user)
+    )
     if not is_self and not can_manage:
         raise ForbiddenException("Not allowed to withdraw this helper")
 

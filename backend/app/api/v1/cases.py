@@ -301,7 +301,7 @@ async def withdraw_help(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseHelperResponse:
     """Take back an offer or leave (self), turn down an offer (the post's author), or take a
-    helper off the case (the post's author, the case owner, verifier or admin)."""
+    helper off the case (the post's author, the case owner, an admin, or a verifier who is on the case)."""
     helper = await case_helper_service.withdraw_help_from_case(
         db=db,
         case_id=case_id,

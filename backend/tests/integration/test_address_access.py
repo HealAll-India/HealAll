@@ -241,6 +241,26 @@ async def test_only_verifiers_on_the_case_close_or_reopen_it(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("on_the_case", [False, True])
+async def test_only_verifiers_on_the_case_take_helpers_off_it(
+    client: AsyncClient, db_session: AsyncSession, case: Case, on_the_case: bool
+):
+    """It keeps the helper from asking again for a week, though the author said yes to them."""
+    verifier, admin = await _user(db_session, "0005", VERIFIER), await _user(db_session, "0006", ADMIN)
+    helper = await _user(db_session, "0007")
+    db_session.add(CaseHelper(case_id=case.id, user_id=helper.id, status=CaseHelperStatus.ACTIVE.value))
+    if on_the_case:
+        db_session.add(_checked(case.post_id, verifier, VerificationDecision.VERIFIED))
+    await db_session.commit()
+
+    url = f"/v1/cases/{case.id}/helpers/{helper.id}"
+    assert (await client.delete(url, headers=_auth(verifier))).status_code == (200 if on_the_case else 403)
+    assert await _sees_address(client, case, helper) is (not on_the_case)
+    if not on_the_case:
+        assert (await client.delete(url, headers=_auth(admin))).status_code == 200
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("author_blocked_them", [True, False])
 async def test_a_blocked_member_cannot_be_made_coordinator(
     client: AsyncClient, db_session: AsyncSession, case: Case, author_blocked_them: bool
