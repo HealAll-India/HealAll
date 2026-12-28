@@ -61,6 +61,8 @@ export function CaseCloseForm({ part, closesDirectly, onSubmit, onCancel }: Prop
               type="radio"
               name="outcome"
               value={o.value}
+              // Only as the form opens, in place of the button that had the focus.
+              autoFocus={outcome === o.value}
               checked={outcome === o.value}
               onChange={() => setOutcome(o.value)}
             />

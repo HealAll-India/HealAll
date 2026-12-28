@@ -137,6 +137,16 @@ describe("CaseDetailPage", () => {
     expect(button(/ask to close/i)).toBeNull();
   });
 
+  it("moves focus into the closing form, and back to its button on cancel", async () => {
+    signIn("author");
+    render(<CaseDetailPage />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to close this case" }));
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /help was given/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ask to close this case" }));
+  });
+
   it("keeps the closing form and its text when sending fails", async () => {
     signIn("author");
     api.closeCase.mockRejectedValue(new ApiError("HealAll is temporarily unavailable.", 503));
@@ -382,10 +392,15 @@ describe("CaseDetailPage", () => {
 
   it("offers to try again when the case fails to load", async () => {
     signIn("author");
-    api.getCase.mockRejectedValueOnce(new ApiError("HealAll is temporarily unavailable.", 503));
+    const down = new ApiError("HealAll is temporarily unavailable.", 503);
+    api.getCase.mockRejectedValueOnce(down);
+    // Slower than the case the second time, which isn't a failure.
+    api.listCaseNotes.mockRejectedValueOnce(down).mockImplementation(() => new Promise(() => {}));
     render(<CaseDetailPage />);
     expect((await screen.findByRole("alert")).textContent).toContain("temporarily unavailable");
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await loaded();
+    expect(screen.getByText(/loading the notes/i)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useParams } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Clock, HandHelping, Lock, MapPin } from "lucide-react";
 
@@ -63,6 +64,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   // Count loads, so that a slow old one can't overwrite a newer one.
   const latestDetail = useRef(0);
   const latestNotes = useRef(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   const loadDetail = useCallback(async () => {
     const mine = ++latestDetail.current;
@@ -81,6 +83,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
   const loadNotes = useCallback(async () => {
     const mine = ++latestNotes.current;
+    // Trying again after a failure is loading, not failed. Notes on screen stay there.
+    setNotes((prev) => prev ?? undefined);
     const list = await listCaseNotes(token, caseId).catch(() => null);
     if (mine === latestNotes.current) setNotes(list);
   }, [token, caseId]);
@@ -275,11 +279,15 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
             part={access.part}
             closesDirectly={access.closesDirectly}
             onSubmit={close}
-            onCancel={() => setClosingOn(null)}
+            onCancel={() => {
+              // The form goes with the focus in it. Back to the button that opened it.
+              flushSync(() => setClosingOn(null));
+              closeButton.current?.focus();
+            }}
           />
         </section>
       ) : access.canClose ? (
-        <button type="button" className="ghost case-page__close" onClick={() => setClosingOn(caseState)}>
+        <button type="button" ref={closeButton} className="ghost case-page__close" onClick={() => setClosingOn(caseState)}>
           <CircleCheck size={18} aria-hidden="true" />
           {access.closesDirectly ? "Close this case" : "Ask to close this case"}
         </button>
