@@ -229,10 +229,12 @@ async def update_case_owner(
     case_id: UUID,
     current_user: User,
     owner_id: UUID | None,
+    seen_owner_id: UUID | None = None,
 ) -> tuple[Case, Post, int]:
     """Assign or clear a case owner (admins, and verifiers who are on the case).
 
     The post's author can clear it too: the owner sees their exact address.
+    ``seen_owner_id`` is the owner the member saw, if the client said so.
     """
     # Locked, so someone being taken off the case can't still pass the check below.
     case, post = await get_case_and_post(db, case_id, lock=True)
@@ -242,6 +244,9 @@ async def update_case_owner(
         # A verifier with no link to the case can't make themselves, or anyone else, its owner.
         if not await _is_case_team_member(db, case, post, current_user):
             raise ForbiddenException("You don't have access to this case")
+
+    if seen_owner_id is not None and case.owner_id != seen_owner_id:
+        raise InvalidStateException("That person doesn't coordinate this case any more")
 
     if owner_id is not None:
         if await user_service.is_user_blocked(db, post.author_id, owner_id):

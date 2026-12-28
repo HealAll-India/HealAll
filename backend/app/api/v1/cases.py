@@ -177,6 +177,7 @@ async def update_case(
         case_id=case_id,
         current_user=current_user,
         owner_id=payload.owner_id,
+        seen_owner_id=payload.seen_owner_id,
     )
     # The whole reply before the commit: once it's saved, a failed lookup mustn't say it wasn't.
     response = await _case_response(db, case, post, helper_count, current_user)

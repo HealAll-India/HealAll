@@ -15,7 +15,7 @@ from app.models.post import Post, PostStatus
 from app.models.privacy import UserBlock
 from app.models.user import User
 from app.models.verification import Verification, VerificationDecision
-from app.services import case_helper_service, case_service, user_service
+from app.services import case_helper_service, case_service, user_service, verification_service
 
 ADDRESS = "12 Lotus Lane, Flat 4B"
 VERIFIER = UserRole.CASE_VERIFIER.value
@@ -189,6 +189,29 @@ async def test_the_author_can_always_end_coordinating(client: AsyncClient, db_se
 
 
 @pytest.mark.asyncio
+async def test_the_author_ends_coordinating_only_for_the_coordinator_they_saw(
+    client: AsyncClient, db_session: AsyncSession, case: Case
+):
+    """Someone else may have been chosen since the author opened the case."""
+    post = await db_session.get(Post, case.post_id)
+    author = await db_session.get(User, post.author_id)
+    before, now = await _user(db_session, "0005"), await _user(db_session, "0006")
+    case.owner_id = now.id
+    await db_session.commit()
+
+    async def end(seen: User) -> int:
+        payload = {"owner_id": None, "seen_owner_id": str(seen.id)}
+        return (await client.patch(f"/v1/cases/{case.id}", json=payload, headers=_auth(author))).status_code
+
+    assert await end(before) == 409
+    assert await _sees_address(client, case, now) is True
+    assert await end(now) == 200
+    assert await _sees_address(client, case, now) is False
+    # Already done, by another tab say.
+    assert await end(now) == 409
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("author_blocked_them", [True, False])
 async def test_a_blocked_member_cannot_be_made_coordinator(
     client: AsyncClient, db_session: AsyncSession, case: Case, author_blocked_them: bool
@@ -279,6 +302,42 @@ async def test_a_block_and_choosing_a_coordinator_at_once(
 
     await db_session.refresh(case)
     assert case.owner_id is None
+
+
+@pytest.mark.asyncio
+async def test_a_case_that_starts_during_a_block_comes_after_it(engine, until_blocked, db_session: AsyncSession):
+    """Otherwise the block misses the new case, and the member could be made its coordinator before the block is saved."""
+    author, checker = await _user(db_session, "0001"), await _user(db_session, "0002", VERIFIER)
+    admin, member = await _user(db_session, "0005", ADMIN), await _user(db_session, "0006")
+    post = Post(
+        author_id=author.id,
+        title="Groceries for a week",
+        description="I can't leave the house for a week and need groceries.",
+        category="on_ground",
+        urgency="normal",
+        city="Pune",
+        address=ADDRESS,
+        status=PostStatus.SUBMITTED.value,
+    )
+    db_session.add(post)
+    await db_session.commit()
+
+    async with AsyncSession(engine) as blocking, AsyncSession(engine) as checking:
+        blocking_pid, checking_pid = [await db.scalar(select(func.pg_backend_pid())) for db in (blocking, checking)]
+        await user_service.block_user(blocking, author.id, member.id)
+        await case_helper_service.part_ways(blocking, author.id, member.id)
+        waiting = asyncio.create_task(
+            verification_service.apply_verification_decision(
+                checking, post.id, checker.id, VerificationDecision.VERIFIED, "Checked it."
+            )
+        )
+        await until_blocked(checking_pid, blocking_pid)
+        await blocking.commit()
+        _post, _verification, case = await waiting
+        case_id = case.id
+        await checking.commit()
+        with pytest.raises(ForbiddenException):
+            await case_service.update_case_owner(checking, case_id, admin, member.id)
 
 
 @pytest.mark.asyncio

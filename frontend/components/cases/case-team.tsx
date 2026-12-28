@@ -6,7 +6,7 @@ import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { dayAndTime, plural } from "@/lib/format";
-import type { CaseResponse } from "@/lib/types/api";
+import type { CaseOwnerInfo, CaseResponse } from "@/lib/types/api";
 import type { CaseAccess } from "@/lib/ui/case-access";
 
 interface Props {
@@ -17,7 +17,7 @@ interface Props {
   onTakeBack: () => Promise<boolean>;
   onLeave: () => Promise<boolean>;
   /** Takes the coordinator off the case. The author only. */
-  onEndCoordinating: () => Promise<boolean>;
+  onEndCoordinating: (coordinator: CaseOwnerInfo) => Promise<boolean>;
 }
 
 const YOUR_PART: Record<CaseAccess["part"], string> = {
@@ -30,9 +30,10 @@ const YOUR_PART: Record<CaseAccess["part"], string> = {
 
 /** Who is on the case, the viewer's own part in it, and asking to join or leaving. */
 export function CaseTeam({ item, access, busy, onOffer, onTakeBack, onLeave, onEndCoordinating }: Props) {
+  const { owner } = item;
   const none = item.status === "closed" ? "No helpers" : "No helpers yet";
   // An API that's a version behind doesn't say how many people are waiting, and refuses this.
-  const mayEndCoordinating = access.part === "author" && item.owner?.id !== item.post.author_id && item.waiting_count !== undefined;
+  const mayEndCoordinating = access.part === "author" && owner?.id !== item.post.author_id && item.waiting_count !== undefined;
   const helpers = item.helper_count > 0 ? plural(item.helper_count, "helper") : none;
 
   return (
@@ -40,25 +41,27 @@ export function CaseTeam({ item, access, busy, onOffer, onTakeBack, onLeave, onE
       <h2 id="case-team-title" className="case-section__title">People</h2>
 
       <ul className="case-team">
-        {item.owner ? (
+        {owner ? (
           <li className="case-team__row case-team__row--answer">
-            <Avatar name={item.owner.name} size="md" />
+            <Avatar name={owner.name} size="md" />
             <span className="case-team__who">
-              <strong>{item.owner.name}</strong>
+              <strong>{owner.name}</strong>
               <span>Coordinator</span>
             </span>
-            <VerifiedBadge level={item.owner.verification_level} />
+            <VerifiedBadge level={owner.verification_level} />
             {mayEndCoordinating ? (
               <AskFirst
+                // If someone else takes over while the question is open, it closes: it wasn't about them.
+                key={owner.id}
                 className="btn-sm"
-                label={`Remove ${item.owner.name} as coordinator`}
-                question={`Remove ${item.owner.name} as coordinator?`}
+                label={`Remove ${owner.name} as coordinator`}
+                question={`Remove ${owner.name} as coordinator?`}
                 detail="They stop seeing your address, unless they're also a helper, checked your request or are a HealAll admin."
                 confirm="Yes, remove"
                 keep="Keep"
                 danger
                 busy={busy}
-                onConfirm={onEndCoordinating}
+                onConfirm={() => onEndCoordinating(owner)}
               >
                 Remove
               </AskFirst>

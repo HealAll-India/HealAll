@@ -137,6 +137,34 @@ describe("Joining a case", () => {
     expect(api.declineHelper).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the buttons off until the newest list is in, however late", async () => {
+    signIn("author");
+    const people = [person("r", "Ravi Kumar", "pending"), person("m", "Meera Shah", "pending")];
+    api.getCase.mockResolvedValue(detail({ helper_count: 0, waiting_count: 2 }));
+    api.listCaseHelpers.mockResolvedValue(people);
+    api.declineHelper.mockResolvedValue({});
+    render(<CaseDetailPage />);
+    await screen.findByRole("button", { name: "Decline Ravi Kumar" });
+    let finishCase: (item: CaseResponse) => void = () => {};
+    let finishList: (list: CaseHelperDetail[]) => void = () => {};
+    api.getCase.mockImplementationOnce(() => new Promise((resolve) => { finishCase = resolve; }));
+    api.listCaseHelpers.mockImplementation(() => new Promise((resolve) => { finishList = resolve; }));
+    click("Decline Ravi Kumar");
+    click("Yes, decline");
+    await screen.findByText("You said no to Ravi Kumar.");
+    // Signing in again behind the scenes reads the case once more, and that one is the newest.
+    act(() => useAuthStore.setState({ accessToken: "t2" }));
+    await waitFor(() => expect(api.listCaseHelpers).toHaveBeenCalledTimes(2));
+    await act(async () => finishCase(detail({ helper_count: 0, waiting_count: 1 })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    const decline = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name: `Decline ${name}` });
+    expect(decline("Meera Shah").disabled).toBe(true);
+    await act(async () => finishList([people[1]]));
+    expect(screen.queryByText("Ravi Kumar")).toBeNull();
+    expect(decline("Meera Shah").disabled).toBe(true);
+    await waitFor(() => expect(decline("Meera Shah").disabled).toBe(false));
+  });
+
   it("goes back to the button when an answer couldn't be sent", async () => {
     signIn("author");
     api.getCase.mockResolvedValue(detail({ helper_count: 0, waiting_count: 1 }));
@@ -207,8 +235,21 @@ describe("Joining a case", () => {
     api.getCase.mockResolvedValue(detail({ helper_count: 0, waiting_count: 0 }));
     click("Yes, remove");
     expect(await screen.findByText("Vik Rao doesn't coordinate your case any more.")).toBeTruthy();
-    expect(api.updateCaseOwner).toHaveBeenCalledWith("t", "k1", null);
+    expect(api.updateCaseOwner).toHaveBeenCalledWith("t", "k1", null, "c");
     expect(screen.queryByText("Coordinator")).toBeNull();
+  });
+
+  it("asks again about a coordinator who took over while the question was open", async () => {
+    signIn("author");
+    const led = (id: string, name: string) => detail({ owner: { id, name, verification_level: 1 }, helper_count: 0, waiting_count: 0 });
+    api.getCase.mockResolvedValue(led("c", "Vik Rao"));
+    render(<CaseDetailPage />);
+    await screen.findByRole("button", { name: "Remove Vik Rao as coordinator" });
+    click("Remove Vik Rao as coordinator");
+    api.getCase.mockResolvedValue(led("d", "Meera Shah"));
+    act(() => useAuthStore.setState({ accessToken: "t2" }));
+    expect(await screen.findByRole("button", { name: "Remove Meera Shah as coordinator" })).toBeTruthy();
+    expect(button(/yes, remove/i)).toBeNull();
   });
 
   it("gives nobody else a button to remove the coordinator", async () => {

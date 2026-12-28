@@ -267,14 +267,9 @@ async def part_ways(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) -> Non
     choosing a coordinator waits for these locks, and then sees the block.
     """
     pair = (blocker_id, blocked_id)
-    # The posts first, in one order, as in get_case_and_post.
-    await db.execute(
-        select(Post.id)
-        .join(Case, Case.post_id == Post.id)
-        .where(Post.author_id.in_(pair))
-        .order_by(Post.id)
-        .with_for_update(of=Post, key_share=True)
-    )
+    # The posts first, in one order, as in get_case_and_post. Those without a case too: approving one
+    # changes it, so a case that would start now waits as well, and isn't missed below.
+    await db.execute(select(Post.id).where(Post.author_id.in_(pair)).order_by(Post.id).with_for_update(key_share=True))
     cases = await db.execute(
         select(Case, Post.author_id)
         .join(Post, Case.post_id == Post.id)

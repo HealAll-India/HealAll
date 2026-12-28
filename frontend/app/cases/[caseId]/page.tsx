@@ -36,7 +36,7 @@ import { requestConsent } from "@/lib/api/messages";
 import { dayLabel } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CaseHelperDetail, CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
+import type { CaseHelperDetail, CaseNoteResponse, CaseOwnerInfo, CaseResponse, UserInfo } from "@/lib/types/api";
 import { caseAccess } from "@/lib/ui/case-access";
 import { doubleTap } from "@/lib/ui/double-tap";
 
@@ -93,10 +93,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
   // Count loads, so that a slow old one can't overwrite a newer one.
   const latestDetail = useRef(0);
+  const newestRead = useRef<Promise<void>>(undefined);
   const latestNotes = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
 
-  const loadDetail = useCallback(async () => {
+  const readCase = useCallback(async () => {
     const mine = ++latestDetail.current;
     try {
       const detail = await getCase(token, caseId);
@@ -116,6 +117,16 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       setLoadError(errorText(err, "We couldn't load this case."));
     }
   }, [token, caseId, viewer.id]);
+
+  /** Done once the page shows the newest read, which may be one that started after this. */
+  const loadDetail = useCallback(async () => {
+    newestRead.current = readCase();
+    let read;
+    do {
+      read = newestRead.current;
+      await read;
+    } while (read !== newestRead.current);
+  }, [readCase]);
 
   const loadNotes = useCallback(async () => {
     const mine = ++latestNotes.current;
@@ -287,11 +298,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       "We couldn't take them off your case. Try again.",
     );
 
-  const endCoordinating = () =>
+  const endCoordinating = ({ id, name }: CaseOwnerInfo) =>
     act(
       async () => {
-        setItem(await updateCaseOwner(token, caseId, null));
-        say(`${item.owner?.name} doesn't coordinate your case any more.`);
+        setItem(await updateCaseOwner(token, caseId, null, id));
+        say(`${name} doesn't coordinate your case any more.`);
         await load();
         await doubleTap();
       },

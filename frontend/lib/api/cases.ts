@@ -20,10 +20,11 @@ export function getCase(token: string, caseId: UUID) {
   return apiGet<CaseResponse>(`/v1/cases/${caseId}`, { token });
 }
 
-export function updateCaseOwner(token: string, caseId: UUID, ownerId: UUID | null) {
+/** Changes nothing if someone other than `seenOwnerId` coordinates the case by now. */
+export function updateCaseOwner(token: string, caseId: UUID, ownerId: UUID | null, seenOwnerId: UUID) {
   return apiPatch<CaseResponse>(`/v1/cases/${caseId}`, {
     token,
-    data: { owner_id: ownerId }
+    data: { owner_id: ownerId, seen_owner_id: seenOwnerId }
   });
 }
 
