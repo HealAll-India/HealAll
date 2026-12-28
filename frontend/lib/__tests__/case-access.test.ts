@@ -67,7 +67,7 @@ describe("caseAccess", () => {
     expect(caseAccess(old, member("s", "admin"))).toMatchObject({ canClose: false, canReopen: false });
     // Their own case included, where they close at once too.
     expect(caseAccess(old, member("author", "admin")).canClose).toBe(false);
-    expect(caseAccess(old, member("coordinator", "case_verifier")).canClose).toBe(false);
+    expect(caseAccess(old, member("coord", "case_verifier")).canClose).toBe(false);
     // Asking to close works as before.
     const open = status === "active" || status === "reopened";
     expect(caseAccess(old, member("author")).canClose).toBe(open);
