@@ -23,9 +23,8 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: saturate(140%) blur(12px);
-  -webkit-backdrop-filter: saturate(140%) blur(12px);
+  /* Solid, so buttons on the page never show through it while scrolling. */
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .topbar__inner {

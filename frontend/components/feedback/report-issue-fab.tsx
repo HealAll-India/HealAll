@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { submitIssueReport } from "@/lib/api/issue-reports";
 
-type Status = "idle" | "loading" | "success" | "error";
+type Status = "idle" | "loading" | "success" | "short" | "error";
 
 export function ReportIssueFab() {
   const [open, setOpen] = useState(false);
@@ -53,7 +53,7 @@ export function ReportIssueFab() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (description.trim().length < 10) {
-      setStatus("error");
+      setStatus("short");
       return;
     }
     setStatus("loading");
@@ -134,6 +134,7 @@ export function ReportIssueFab() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="What happened? Steps to reproduce help us a lot."
+                aria-label="What went wrong"
                 className="fab-panel__textarea"
               />
               <input
@@ -141,6 +142,7 @@ export function ReportIssueFab() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email (optional)"
+                aria-label="Your email (optional)"
                 autoComplete="email"
                 className="fab-panel__input"
               />
@@ -166,8 +168,11 @@ export function ReportIssueFab() {
                   {status === "loading" ? "Sending…" : "Send"}
                 </button>
               </div>
+              {status === "short" && (
+                <p className="error" role="alert">Please write at least 10 characters so we can follow it.</p>
+              )}
               {status === "error" && (
-                <p className="error">Couldn&apos;t send. Please try again later.</p>
+                <p className="error" role="alert">Couldn&apos;t send. Please try again later.</p>
               )}
             </form>
           )}

@@ -21,6 +21,7 @@ import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { useProvenWhatsApp } from "@/lib/hooks/use-proven-whatsapp";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
+import { inviteFromSearch, signupPath } from "@/lib/invite-link";
 import type { AgeRange, UserRole } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 
@@ -64,6 +65,12 @@ export default function SignupPage() {
   const [step, setStep]               = useState<Step>("invite");
   const [inviteCode, setInviteCode]   = useState("");
   const inviteRef = useEarlyInput<HTMLInputElement>((field) => setInviteCode(field.value));
+
+  // An invite link fills in the code. It stays editable, and nothing is sent until they press on.
+  useEffect(() => {
+    const fromLink = inviteFromSearch(window.location.search);
+    if (fromLink) setInviteCode((current) => current || fromLink);
+  }, []);
   const [googleData, setGoogleData]   = useState<GoogleData | null>(null);
 
   // Phone-step fields
@@ -219,7 +226,7 @@ export default function SignupPage() {
 
             <p className="auth-divider">or</p>
             <WhatsAppButton />
-            <Link href="/signup/otp" className="btn-ghost btn-block">Sign up with email and a one-time code</Link>
+            <Link href={signupPath("/signup/otp", inviteCode)} className="btn-ghost btn-block">Sign up with email and a one-time code</Link>
           </>
         )}
 

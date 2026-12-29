@@ -78,6 +78,19 @@ describe("InvitesPage", () => {
   });
 });
 
+describe("Invite links", () => {
+  it("copies a sign-up link that fills in the code", async () => {
+    signIn(["admin"]);
+    api.listInvites.mockResolvedValue([ACTIVE, USED]);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getAllByRole("button", { name: /Copy sign-up link/ })).toHaveLength(1);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy sign-up link for HEAL-ABC123" })));
+    expect(writeText).toHaveBeenCalledWith("https://healallindia.com/signup?invite=HEAL-ABC123");
+  });
+});
+
 describe("Who can join", () => {
   const CLOSED = { invite_required: true, changed_at: null, changed_by: null, joined_last_24h: 0, daily_limit: 50, bot_check_on: true };
   const OPEN = { ...CLOSED, invite_required: false, changed_at: past, changed_by: "Asha Rao", joined_last_24h: 7 };

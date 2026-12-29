@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/client";
 
@@ -143,5 +143,35 @@ describe("Bot check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bot check" }));
     await finishGoogleForm();
     expect(auth.googleSignup.mock.calls[0][0].bot_check_token).toBe("person");
+  });
+});
+
+describe("Invite links", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("fill in the code on the Google page, editable and not sent by themselves", async () => {
+    window.history.replaceState(null, "", "/signup?invite=HEAL-AB12CD");
+    await act(async () => render(<SignupPage />));
+    const box = screen.getByLabelText("Invite code") as HTMLInputElement;
+    expect(box.value).toBe("HEAL-AB12CD");
+    fireEvent.change(box, { target: { value: "HEAL-ZZ99ZZ" } });
+    expect(box.value).toBe("HEAL-ZZ99ZZ");
+    expect(auth.signup).not.toHaveBeenCalled();
+    expect(auth.googleSignup).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /sign up with email/i })).toHaveAttribute("href", "/signup/otp?invite=HEAL-ZZ99ZZ");
+  });
+
+  it("fill in the code on the email page and keep it when switching to Google", async () => {
+    window.history.replaceState(null, "", "/signup/otp?invite=HEAL-AB12CD");
+    await act(async () => render(<OtpSignupPage />));
+    expect((screen.getByLabelText(/^Invite code/) as HTMLInputElement).value).toBe("HEAL-AB12CD");
+    expect(auth.signup).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /use google instead/i })).toHaveAttribute("href", "/signup?invite=HEAL-AB12CD");
+  });
+
+  it("ignore anything that can't be a code", async () => {
+    window.history.replaceState(null, "", "/signup?invite=%3Cscript%3E");
+    await act(async () => render(<SignupPage />));
+    expect((screen.getByLabelText("Invite code") as HTMLInputElement).value).toBe("");
   });
 });
