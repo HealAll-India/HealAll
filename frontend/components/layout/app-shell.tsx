@@ -9,6 +9,7 @@ import { Plus } from "lucide-react";
 import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
 import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
+import { forgetMembers } from "@/lib/api/members";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -66,6 +67,7 @@ export function AppShell({ children }: Props) {
       try { await logout(accessToken); } catch { /* ignore */ }
     }
     clearSession();
+    forgetMembers();
     // A number confirmed for this member must not be offered to the next one.
     useWhatsAppStore.setState({ message: null, proven: null });
     router.push("/login");

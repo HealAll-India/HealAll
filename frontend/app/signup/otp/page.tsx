@@ -20,6 +20,7 @@ import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { BotCheck } from "@/components/auth/bot-check";
 import { WhatsAppProvenNote } from "@/components/auth/whatsapp-proven-note";
+import { MembersListNote } from "@/components/auth/members-list-note";
 import { TermsConsent } from "@/components/auth/terms-consent";
 
 export default function OtpSignupPage() {
@@ -169,6 +170,7 @@ export default function OtpSignupPage() {
               Offer help to others
             </label>
           </fieldset>
+          <MembersListNote />
           <TermsConsent />
 
           {needsBotCheck && siteKey ? (

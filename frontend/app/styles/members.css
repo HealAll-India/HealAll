@@ -1,0 +1,68 @@
+/* ─────────────────────────────────────────────
+   Members — /members
+   Owned by app/members and components/members. Filters, the error notice and
+   "Show more" reuse the feed's styles.
+   ───────────────────────────────────────────── */
+
+main.members { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
+.members__you { margin: 0; font-size: var(--fs-small); color: var(--text-2); }
+.members__you a { color: var(--primary); font-weight: var(--fw-semibold); text-decoration: underline; text-underline-offset: 3px; }
+
+.members__filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 520px; }
+
+.members__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity var(--duration-fast);
+}
+ul.members__list[aria-busy="true"] { opacity: 0.55; }
+
+.member {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.member__body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.member__body--loading { align-items: stretch; gap: 10px; }
+.member__name { margin: 0; font-weight: var(--fw-bold); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.member__you {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+.member__city { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--fs-small); color: var(--text-2); }
+.member__city .lucide { flex-shrink: 0; }
+.member__skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; max-width: 100%; }
+.member__skills li {
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+/* The member's own word: grey and dashed, unlike the green verified badge. */
+.member-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}

@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api/client";
+import { forgetMembers } from "@/lib/api/members";
 import type {
   BlockedUserResponse,
   MyUserProfile,
@@ -8,12 +9,19 @@ import type {
   UUID
 } from "@/lib/types/api";
 
+/** Whatever this changes, the member list may show or hide it. */
+async function thenForgetMembers<T>(change: Promise<T>): Promise<T> {
+  const result = await change;
+  forgetMembers();
+  return result;
+}
+
 export function getMyProfile(token: string) {
   return apiGet<MyUserProfile>("/v1/users/me", { token });
 }
 
 export function updateMyProfile(token: string, payload: UpdateProfilePayload) {
-  return apiPatch<MyUserProfile>("/v1/users/me", { token, data: payload });
+  return thenForgetMembers(apiPatch<MyUserProfile>("/v1/users/me", { token, data: payload }));
 }
 
 export function getPublicProfile(token: string, userId: UUID) {
@@ -21,26 +29,26 @@ export function getPublicProfile(token: string, userId: UUID) {
 }
 
 export function addSkill(token: string, skill: string) {
-  return apiPost<{ id: UUID; skill: string }>("/v1/users/me/skills", {
+  return thenForgetMembers(apiPost<{ id: UUID; skill: string }>("/v1/users/me/skills", {
     token,
     data: { skill }
-  });
+  }));
 }
 
 export function removeSkill(token: string, skillId: UUID) {
-  return apiDelete<void>(`/v1/users/me/skills/${skillId}`, { token });
+  return thenForgetMembers(apiDelete<void>(`/v1/users/me/skills/${skillId}`, { token }));
 }
 
 export function updatePrivacy(token: string, payload: Partial<PrivacySettings>) {
-  return apiPatch<PrivacySettings>("/v1/users/me/privacy", { token, data: payload });
+  return thenForgetMembers(apiPatch<PrivacySettings>("/v1/users/me/privacy", { token, data: payload }));
 }
 
 export function blockUser(token: string, userId: UUID) {
-  return apiPost<{ message: string }>(`/v1/users/${userId}/block`, { token });
+  return thenForgetMembers(apiPost<{ message: string }>(`/v1/users/${userId}/block`, { token }));
 }
 
 export function unblockUser(token: string, userId: UUID) {
-  return apiDelete<void>(`/v1/users/${userId}/block`, { token });
+  return thenForgetMembers(apiDelete<void>(`/v1/users/${userId}/block`, { token }));
 }
 
 export function listBlockedUsers(token: string) {

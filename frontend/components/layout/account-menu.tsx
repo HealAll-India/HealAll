@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, LogOut, Smartphone, User, Users } from "lucide-react";
+import { ChevronDown, Contact, LogOut, Smartphone, User, Users } from "lucide-react";
 
 import { useInstallState } from "@/components/pwa/install-state";
 import { Avatar } from "@/components/ui/avatar";
+import { MEMBERS_PAGE_OPEN } from "@/lib/data/members";
 import type { UserInfo } from "@/lib/types/api";
 
 import { roleLinks } from "./nav-config";
@@ -110,6 +111,11 @@ export function AccountMenu({ user, onSignOut }: Props) {
           <Link role="menuitem" href="/cases" className="menu__item">
             <Users size={18} aria-hidden="true" /> Cases
           </Link>
+          {MEMBERS_PAGE_OPEN ? (
+            <Link role="menuitem" href="/members" className="menu__item">
+              <Contact size={18} aria-hidden="true" /> Members
+            </Link>
+          ) : null}
           {standalone ? null : (
             <Link role="menuitem" href="/install" className="menu__item">
               <Smartphone size={18} aria-hidden="true" /> Install app
