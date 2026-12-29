@@ -7,7 +7,8 @@
  * offline.html changes.
  *
  * Notifications carry no message, comment or post text (lock screens are
- * public): a title, a line naming who did what, and a same-site path to open.
+ * public): a title, a line naming who did what (or the title of a public
+ * announcement), and a same-site path to open.
  */
 const CACHE = "healall-offline-v1";
 const OFFLINE_URL = "/offline.html";
