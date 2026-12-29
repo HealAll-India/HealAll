@@ -35,7 +35,7 @@ struct SignInView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-                Section { Button("New here? Join with an invite", action: join) }
+                Section { Button("New here? Join HealAll", action: join) }
             }
             .navigationTitle("Sign in")
             .navigationBarTitleDisplayMode(.inline)
