@@ -39,6 +39,9 @@ class UsageAnalyticsResponse(BaseModel):
     active_counted_from: date | None
     database_bytes: int
     photo_bytes: int
+    visitors_today: int
+    visitors_all_time: int
+    visitors_counted_from: date | None
 
 
 class Under18SummaryResponse(BaseModel):

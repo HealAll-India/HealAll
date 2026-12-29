@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.18.0",
+    date: "2026-12-29",
+    title: "See how many people visit",
+    items: [
+      { tag: "feature", text: "The home page shows how many people visited HealAll today and since we started counting, once there are enough to show." },
+      { tag: "feature", text: "We keep only totals, never who visited or which pages they opened. The privacy policy, section 9, says how it works." }
+    ]
+  },
+  {
     version: "v0.17.1",
     date: "2026-12-29",
     title: "What HealAll is for, in plain words",

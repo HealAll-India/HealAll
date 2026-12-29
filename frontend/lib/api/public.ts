@@ -1,5 +1,5 @@
 /**
- * Unauthenticated reads for the landing page.
+ * Unauthenticated calls for the landing page and the visitor count.
  *
  * Uses raw `fetch` rather than `lib/api/client.ts` because:
  *   - the shared apiClient sends `credentials: "include"` (cookies); these
@@ -40,6 +40,26 @@ async function publicGet<T>(path: string): Promise<T | null> {
 
 export function getLandingStats() {
   return publicGet<LandingStatsResponse>("/v1/public/stats");
+}
+
+/**
+ * Add this browser to the visitor totals. Sends whether it was never counted
+ * before, and nothing else: no cookies, no page address. Returns whether it
+ * counted, and never throws, so nobody notices when it can't.
+ */
+export async function countVisit(first: boolean): Promise<boolean> {
+  try {
+    // No JSON body: that would make the browser ask permission first, a second request.
+    const res = await fetch(`${PUBLIC_API_BASE}/v1/public/visits?first=${first}`, {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "strict-origin",
+      keepalive: true
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export function getPublicFeed(params: {

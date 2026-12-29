@@ -1,0 +1,14 @@
+/* Visitor totals under the home page's numbers (components/visitors). */
+.visitor-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.visitor-totals strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

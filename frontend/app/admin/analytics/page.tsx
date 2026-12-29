@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleAlert, HandHeart, Info, RefreshCw, UserCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, CircleAlert, Eye, HandHeart, Info, RefreshCw, UserCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 
 import { LimitMeter } from "@/components/admin/limit-meter";
 import { MonthChart } from "@/components/admin/month-chart";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getUsageAnalytics } from "@/lib/api/admin";
 import { ApiError } from "@/lib/api/client";
 import { PLAN_LIMITS } from "@/lib/data/plan-limits";
+import { VISITORS_SHOWN_FROM, longDate } from "@/lib/data/visitors";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { MonthlyUsage, UsageAnalyticsResponse } from "@/lib/types/api";
@@ -56,6 +57,34 @@ function Tile({ Icon, label, value, hint }: { Icon: LucideIcon; label: string; v
       <dd className="stat-tile__value">{value}</dd>
       <dd className="stat-tile__hint">{hint}</dd>
     </div>
+  );
+}
+
+function shownHint(total: number, from: number): string {
+  return total >= from ? "Shown on the home page" : `On the home page from ${exact(from)}`;
+}
+
+/** Nothing until the API that counts visitors is live. */
+function Visitors({ data }: { data: UsageAnalyticsResponse }) {
+  const { visitors_today: today, visitors_all_time: allTime, visitors_counted_from: from } = data;
+  if (today === undefined || allTime === undefined) return null;
+
+  return (
+    <section className="admin-section" aria-labelledby="visitors-title">
+      <h2 id="visitors-title" className="section-title">
+        Visitors
+      </h2>
+      <dl className="stat-grid">
+        <Tile Icon={CalendarDays} label="Today" value={exact(today)} hint={shownHint(today, VISITORS_SHOWN_FROM.today)} />
+        <Tile Icon={Eye} label="All time" value={exact(allTime)} hint={shownHint(allTime, VISITORS_SHOWN_FROM.allTime)} />
+      </dl>
+      <p className="analytics-note">
+        {from ? `Counted from ${longDate(from)}. ` : "Counting starts with the next visitor. "}
+        Anyone who scrolls, taps or types counts once a day, members included. Someone who uses two browsers, or clears
+        their browser&apos;s data, counts again, so the real number of people is a little lower. The day starts at
+        midnight in India.
+      </p>
+    </section>
   );
 }
 
@@ -109,6 +138,8 @@ function Report({ data }: { data: UsageAnalyticsResponse }) {
           <Tile Icon={HandHeart} label="Requests" value={exact(now.requests)} hint={versus("requests")} />
         </dl>
       </section>
+
+      <Visitors data={data} />
 
       <section className="admin-section" aria-labelledby="limits-title">
         <h2 id="limits-title" className="section-title">
