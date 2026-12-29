@@ -98,6 +98,18 @@ describe("WhatsAppFlow", () => {
     expect(useWhatsAppStore.getState().proven?.phone).toBe("+919000011111");
   });
 
+  it("forgets an earlier problem once the right message arrives", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getWhatsAppState.mockResolvedValueOnce({ state: "changed" }).mockResolvedValue({ state: "proven" });
+    api.signInWithWhatsApp.mockResolvedValue({ result: "no_account", phone: "+919000011111" });
+    render(<WhatsAppFlow />);
+    await openWhatsApp();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(3_100));
+    expect(await screen.findByText(/your number is confirmed/i)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("is kind about a hidden number", async () => {
     api.getWhatsAppState.mockResolvedValue({ state: "proven" });
     api.signInWithWhatsApp.mockResolvedValue({ result: "number_hidden" });

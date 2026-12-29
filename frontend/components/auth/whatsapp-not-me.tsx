@@ -53,7 +53,7 @@ export function WhatsAppNotMe() {
           </>
         ) : (
           <>
-            <h1 className="auth-title">Wasn&apos;t it you?</h1>
+            <h1 className="auth-title">Stop WhatsApp sign-in?</h1>
             <p className="auth-subtitle">
               This stops WhatsApp from signing in to your account and signs it out on every device, this one too. Your posts and
               messages stay.

@@ -89,6 +89,7 @@ export function WhatsAppFlow() {
 
   const finish = useCallback(async () => {
     finished.current = true;
+    setProblem(null);
     try {
       if (token) {
         await linkWhatsApp(token);
