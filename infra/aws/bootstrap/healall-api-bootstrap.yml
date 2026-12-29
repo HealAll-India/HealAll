@@ -299,7 +299,7 @@ Resources:
                 Action: logs:DescribeLogGroups
                 Resource: "*"
 
-              # The once-a-day keep-alive rule in healall-api.yml. Scheduled
+              # The keep-alive rule in healall-api.yml. Scheduled
               # rules are free; only rules named healall-api-*.
               - Sid: KeepAliveRule
                 Effect: Allow

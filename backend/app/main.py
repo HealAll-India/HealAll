@@ -30,6 +30,7 @@ from app.core.exceptions import (
 )
 from app.core.limiter import limiter
 from app.core.origin_guard import OriginGuardMiddleware
+from app.core.wake_up import WakeUpMiddleware
 from app.schemas.common import ErrorInfo, ErrorResponse, HealthResponse
 
 # Configure logging
@@ -133,9 +134,11 @@ def create_app() -> FastAPI:
     if runs_on_lambda():
         app.add_middleware(FinishFirstMiddleware)
 
-    # Added last, so it runs first: refuse traffic that skipped Cloudflare.
+    # Runs before all of the above: refuse traffic that skipped Cloudflare.
     if settings.ORIGIN_VERIFY_SECRET:
         app.add_middleware(OriginGuardMiddleware, secret=settings.ORIGIN_VERIFY_SECRET)
+    if runs_on_lambda():
+        app.add_middleware(WakeUpMiddleware)  # the timer comes from AWS itself, not through Cloudflare
 
     # Include routers
     app.include_router(v1_router)

@@ -41,6 +41,12 @@ Parameters:
       bills is ingestion past the 5 GB a month free tier, which this API stays
       far below (INFO level, one access line per request, no bodies).
 
+  KeepAliveMinutes:
+    Type: Number
+    Default: 9
+    MinValue: 2
+    Description: Whole minutes between the calls that keep copies of the API awake.
+
   # App settings that are not secret. Secrets (APP_SECRET_KEY, JWT_SECRET_KEY,
   # DATABASE_URL, REDIS_URL, RESEND_API_KEY, MSG91_API_KEY, SENTRY_DSN,
   # GROQ_API_KEY, GEMINI_API_KEY, VAPID_PRIVATE_KEY, METRICS_TOKEN,
@@ -188,23 +194,25 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
 
-  # A container-image function that gets no traffic for a few weeks goes
-  # inactive, and waking it means pulling the image again; that is how the
-  # API broke in November 2026. One invocation a day keeps it active.
-  # Scheduled rules are free, and 30 invocations a month are well inside the
-  # Lambda free tier. The adapter posts the event to /events, which answers
-  # 404; only the invocation matters.
+  # Lambda stops a copy of the API after some idle minutes, and the next visitor
+  # waits about six seconds for a new one. This wakes four copies at a time,
+  # because one page asks for several things at once and a copy answers one
+  # request at a time. The app holds each call for half a second so they don't
+  # all land on the same copy (backend/app/core/wake_up.py); it doesn't touch
+  # the database. Rules like this are free, and four calls every
+  # KeepAliveMinutes use about 3% of Lambda's free monthly allowance.
   KeepAliveRule:
     Type: AWS::Events::Rule
     Properties:
       Name: !Sub healall-api-${Environment}-keepalive
-      Description: Invokes the API once a day so it never goes inactive.
-      ScheduleExpression: rate(1 day)
+      Description: Keeps four copies of the API awake.
+      ScheduleExpression: !Sub rate(${KeepAliveMinutes} minutes)
       State: ENABLED
       Targets:
-        - Id: api
-          Arn: !GetAtt ApiFunction.Arn
-          Input: '{"source": "healall.keepalive"}'
+        - {Id: copy1, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy2, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy3, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy4, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
 
   KeepAlivePermission:
     Type: AWS::Lambda::Permission
