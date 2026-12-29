@@ -21,10 +21,12 @@ interface Props {
   onNoteChange: (value: string) => void;
   onDecide: (decision: QueueDecision) => void;
   acting: boolean;
+  /** The signed-in reviewer wrote this request. They may only reject it. */
+  mine?: boolean;
 }
 
 /** A submitted request with everything a verifier needs to decide on it. */
-export function QueueCard({ item, note, onNoteChange, onDecide, acting }: Props) {
+export function QueueCard({ item, note, onNoteChange, onDecide, acting, mine = false }: Props) {
   const titleId = useId();
   const noteId = useId();
   const hintId = useId();
@@ -92,15 +94,25 @@ export function QueueCard({ item, note, onNoteChange, onDecide, acting }: Props)
         <p id={hintId} className="queue-card__hint">
           Required for every decision, at least {MIN_NOTE_LENGTH} characters. It&apos;s saved with the decision.
         </p>
+        {mine ? (
+          <p className="queue-card__hint">
+            This is your own request, so another reviewer has to verify it or ask for details. You can reject it to
+            take it out of the queue.
+          </p>
+        ) : null}
         <div className="queue-card__actions">
-          <button type="button" disabled={disabled} onClick={() => onDecide("verify")}>
-            <CircleCheck size={18} aria-hidden="true" />
-            Verify
-          </button>
-          <button type="button" className="secondary" disabled={disabled} onClick={() => onDecide("request-info")}>
-            <MessageCircleQuestion size={18} aria-hidden="true" />
-            Ask for more info
-          </button>
+          {mine ? null : (
+            <>
+              <button type="button" disabled={disabled} onClick={() => onDecide("verify")}>
+                <CircleCheck size={18} aria-hidden="true" />
+                Verify
+              </button>
+              <button type="button" className="secondary" disabled={disabled} onClick={() => onDecide("request-info")}>
+                <MessageCircleQuestion size={18} aria-hidden="true" />
+                Ask for more info
+              </button>
+            </>
+          )}
           <button type="button" className="danger" disabled={disabled} onClick={() => onDecide("reject")}>
             <CircleX size={18} aria-hidden="true" />
             Reject
