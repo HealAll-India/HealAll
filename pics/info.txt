@@ -1,0 +1,6 @@
+home small {"w":360,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",28,721,159,48],["WhatsApp","http://localhost:3000/community","","",28,779,158,48]]}
+home phone {"w":390,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",28,680,159,48],["WhatsApp","http://localhost:3000/community","","",197,680,158,48]]}
+home desktop {"w":1366,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",91,680,159,48],["WhatsApp","http://localhost:3000/community","","",260,680,158,48]]}
+login small {"w":360,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",45,625,270,48],["WhatsApp","http://localhost:3000/community","","",45,683,270,48]]}
+login phone {"w":390,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",45,604,145,48],["WhatsApp","http://localhost:3000/community","","",200,604,145,48]]}
+login desktop {"w":1366,"links":[["Instagram","https://www.instagram.com/healallindia","_blank","noopener noreferrer",502,590,176,48],["WhatsApp","http://localhost:3000/community","","",688,590,176,48]]}
