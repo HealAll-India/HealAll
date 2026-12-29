@@ -1,6 +1,7 @@
 "use client";
 
 import indiaLocations from "@/lib/data/india-locations.json";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 
 /**
  * Two cascading <select>s — state then city — using India's states and
@@ -81,11 +82,17 @@ export function IndiaLocationPicker({
     onChange(nextCity ? `${nextCity}, ${stateName}` : `, ${stateName}`);
   }
 
+  // A state picked before the page started. The city box was still off then.
+  const stateRef = useEarlyInput<HTMLSelectElement>((select) => {
+    if (select.value !== stateCode) emit("", select.value);
+  });
+
   return (
     <div className="row location-picker-row">
       <label className="location-picker-field">
         {labelState}
         <select
+          ref={stateRef}
           value={stateCode}
           required={required}
           disabled={disabled}

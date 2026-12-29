@@ -11,6 +11,7 @@ import { googleSignup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { ageRanges } from "@/lib/constants";
 import { BotCheck } from "@/components/auth/bot-check";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
@@ -60,6 +61,7 @@ export default function SignupPage() {
 
   const [step, setStep]               = useState<Step>("invite");
   const [inviteCode, setInviteCode]   = useState("");
+  const inviteRef = useEarlyInput<HTMLInputElement>((field) => setInviteCode(field.value));
 
   // An invite link fills in the code. It stays editable, and nothing is sent until they press on.
   useEffect(() => {
@@ -181,6 +183,7 @@ export default function SignupPage() {
               <label htmlFor="signup-invite">{inviteRequired ? "Invite code" : "Invite code (optional)"}</label>
               <input
                 id="signup-invite"
+                ref={inviteRef}
                 value={inviteCode}
                 onChange={e => { setInviteCode(e.target.value); setError(null); }}
                 placeholder="HEAL-XXXXXX"
