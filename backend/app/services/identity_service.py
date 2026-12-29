@@ -30,7 +30,7 @@ from app.services.name_match import names_match
 logger = logging.getLogger(__name__)
 
 #: Changes whenever the consent wording on the ID page changes, in both places.
-CONSENT_VERSION = "2026-12-27"
+CONSENT_VERSION = "2026-12-30"
 
 REVIEWER_ROLES = (UserRole.ADMIN, UserRole.HEAD_ADMIN)
 _INDIA = timezone(timedelta(hours=5, minutes=30))
@@ -47,6 +47,16 @@ def is_enabled() -> bool:
 
 def aadhaar_available() -> bool:
     return is_enabled() and bool(aadhaar_qr.public_keys())
+
+
+def id_verified(user: User) -> bool:
+    """Whether an ID was checked for them, whichever kind it was."""
+    return user.verification_level >= VerificationLevel.ID_VERIFIED
+
+
+def shown_id_verified(user: User) -> bool | None:
+    """What other members are told about it. None while nobody can verify, so nobody is called unverified."""
+    return id_verified(user) if is_enabled() else None
 
 
 async def _lock_member(db: AsyncSession, user_id: UUID) -> User:

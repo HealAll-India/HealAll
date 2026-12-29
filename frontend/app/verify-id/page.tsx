@@ -64,7 +64,7 @@ export default function VerifyIdPage() {
     <main className="page idv-page">
       <PageHeader
         title="Verify your ID"
-        subtitle="Optional. It adds a badge that helps neighbours trust you. HealAll works the same without it."
+        subtitle="Needed only to help someone in person: you see their exact address once they accept you. Asking for help never needs an ID."
       />
       {removed ? (
         <div className="notice notice--success" role="status">
@@ -112,7 +112,7 @@ function Body({ status, token, way, onWay, onCheck }: BodyProps) {
   if (!status?.enabled) {
     return (
       <EmptyState Icon={ShieldCheck} title="ID checks aren't open yet">
-        We&apos;ll tell you when they are. You don&apos;t need one to use HealAll.
+        We&apos;ll tell you when they are. You don&apos;t need one to ask for help.
       </EmptyState>
     );
   }

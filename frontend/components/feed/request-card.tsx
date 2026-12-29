@@ -57,7 +57,7 @@ export function RequestCard({ post, viewerId }: { post: PostSummary; viewerId?: 
         <Avatar name={post.author.name} size="md" />
         <div className="feed-card__author">
           <span className="feed-card__name">{post.author.name}</span>
-          <VerifiedBadge level={post.author.verification_level} />
+          <VerifiedBadge level={post.author.verification_level} idVerified={post.author.id_verified} />
         </div>
         <ShareButton path={href} title={post.title} outline />
         {own ? (

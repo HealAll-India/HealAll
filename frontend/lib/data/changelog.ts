@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.0",
+    date: "2026-12-30",
+    title: "Safer home visits",
+    items: [
+      { tag: "feature", text: "Once ID checks open, a helper you accept sees your exact address only after their ID is verified. Until then they see the area and can help without a visit. Helpers already on a case keep what they see." },
+      { tag: "feature", text: "Requests and offers to help will show whether the person's ID was checked. Asking for help never needs an ID, and Aadhaar is never the only choice." },
+      { tag: "feature", text: "Members who haven't verified an ID will see a short notice about it, which stays away for 14 days once closed." }
+    ]
+  },
+  {
     version: "v0.20.0",
     date: "2026-12-29",
     title: "Choose whether you're in the members list",

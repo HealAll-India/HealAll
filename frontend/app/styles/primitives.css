@@ -115,6 +115,8 @@
   font-weight: var(--fw-semibold);
 }
 .verified__btn:not(:disabled):hover { background: var(--primary-soft); }
+.verified__btn--plain { color: var(--text-muted); font-weight: var(--fw-regular); }
+.verified__btn--plain:not(:disabled):hover { background: var(--surface-2); }
 .verified__pop {
   position: absolute;
   z-index: 50;

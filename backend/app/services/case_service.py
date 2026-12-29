@@ -13,7 +13,7 @@ from app.models.case import Case, CaseClosure, CaseHelper, CaseHelperStatus, Cas
 from app.models.post import Post, PostStatus
 from app.models.user import User
 from app.models.verification import Verification
-from app.services import user_service
+from app.services import identity_service, user_service
 
 ADMIN_ROLES = {
     UserRole.ADMIN.value,
@@ -99,6 +99,9 @@ async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bo
     coordinator and helpers the author accepted see it. Everyone else gets
     area-level location only: people still waiting to be accepted, moderators,
     and verifiers who had nothing to do with the post.
+
+    While ID checks are on, a helper accepted since then also needs a verified
+    ID. The area, the case and its notes stay open to them without one.
     """
     if post.author_id == user.id or has_any_role(user, ADMIN_ROLES):
         return True
@@ -106,14 +109,16 @@ async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bo
     if await checked_it_as_verifier(db, post.id, user):
         return True
 
+    helping = (
+        (CaseHelper.case_id == Case.id)
+        & (CaseHelper.user_id == user.id)
+        & (CaseHelper.status == CaseHelperStatus.ACTIVE.value)
+    )
+    if identity_service.is_enabled() and not identity_service.id_verified(user):
+        helping &= CaseHelper.needs_id.is_(False)
     team = await db.execute(
         select(Case.id)
-        .outerjoin(
-            CaseHelper,
-            (CaseHelper.case_id == Case.id)
-            & (CaseHelper.user_id == user.id)
-            & (CaseHelper.status == CaseHelperStatus.ACTIVE.value),
-        )
+        .outerjoin(CaseHelper, helping)
         .where(Case.post_id == post.id, or_(Case.owner_id == user.id, CaseHelper.id.is_not(None)))
         .limit(1)
     )
