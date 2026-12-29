@@ -80,6 +80,11 @@ main.news-page { width: 100%; max-width: 720px; gap: 20px; }
   .news-card__title { font-size: 20px; }
   .news-share { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 12px; }
 }
+/* No room beside the buttons on small phones. The picture is still drawn, ready to share. */
+@media (max-width: 379px) {
+  .news-share { grid-template-columns: minmax(0, 1fr); }
+  .news-share__picture { display: none; }
+}
 /* Small phones, signed out: both icons, Sign in and Join fit next to the logo. */
 @media (max-width: 399px) {
   .topbar__inner:has(.topbar__news):has(.btn-ghost) { padding-left: 12px; gap: 4px; }
