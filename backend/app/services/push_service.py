@@ -43,6 +43,11 @@ logger = logging.getLogger(__name__)
 
 # How long a push service keeps an undelivered notification (phone off, no signal).
 PUSH_TTL_SECONDS = 24 * 60 * 60
+# "high" wakes an idle phone at once; "normal" may wait until it is next used.
+# Chrome on Android also holds only one waiting push at a time and drops any
+# that arrive behind it, so a short wait means fewer lost ones. It is meant for
+# pushes that always show a notification, as all of these do.
+PUSH_URGENCY = "high"
 # Per push-service request. Sends to one member's devices run in parallel, and
 # on Lambda the whole after_response call is capped at 10 s.
 SEND_TIMEOUT_SECONDS = 5.0
@@ -286,7 +291,7 @@ def _deliver(endpoint: str, p256dh: str, auth: str, payload: str) -> _Outcome:
             vapid_claims={"sub": settings.VAPID_SUBJECT},
             ttl=PUSH_TTL_SECONDS,
             timeout=SEND_TIMEOUT_SECONDS,
-            headers={"Urgency": "normal"},
+            headers={"Urgency": PUSH_URGENCY},
         )
     except WebPushException as exc:
         status = getattr(exc.response, "status_code", None)
