@@ -24,6 +24,25 @@ class UserRole(str, Enum):
     HEAD_ADMIN = "head_admin"
 
 
+class MemberTag(str, Enum):
+    """A word members choose about themselves. HealAll checks none of them.
+
+    A fixed list, so a tag can't pose as something HealAll vouches for: never
+    add a team role (admin, verifier, moderator), a profession people would
+    trust with their health, money or law (doctor, lawyer), or one that says
+    someone needs help.
+    """
+
+    HERE_TO_HELP = "here_to_help"
+    COMMUNITY_VOLUNTEER = "community_volunteer"
+    STUDENT = "student"
+    WORKING_PROFESSIONAL = "working_professional"
+    BUSINESS_OWNER = "business_owner"
+    HOMEMAKER = "homemaker"
+    ARTIST = "artist"
+    RETIRED = "retired"
+
+
 class AgeRange(str, Enum):
     """Age range options.
 

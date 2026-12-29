@@ -14,7 +14,7 @@ from app.schemas.moderation import (
     ModerationActionListResponse,
     ModerationActionResponse,
 )
-from app.services import moderation_service
+from app.services import member_list_service, moderation_service
 
 MODERATION_ROLES = [UserRole.MODERATOR, UserRole.ADMIN, UserRole.HEAD_ADMIN]
 
@@ -47,6 +47,7 @@ async def create_moderation_action(
         target_user_id=payload.target_user_id,
     )
     await db.commit()
+    member_list_service.forget()  # A suspended member leaves the member list
 
     return ModerationActionResponse(
         id=action.id,
