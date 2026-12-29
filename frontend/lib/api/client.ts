@@ -184,8 +184,21 @@ function sessionChanged() {
   return new ApiError("Your sign-in changed while this was loading. Please try again.", 401, "SESSION_CHANGED");
 }
 
-function buildUrl(path: string, query?: RequestOptions["query"]) {
-  const url = new URL(`${API_BASE_URL}${path}`);
+/**
+ * Where to send a request. A signed-in read goes through this site
+ * (`/api/v1/...`, see next.config.ts): the API's own address takes visitors in
+ * India through Europe on some networks, and from another host the browser
+ * asks permission before every new address, a second trip. Everything else
+ * goes straight to the API, sign-in above all: its cookie belongs to that
+ * host, and its rate limits count each visitor's own address.
+ */
+function baseFor(method: string, path: string, token: string | undefined): string {
+  const throughSite = method === "GET" && Boolean(token) && !path.startsWith("/v1/auth/") && typeof window !== "undefined";
+  return throughSite ? `${window.location.origin}/api` : API_BASE_URL;
+}
+
+function buildUrl(path: string, query?: RequestOptions["query"], base = API_BASE_URL) {
+  const url = new URL(`${base}${path}`);
   if (!query) {
     return url.toString();
   }
@@ -244,7 +257,7 @@ async function request<T>(
   if (renewed && token && authStore && !holdsSession(authStore, token)) throw sessionChanged();
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, options.query), {
+    response = await fetch(buildUrl(path, options.query, baseFor(method, path, token)), {
       method,
       headers,
       credentials: "include",
