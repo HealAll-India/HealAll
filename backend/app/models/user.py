@@ -4,7 +4,19 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ARRAY, Boolean, Date, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, text
+from sqlalchemy import (
+    ARRAY,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +39,8 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     age_range: Mapped[str] = mapped_column(String(10), nullable=False)
     bio: Mapped[str | None] = mapped_column(String, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Chosen by the member from constants.MemberTag, and checked by nobody.
+    member_tag: Mapped[str | None] = mapped_column(String(30), nullable=True)
     roles: Mapped[list[str]] = mapped_column(
         ARRAY(String(30)),
         nullable=False,
@@ -64,6 +78,15 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
 
     def __repr__(self) -> str:
         return f"<User {self.name} ({self.email})>"
+
+
+# The member list goes through open accounts by name, a page at a time.
+Index(
+    "ix_users_member_list",
+    func.lower(User.name),
+    User.id,
+    postgresql_where=text("is_active AND deleted_at IS NULL"),
+)
 
 
 class UserSkill(Base):
