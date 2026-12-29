@@ -18,8 +18,9 @@ settings = get_settings()
 
 _db_url, _connect_args = asyncpg_url(str(settings.DATABASE_URL))
 
-# A Lambda instance serves one request at a time, so a bigger pool only keeps
-# idle connections open against Neon's connection limit while it is frozen.
+# A Lambda instance serves one request at a time, and one request bundles at
+# most four reads side by side (app/api/v1/batch.py). A bigger pool would only
+# keep idle connections open against Neon's connection limit.
 # AWS_LAMBDA_FUNCTION_NAME is set for every Lambda function.
 _ON_LAMBDA = bool(os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
 
@@ -39,7 +40,7 @@ def create_engine(url: str, connect_args: dict[str, str] | None = None) -> Async
         url,
         echo=settings.APP_DEBUG,
         hide_parameters=True,
-        pool_size=1 if _ON_LAMBDA else 5,
+        pool_size=4 if _ON_LAMBDA else 5,
         max_overflow=2 if _ON_LAMBDA else 10,
         connect_args=connect_args or {},
     )
