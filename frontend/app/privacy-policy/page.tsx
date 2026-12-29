@@ -43,6 +43,20 @@ export default function PrivacyPolicyPage() {
           <li><strong>Notifications (optional):</strong> If you turn on notifications, the push address your browser gives us for each device and that device&rsquo;s browser name. Notifications never include message, comment or post text, and turning them off or signing out deletes that device&rsquo;s push address</li>
         </ul>
 
+        <h3>ID verification (optional)</h3>
+        <p>
+          You never need an ID to use HealAll. If you choose to verify, you can use Aadhaar or another ID, and we ask
+          for your consent on that page first.
+        </p>
+        <ul>
+          <li><strong>Aadhaar:</strong> your photo or file is read on your own device and is never uploaded. We receive only the signed contents of its QR code: your name, date of birth, gender, address, photo, a scrambled copy of your phone and email, and the last 4 digits of your Aadhaar number. We use them for a moment to check UIDAI&rsquo;s signature, your name and that you are 18 or over. We then keep only the result, the last 4 digits, and when and to what wording you agreed. We never receive or store your full Aadhaar number</li>
+          <li><strong>Driving licence, voter ID, passport or PAN:</strong> a picture with the ID number covered. Only HealAll admins can open it, and we record who opened it and when. We delete the picture as soon as an admin decides, and after 30 days at the latest. We keep the kind of ID, the result and when you agreed</li>
+        </ul>
+        <p>
+          Other members see only a badge saying your ID was verified. We don&rsquo;t share your ID details with anyone or
+          use them for anything else. You can remove your check from the Verify your ID page at any time.
+        </p>
+
         <h3>Information from Google (if you sign in with Google)</h3>
         <p>
           When you choose &ldquo;Sign in with Google&rdquo;, Google sends us a signed
@@ -147,6 +161,7 @@ export default function PrivacyPolicyPage() {
           <li>OTP codes expire within 10 minutes and are deleted after use</li>
           <li>When you delete your account in the app, your account and its data are deleted immediately, and your uploaded photos within 30 days</li>
           <li>If you ask us to delete your account by email, we do it within 30 days</li>
+          <li>If you verified your ID, we keep the result until you remove it, change your name or delete your account. The record of who opened an ID picture stays until you delete your account</li>
           <li>Encrypted backups expire within 30 days; we keep data longer only where Indian law requires it</li>
         </ul>
       </Section>
@@ -158,7 +173,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Correction</strong>: update incorrect information via your profile settings</li>
           <li><strong>Deletion</strong>: delete your account from your profile in the app, or by email. See <Link href="/delete-account" style={{ color: "#16a34a" }}>how to delete your account</Link></li>
           <li><strong>Portability</strong>: request your data in a machine-readable format</li>
-          <li><strong>Withdraw consent</strong>: stop using the platform at any time</li>
+          <li><strong>Withdraw consent</strong>: remove your ID check at any time and keep using HealAll, or stop using the platform</li>
         </ul>
         <p>
           To exercise these rights, email{" "}

@@ -23,13 +23,23 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "v0.20.0",
-    date: "2026-12-30",
+    date: "2026-12-29",
     title: "Choose whether you're in the members list",
     items: [
       { tag: "feature", text: "A members list opens on January 6, 2027. Signed-in members will see each other's name, photo, city and skills, never a phone number, an email or who asked for help." },
       { tag: "feature", text: "You can hide yourself from it now: open your profile, go to Privacy and turn off \"Show me in the members list\"." },
       { tag: "feature", text: "You can pick a tag for yourself, such as Student or Here to help, under Edit profile. It's your own word, not something HealAll checks." },
       { tag: "fix", text: "The Verified badge now says what we check: the email address, not the phone number." }
+    ]
+  },
+  {
+    version: "v0.19.0",
+    date: "2026-12-29",
+    title: "Share an announcement",
+    items: [
+      { tag: "feature", text: "Every announcement has a Share button, with or without an account. Send it on WhatsApp, or get a ready-made picture for your Instagram or WhatsApp story. You choose where it goes and post it yourself." },
+      { tag: "feature", text: "Each announcement has its own link, with a preview when you send it to someone." },
+      { tag: "feature", text: "Admins see the ways to share as soon as they post an announcement." }
     ]
   },
   {

@@ -52,8 +52,24 @@ async def get_case_and_post(db: AsyncSession, case_id: UUID, *, lock: bool = Fal
     return row[0], row[1]
 
 
+async def checked_it_as_verifier(db: AsyncSession, post_id: UUID, user: User) -> bool:
+    """Whether they decided on this post and still hold a verifier role.
+
+    Someone who checked it and has since lost the role doesn't count.
+    """
+    if not has_any_role(user, VERIFIER_ROLES):
+        return False
+    checked = await db.execute(
+        select(Verification.id)
+        .where(Verification.post_id == post_id, Verification.verifier_id == user.id)
+        # One row per decision: asking for more info and approving later makes two.
+        .limit(1)
+    )
+    return checked.scalar_one_or_none() is not None
+
+
 async def is_on_case(db: AsyncSession, case: Case, post: Post, user: User) -> bool:
-    """Whether they may open the case: its author, coordinator, helpers and verifiers, and any admin."""
+    """Whether they may open the case: its author, coordinator, helpers, current verifiers who checked it, and any admin."""
     if has_any_role(user, ADMIN_ROLES):
         return True
 
@@ -73,16 +89,7 @@ async def is_on_case(db: AsyncSession, case: Case, post: Post, user: User) -> bo
     if helper_result.scalar_one_or_none() is not None:
         return True
 
-    verifier_result = await db.execute(
-        select(Verification.id)
-        .where(
-            Verification.post_id == case.post_id,
-            Verification.verifier_id == user.id,
-        )
-        # One row per decision: asking for more info and approving later makes two.
-        .limit(1)
-    )
-    return verifier_result.scalar_one_or_none() is not None
+    return await checked_it_as_verifier(db, case.post_id, user)
 
 
 async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bool:
@@ -96,13 +103,8 @@ async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bo
     if post.author_id == user.id or has_any_role(user, ADMIN_ROLES):
         return True
 
-    # Someone who checked it and has since lost the role doesn't count.
-    if has_any_role(user, VERIFIER_ROLES):
-        checked = await db.execute(
-            select(Verification.id).where(Verification.post_id == post.id, Verification.verifier_id == user.id).limit(1)
-        )
-        if checked.scalar_one_or_none() is not None:
-            return True
+    if await checked_it_as_verifier(db, post.id, user):
+        return True
 
     team = await db.execute(
         select(Case.id)
@@ -147,16 +149,17 @@ async def list_cases_for_user(
             CaseHelper.user_id == current_user.id,
             CaseHelper.status == CaseHelperStatus.ACTIVE.value,
         )
-        verified_post_ids = select(Verification.post_id).where(Verification.verifier_id == current_user.id)
-
-        query = query.where(
-            or_(
-                Post.author_id == current_user.id,
-                Case.owner_id == current_user.id,
-                Case.id.in_(helper_case_ids),
-                Case.post_id.in_(verified_post_ids),
+        reasons = [
+            Post.author_id == current_user.id,
+            Case.owner_id == current_user.id,
+            Case.id.in_(helper_case_ids),
+        ]
+        # Same rule as checked_it_as_verifier: only while they still hold a verifier role.
+        if has_any_role(current_user, VERIFIER_ROLES):
+            reasons.append(
+                Case.post_id.in_(select(Verification.post_id).where(Verification.verifier_id == current_user.id))
             )
-        )
+        query = query.where(or_(*reasons))
 
     count_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = count_result.scalar_one()

@@ -46,7 +46,7 @@ async def update_user_profile(
     if user.verification_level >= VerificationLevel.ID_VERIFIED and new_name and new_name.split() != user.name.split():
         await identity_service.forget_approval(db, user)
     for field, value in update_dict.items():
-        if field == "age_range" and value:
+        if field in {"age_range", "member_tag"} and value:
             setattr(user, field, value.value)
         else:
             setattr(user, field, value)
