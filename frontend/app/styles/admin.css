@@ -287,3 +287,12 @@ a.attention-tile:hover { box-shadow: var(--shadow-card-hover); }
   .invite-form input { width: 100%; }
   .invite-form label, .invite-form button { flex: 1 1 100%; }
 }
+
+/* ── Who can join (on /invites) ── */
+.signup-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
+.signup-mode__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.signup-mode__text { margin: 0; line-height: var(--lh-normal); }
+.signup-mode__meta { margin: 0; font-size: var(--fs-meta); color: var(--text-subtle); }
+.signup-mode__confirm { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning-ink); }
+.signup-mode__confirm p { margin: 0; line-height: var(--lh-normal); }
+.signup-mode__actions { display: flex; flex-wrap: wrap; gap: 8px; }

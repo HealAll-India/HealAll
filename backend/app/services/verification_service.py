@@ -8,7 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ForbiddenException, InvalidStateException, NotFoundException
 from app.models.case import Case, CaseStatus
 from app.models.post import Post, PostStatus
+from app.models.user import User
 from app.models.verification import Verification, VerificationDecision
+from app.services import user_service
+from app.services.case_service import ADMIN_ROLES, has_any_role
 
 VERIFICATION_ALLOWED_FROM = {
     PostStatus.SUBMITTED.value,
@@ -41,8 +44,16 @@ async def get_pending_posts(
 
 
 async def get_post_for_decision(db: AsyncSession, post_id: UUID) -> Post:
-    """Load a post and validate that it can still be actioned by a verifier."""
-    result = await db.execute(select(Post).where(Post.id == post_id, Post.deleted_at.is_(None)))
+    """Load a post and validate that it can still be actioned by a verifier.
+
+    Locked and freshly read, so a decision or a block that is being saved counts too.
+    """
+    result = await db.execute(
+        select(Post)
+        .where(Post.id == post_id, Post.deleted_at.is_(None))
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
     post = result.scalar_one_or_none()
 
     if not post:
@@ -57,21 +68,24 @@ async def get_post_for_decision(db: AsyncSession, post_id: UUID) -> Post:
 async def apply_verification_decision(
     db: AsyncSession,
     post_id: UUID,
-    verifier_id: UUID,
+    verifier: User,
     decision: VerificationDecision,
     remarks: str,
     evidence_s3_key: str | None = None,
 ) -> tuple[Post, Verification, Case | None]:
     """Apply a decision, persist verification history, and create case on approval."""
     post = await get_post_for_decision(db, post_id)
-    if post.author_id == verifier_id:
+    if post.author_id == verifier.id:
         # Self-acts are blocked at the service layer: a verifier can't approve
         # (or reject) their own request.
         raise ForbiddenException("You cannot verify your own post")
+    # Checking it would open the exact address to them. Admins see that anyway, so someone can always decide.
+    if not has_any_role(verifier, ADMIN_ROLES) and await user_service.is_user_blocked(db, post.author_id, verifier.id):
+        raise ForbiddenException("You can't check this member's request. Another verifier or an admin can.")
 
     verification = Verification(
         post_id=post.id,
-        verifier_id=verifier_id,
+        verifier_id=verifier.id,
         decision=decision.value,
         remarks=remarks,
         evidence_s3_key=evidence_s3_key,

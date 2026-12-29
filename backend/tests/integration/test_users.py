@@ -1,13 +1,17 @@
 """Integration tests for the users module."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.models.invite import InviteCode
+from app.models.user import User
+from app.services import user_service
 from app.services.auth_service import create_otp
 
 # ---------------------------------------------------------------------------
@@ -53,16 +57,12 @@ async def _signup_and_login(
     assert resp.status_code == 201, f"Signup failed: {resp.text}"
     user_id = resp.json()["id"]
 
-    phone_otp, _ = await create_otp(db, phone, "signup")
-    resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": phone, "otp_code": phone_otp})
-    assert resp.status_code == 200
-
     email_otp, _ = await create_otp(db, email, "signup")
     resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": email, "otp_code": email_otp})
     assert resp.status_code == 200
 
-    login_otp, _ = await create_otp(db, phone, "login")
-    resp = await client.post("/v1/auth/token", json={"phone_or_email": phone, "otp_code": login_otp})
+    login_otp, _ = await create_otp(db, email, "login")
+    resp = await client.post("/v1/auth/token", json={"phone_or_email": email, "otp_code": login_otp})
     assert resp.status_code == 200, f"Login failed: {resp.text}"
     return resp.json()["access_token"], user_id
 
@@ -337,6 +337,23 @@ async def test_remove_skill_belonging_to_another_user(
     # User 2 attempts to delete user 1's skill
     resp = await client.delete(f"/v1/users/me/skills/{skill_id}", headers=second_auth_headers)
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_two_first_looks_at_a_profile_at_once(engine: AsyncEngine, db_session: AsyncSession, until_blocked):
+    """Both create the missing privacy settings. The second waits, then uses the first's."""
+    member = User(name="New", phone="+919811100009", email="new@example.com", city="Pune", age_range="25-34")
+    db_session.add(member)
+    await db_session.commit()
+
+    async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+        pids = [await db.scalar(select(func.pg_backend_pid())) for db in (second, first)]
+        created = (await user_service.get_or_create_privacy_settings(first, member.id)).id
+        async with asyncio.TaskGroup() as tasks:
+            waiting = tasks.create_task(user_service.get_or_create_privacy_settings(second, member.id))
+            await until_blocked(*pids)
+            await first.commit()
+        assert waiting.result().id == created
 
 
 # ---------------------------------------------------------------------------

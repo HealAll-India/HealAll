@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # APP_ALLOWED_ORIGINS list is honored).
     APP_ALLOWED_ORIGIN_REGEX: str = ""
 
+    # Whether people who aren't signed in can read announcements. The website has
+    # its own switch for showing them the button (lib/data/announcements.ts).
+    ANNOUNCEMENTS_PUBLIC: bool = True
+
     # Database
     DATABASE_URL: PostgresDsn
 
@@ -67,11 +71,6 @@ class Settings(BaseSettings):
     EMAIL_SMTP_USER: str = ""
     EMAIL_SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@healall.in"
-
-    # MSG91
-    MSG91_API_KEY: str | None = None
-    MSG91_SENDER_ID: str | None = "HEALLL"
-    MSG91_TEMPLATE_ID_OTP: str | None = None
 
     # SMTP
     SMTP_HOST: str | None = None
@@ -115,6 +114,24 @@ class Settings(BaseSettings):
     # without it get 403, so nobody can skip Cloudflare by calling API
     # Gateway directly. Unset (local dev, Railway): no check.
     ORIGIN_VERIFY_SECRET: str | None = None
+
+    # Accounts a day that can be made without an invite code once a head admin
+    # opens sign-up. Each one costs an email (Resend's free plan sends 100 a
+    # day, sign-in codes included) and may need a moderator.
+    OPEN_SIGNUP_DAILY_LIMIT: int = Field(default=50, ge=0)
+
+    # Cloudflare Turnstile, for sign-ups without an invite code. The site key is
+    # public. The check is off, and production sign-up can't be opened, until
+    # the secret is set.
+    TURNSTILE_SITE_KEY: str = "0x4AAAAAAHEADnfme9wOfkzS"
+    TURNSTILE_SECRET_KEY: str | None = None
+
+    # Sign-in for app store reviewers, who can't read the account's inbox. A
+    # code requested for this one address is always REVIEW_LOGIN_CODE instead
+    # of a random one. Off unless both are set; set them only while an app is
+    # in review. See auth_service.review_code_for for its limits.
+    REVIEW_LOGIN_EMAIL: str | None = None
+    REVIEW_LOGIN_CODE: str | None = Field(default=None, pattern=r"^\d{6}$")
 
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)

@@ -42,7 +42,7 @@ Fixtures live in `backend/tests/conftest.py`.
 - Flag off or no key → `GET /v1/moderation/triage/config` returns `enabled: false` and the UI renders nothing. Report list sorts crisis/AI-urgent first only while enabled.
 - Tests stub `triage_llm._post_chat`; never hit a real provider in tests.
 
-**ID verification is optional and keeps results, not IDs.** `services/identity_service.py`, `aadhaar_qr.py`, `name_match.py`, routes in `api/v1/identity.py`, tables `identity_checks` and `identity_file_opens` (migration 014). Off unless `ID_VERIFICATION_ENABLED=true`; the Aadhaar option also needs UIDAI's certificates in `app/certs/uidai/` (see its README). Rules:
+**ID verification is optional and keeps results, not IDs.** `services/identity_service.py`, `aadhaar_qr.py`, `name_match.py`, routes in `api/v1/identity.py`, tables `identity_checks` and `identity_file_opens` (migration 021). Off unless `ID_VERIFICATION_ENABLED=true`; the Aadhaar option also needs UIDAI's certificates in `app/certs/uidai/` (see its README). Rules:
 - Never accept, store or log an Aadhaar number or a copy of an Aadhaar. The browser reads the signed Secure QR; the API checks UIDAI's signature in memory and keeps only the last 4 digits. The old XML QR holds the full number: refuse it.
 - No feature may require an ID. Withdrawal (`DELETE /v1/identity`) must keep working even when the feature is off.
 - Other IDs arrive as a picture with the number covered, are opened by admins only (each opening is a row), and are deleted before a decision is saved.
@@ -92,6 +92,7 @@ Same loop applies to **CodeQL** alerts (`github-advanced-security[bot]`).
 - Image tags: use `next/image` (with `unoptimized` for canonical S3 URLs). No raw `<img>` + `// eslint-disable @next/next/no-img-element`.
 - Third-party GitHub Actions pin to **commit SHAs** (not floating tags). Comment the tag name next to the SHA for readability.
 - Never commit secrets. `.env` is gitignored. Run `aws sts get-caller-identity` before any AWS action so you know which account you're touching.
+- Never call AWS Cost Explorer (`ce:*`, e.g. `GetCostAndUsage`) from a script, the CLI or an AWS connector: every request costs $0.01. To check spend, read AWS Budgets (`describe_budgets`, free) or look in the AWS console.
 
 ---
 
@@ -165,7 +166,7 @@ Outstanding setup tasks (run by user, not CI): see `HANDOFF.md` in repo root (gi
 
 ## Infrastructure Quirks
 
-- **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. Migrations run in `deploy.sh`, not at start-up.
+- **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. `FinishFirstMiddleware` holds each response until the database session has ended. Migrations run in `deploy.sh`, not at start-up.
 - **Email goes through Resend** (HTTPS to api.resend.com:443), not SMTP.
 - **bcrypt pinned `<4.1`** — passlib 1.7.4 incompatible with bcrypt ≥4.1 (`__about__` attribute removed). `pyproject.toml`: `bcrypt>=4.0.1,<4.1`.
 - **Next.js 16 removed `next lint`.** Use `eslint .` with `eslint.config.mjs`.

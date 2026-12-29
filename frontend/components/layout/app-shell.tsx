@@ -15,8 +15,9 @@ import { unsubscribeThisDevice } from "@/lib/push/web-push";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 import { AccountMenu } from "./account-menu";
+import { AnnouncementNotice } from "./announcement-notice";
 import { AnnouncementsButton } from "./announcements-button";
-import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isTabBarHidden, type NavBadgeKey } from "./nav-config";
+import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isNewsNoticeHidden, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
 import { useAnnouncementCount } from "./use-announcement-count";
 import { useRequestCount } from "./use-request-count";
@@ -122,6 +123,14 @@ export function AppShell({ children }: Props) {
           </div>
         </div>
       </header>
+      {showNews ? (
+        <AnnouncementNotice
+          key={isAuthed ? user?.id : "visitor"}
+          token={isAuthed ? accessToken : null}
+          unread={newsCount}
+          hidden={isNewsNoticeHidden(pathname)}
+        />
+      ) : null}
 
       <div id="main-content" tabIndex={-1} className={showTabBar ? "app-body app-body--tabbar" : "app-body"}>
         {children}
@@ -134,6 +143,7 @@ export function AppShell({ children }: Props) {
             <Link href="/#community-guidelines">Community guidelines</Link>
             {COMMUNITY_IS_OPEN ? <Link href="/community">Community</Link> : null}
             <Link href="/contributors">Contributors</Link>
+            <Link href="/install">Get the app</Link>
             <Link href="/changelog">Changelog</Link>
             <a href="mailto:hello@healallindia.com">Contact</a>
           </div>

@@ -21,9 +21,17 @@ class CaseStatus(str, Enum):
 
 
 class CaseHelperStatus(str, Enum):
-    """Helper membership status inside a case."""
+    """Where someone stands as a helper on a case.
 
+    Only ACTIVE is on the case team: it opens the notes and the exact address.
+    """
+
+    # Asked to help; the post's author hasn't answered yet.
+    PENDING = "pending"
     ACTIVE = "active"
+    # The author said no, or someone else took the helper off the case.
+    DECLINED = "declined"
+    # Took back their offer, or stopped helping.
     WITHDRAWN = "withdrawn"
 
 
@@ -93,10 +101,11 @@ class CaseHelper(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
-        default=CaseHelperStatus.ACTIVE.value,
+        default=CaseHelperStatus.PENDING.value,
         index=True,
     )
     offered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    # When the offer or the help ended, whoever ended it (WITHDRAWN and DECLINED).
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (UniqueConstraint("case_id", "user_id", name="uq_case_helper_membership"),)

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CircleAlert, Clock } from "lucide-react";
 
+import { SocialLinks } from "@/components/social/social-links";
 import { googleLogin, login, resendOtp } from "@/lib/api/auth";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { ApiError } from "@/lib/api/client";
@@ -21,11 +22,15 @@ function apiMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 
-/** Cheap client check; the API normalises "98765 43210", "+91…", "0…" and emails. */
+/** Cheap client check. Sign-in codes go by email only. */
 function identifierProblem(value: string): string | null {
   const v = value.trim();
-  if (!v) return "Enter your mobile number or email.";
-  if (!v.includes("@") && v.replace(/\D/g, "").length < 10) return "Enter a 10-digit mobile number or an email address.";
+  if (!v) return "Enter your email address.";
+  if (!v.includes("@")) {
+    return /^[\d\s+()-]+$/.test(v)
+      ? "Sign in with the email on your HealAll account, or with Google."
+      : "Enter the email address on your account.";
+  }
   return null;
 }
 
@@ -121,7 +126,7 @@ export default function LoginPage() {
       setSession(res.access_token, res.user);
       router.push("/feed");
     } catch (err) {
-      // The code was right but no member uses this number/email.
+      // The code was right but no member uses this email.
       const noAccount = err instanceof ApiError && err.status === 404 && err.message === "User not found";
       setError(
         noAccount
@@ -192,7 +197,7 @@ export default function LoginPage() {
               )}
             </div>
 
-            <p className="auth-divider">or get a one-time code</p>
+            <p className="auth-divider">or get a one-time code by email</p>
 
             <form
               className="auth-form"
@@ -202,13 +207,15 @@ export default function LoginPage() {
                 void sendCode();
               }}
             >
-              <label htmlFor="login-id">Mobile number or email</label>
+              <label htmlFor="login-id">Email</label>
               <input
                 id="login-id"
                 ref={idRef}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="98765 43210 or you@example.com"
+                placeholder="you@example.com"
+                type="email"
+                inputMode="email"
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -216,7 +223,7 @@ export default function LoginPage() {
                 aria-invalid={error !== null && identifierProblem(identifier) !== null}
               />
               <p id="login-id-hint" className="auth-hint">
-                Indian numbers work with or without +91.
+                Use the email on your HealAll account. Joined with Google? Use the Google button.
               </p>
               <button type="submit" disabled={busy}>
                 {busy ? "Sending code…" : "Send code"}
@@ -226,10 +233,14 @@ export default function LoginPage() {
         ) : (
           <form className="auth-form" noValidate onSubmit={(e) => void signIn(e)}>
             <p className="auth-sent" role="status">
-              We sent a {sends > 1 ? "new " : ""}6-digit code to <strong>{identifier.trim()}</strong>.{" "}
+              If a HealAll account uses <strong>{identifier.trim()}</strong>, we&apos;ve sent it a{" "}
+              {sends > 1 ? "new " : ""}6-digit code. It can take a minute, so check spam too.{" "}
               <button type="button" className="auth-link" onClick={changeIdentifier} disabled={busy}>
                 Change
               </button>
+            </p>
+            <p className="auth-hint">
+              No account yet? You&apos;ll need an invite: <Link href="/signup">join HealAll</Link>.
             </p>
             <label htmlFor="login-code">6-digit code</label>
             <input
@@ -262,6 +273,8 @@ export default function LoginPage() {
         <p className="auth-footer">
           New here? HealAll is invite-only. <Link href="/signup">Join with an invite</Link>
         </p>
+
+        <SocialLinks />
       </div>
     </main>
   );

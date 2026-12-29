@@ -37,12 +37,15 @@ export interface SignupRequest {
   email: string;
   city: string;
   age_range: AgeRange;
-  invite_code: string;
+  /** Left out when sign-up is open and the person has no code. */
+  invite_code?: string;
+  /** From the bot check; only needed without a code. */
+  bot_check_token?: string;
   roles: Extract<UserRole, "help_seeker" | "helper">[];
 }
 
 export interface SignupResponse {
-  id: UUID;
+  id: UUID | null;
   name: string;
   verification_level: number;
   pending_verification: string[];
@@ -152,14 +155,31 @@ export interface PostResponse {
   city: string;
   address?: string | null;
   pincode?: string | null;
+  /** Housing society, for signed-in members only. Missing on an older API. */
+  society?: string | null;
+  for_someone_else?: boolean;
+  /** Who it's for. Sent to the author only. */
+  on_behalf_of?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   /** "area": no street address and the pin is rounded to about 1 km. */
   location_precision?: "exact" | "area";
   status: string;
   author: AuthorInfo;
+  /** The case behind this post, on a single post that has one. */
+  case?: PostCaseInfo | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface PostCaseInfo {
+  id: UUID;
+  /** People can ask to join right now. */
+  open: boolean;
+  /** Your own request to join. Only "active" is on the case. */
+  helper_status: "pending" | "active" | "declined" | "withdrawn" | null;
+  /** After a no: when you can ask again. Null once you can. */
+  ask_again_at: string | null;
 }
 
 export interface PostSummary {
@@ -170,9 +190,20 @@ export interface PostSummary {
   urgency: string;
   city: string;
   pincode?: string | null;
+  society?: string | null;
+  for_someone_else?: boolean;
   status: string;
   author: AuthorInfo;
   created_at: string;
+}
+
+export interface SocietyOption {
+  name: string;
+  count: number;
+}
+
+export interface SocietyListResponse {
+  items: SocietyOption[];
 }
 
 export interface FeedResponse {
@@ -182,6 +213,8 @@ export interface FeedResponse {
   total: number;
   has_next: boolean;
 }
+
+export type OnBehalfOf = "family" | "friend" | "child" | "other";
 
 export interface CreatePostPayload {
   title: string;
@@ -197,9 +230,13 @@ export interface CreatePostPayload {
   city: string;
   address: string;
   pincode: string;
+  society?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   contact_prefs?: Record<string, boolean>;
+  /** Null when asking for yourself. Otherwise the consent must be true. */
+  on_behalf_of?: OnBehalfOf | null;
+  on_behalf_consent?: boolean;
 }
 
 export interface UpdatePostPayload {
@@ -245,8 +282,18 @@ export interface CaseResponse {
   owner: CaseOwnerInfo | null;
   status: string;
   helper_count: number;
+  /** Whether you are an active helper here. Missing from an API older than this field. */
+  viewer_is_helper?: boolean;
+  /** You asked to join and the author hasn't answered yet. */
+  viewer_has_offered?: boolean;
+  /** After a no: when you can ask to join again. */
+  ask_again_at?: string | null;
+  /** Only for the author: how many people are waiting for an answer. */
+  waiting_count?: number;
   closure_requested_by: UUID | null;
   closure_requested_at: string | null;
+  /** Why someone asked to close, while it waits. Only for who decides and who asked. */
+  closure_request?: { remarks: string; resolution_type: string } | null;
   closed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -267,6 +314,13 @@ export interface CaseHelperResponse {
   status: string;
   offered_at: string;
   withdrawn_at: string | null;
+}
+
+/** Someone who wants to help, or is helping, as the author sees them. */
+export interface CaseHelperDetail {
+  member: { id: UUID; name: string; verification_level: number };
+  status: "pending" | "active";
+  offered_at: string;
 }
 
 export interface CaseNoteResponse {
@@ -310,6 +364,8 @@ export interface IncomingRequest {
   post_id: UUID | null;
   /** Title of the request it is about, while that request is live. */
   post_title: string | null;
+  /** They wrote that request: they want to talk about it, not to help with it. Missing on an older API. */
+  sent_by_author?: boolean;
   created_at: string;
 }
 
@@ -365,6 +421,8 @@ export interface VerificationQueueItem {
   category: string;
   urgency: string;
   city: string;
+  society?: string | null;
+  on_behalf_of?: string | null;
   author: AuthorInfo;
   submitted_at: string;
 }
@@ -477,8 +535,27 @@ export interface InviteCodeResponse {
   is_available: boolean;
 }
 
+export interface PublicSignupMode {
+  invite_required: boolean;
+  /** Cloudflare Turnstile site key, or null when no bot check is needed. */
+  bot_check_site_key?: string | null;
+}
+
+/** The "Who can join" switch, as admins see it. */
+export interface SignupModeResponse {
+  invite_required: boolean;
+  bot_check_on: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
+  joined_last_24h: number;
+  daily_limit: number;
+}
+
 export interface GoogleSignupRequest {
-  invite_code: string;
+  /** Left out when sign-up is open and the person has no code. */
+  invite_code?: string;
+  /** From the bot check; only needed without a code. */
+  bot_check_token?: string;
   id_token: string;
   nonce?: string;
   phone: string;
@@ -501,6 +578,8 @@ export type GoogleAuthResponse = TokenResponse;
 
 export interface FeedFilters {
   city: string;
+  /** Only ever set together with a city. */
+  society: string;
   category: string;
   urgency: string;
   search: string;
@@ -514,6 +593,30 @@ export interface AdminStatsResponse {
   open_cases: number;
   pending_verifications: number;
   pending_reports: number;
+}
+
+/** One month's totals; `month` is its first day ("2026-12-01"). */
+export interface MonthlyUsage {
+  month: string;
+  new_members: number;
+  total_members: number;
+  /** Null for months before active members were counted. */
+  active_members: number | null;
+  requests: number;
+  offers: number;
+  comments: number;
+  messages: number;
+  resolved: number;
+  code_emails: number;
+  code_emails_busiest_day: number;
+}
+
+/** Oldest month first; the last one is the current month, so it is partial. */
+export interface UsageAnalyticsResponse {
+  months: MonthlyUsage[];
+  active_counted_from: string | null;
+  database_bytes: number;
+  photo_bytes: number;
 }
 
 /** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */

@@ -1,11 +1,8 @@
 """Add identity_checks and identity_file_opens for ID verification.
 
-Revision ID: 014
-Revises: 012
-Create Date: 2026-12-27
-
-013 is taken by the open iPhone notifications pull request. Whichever of the
-two merges second must point down_revision at the other.
+Revision ID: 021
+Revises: 017
+Create Date: 2026-12-29
 """
 
 from __future__ import annotations
@@ -15,8 +12,8 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = "014"
-down_revision = "012"
+revision = "021"
+down_revision = "017"
 branch_labels = None
 depends_on = None
 

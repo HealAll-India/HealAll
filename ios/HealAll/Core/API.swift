@@ -17,6 +17,11 @@ enum API {
         return StoredSession(accessToken: answer.accessToken, refreshToken: refresh, user: answer.user)
     }
 
+    /// Whether joining needs an invite code right now.
+    static func signupMode() async throws -> SignupMode {
+        try await client.get("/v1/public/signup", signedIn: false)
+    }
+
     static func signUp(_ form: SignupRequest) async throws {
         let _: SignupResponse = try await client.post("/v1/auth/signup", body: form, signedIn: false)
     }
@@ -35,9 +40,11 @@ enum API {
 
     // MARK: Requests for help
 
-    static func feed(page: Int, category: String?, urgency: String?, search: String) async throws -> FeedPage {
+    static func feed(
+        page: Int, city: String?, society: String?, category: String?, urgency: String?, search: String
+    ) async throws -> FeedPage {
         try await client.get("/v1/feed", query: [
-            "page": String(page), "category": category, "urgency": urgency, "search": search,
+            "page": String(page), "city": city, "society": society, "category": category, "urgency": urgency, "search": search,
         ])
     }
 
@@ -70,6 +77,17 @@ enum API {
 
     static func submitPost(_ id: UUID) async throws -> PostDetail {
         try await client.post("/v1/posts/\(id.path)/submit")
+    }
+
+    /// Fails on a server from before societies, which is how the app knows to
+    /// leave out what that server would silently drop.
+    static func societies(in city: String?) async throws -> [SocietyList.Item] {
+        let list: SocietyList = try await client.get("/v1/feed/societies", query: city.map { ["city": $0] } ?? [:])
+        return list.items
+    }
+
+    static func removeSociety(_ id: UUID) async throws -> PostDetail {
+        try await client.delete("/v1/posts/\(id.path)/society")
     }
 
     static func deletePost(_ id: UUID) async throws { try await client.run("DELETE", "/v1/posts/\(id.path)") }
@@ -198,6 +216,21 @@ enum API {
 
     static func removeDevice(_ device: DeviceTokenRequest) async throws {
         try await client.run("DELETE", "/v1/push/ios-devices", body: device)
+    }
+
+    // MARK: Announcements
+
+    static func announcements(page: Int = 1, signedIn: Bool) async throws -> AnnouncementPage {
+        try await client.get("/v1/announcements", query: ["page": String(page)], signedIn: signedIn)
+    }
+
+    static func unreadAnnouncements() async throws -> Int {
+        let count: UnreadCount = try await client.get("/v1/announcements/unread")
+        return count.unread
+    }
+
+    static func sawAnnouncements(through: String) async throws {
+        try await client.run("POST", "/v1/announcements/seen", body: SeenThrough(through: through))
     }
 }
 

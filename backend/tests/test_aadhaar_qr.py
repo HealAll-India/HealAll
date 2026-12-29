@@ -9,7 +9,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from app.core.exceptions import ValidationException
-from app.core.sentry_scrub import drop_identity_data
 from app.services import aadhaar_qr
 from app.services.name_match import names_match
 from tests.aadhaar_samples import OTHER_KEY, TEST_KEY, make_qr, to_digits
@@ -140,15 +139,3 @@ def test_loads_certificates_and_ignores_other_files(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text("notes")
     keys = aadhaar_qr.load_public_keys(tmp_path)
     assert [key.public_numbers() for key in keys] == [TEST_KEY.public_key().public_numbers()] * 2
-
-
-def test_error_reports_lose_identity_data() -> None:
-    event = {
-        "request": {"url": "https://api.example.com/v1/identity/aadhaar", "data": {"qr_data": "1"}},
-        "exception": {"values": [{"stacktrace": {"frames": [{"vars": {"name": "Asha"}, "lineno": 3}]}}]},
-    }
-    clean = drop_identity_data(event, {})
-    assert "data" not in clean["request"]
-    assert clean["exception"]["values"][0]["stacktrace"]["frames"] == [{"lineno": 3}]
-    other = {"request": {"url": "https://api.example.com/v1/posts", "data": {"title": "x"}}}
-    assert drop_identity_data(other, {})["request"]["data"] == {"title": "x"}

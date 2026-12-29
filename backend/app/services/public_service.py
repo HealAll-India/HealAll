@@ -102,8 +102,9 @@ async def _compute_stats(db: AsyncSession) -> dict[str, object]:
         User.is_active.is_(True),
     )
     active_q = select(func.count(Case.id)).where(Case.status.in_(_ACTIVE_CASE_STATES))
+    # With resolved requests: closing the last one in a city doesn't take the city away.
     cities_q = select(func.count(func.distinct(Post.city))).where(
-        Post.status == PostStatus.ACTIVE.value,
+        Post.status.in_((PostStatus.ACTIVE.value, PostStatus.RESOLVED.value)),
         Post.deleted_at.is_(None),
     )
 

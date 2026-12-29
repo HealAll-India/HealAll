@@ -46,22 +46,16 @@ async def _create_authenticated_user(
     assert resp.status_code == 201, resp.text
     user_id = resp.json()["id"]
 
-    phone_otp, _ = await create_otp(db_session, phone, "signup")
-    await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": phone, "otp_code": phone_otp},
-    )
-
     email_otp, _ = await create_otp(db_session, email, "signup")
     await client.post(
         "/v1/auth/verify-otp",
         json={"phone_or_email": email, "otp_code": email_otp},
     )
 
-    login_otp, _ = await create_otp(db_session, phone, "login")
+    login_otp, _ = await create_otp(db_session, email, "login")
     resp = await client.post(
         "/v1/auth/token",
-        json={"phone_or_email": phone, "otp_code": login_otp},
+        json={"phone_or_email": email, "otp_code": login_otp},
     )
     assert resp.status_code == 200, resp.text
     token = resp.json()["access_token"]
@@ -507,6 +501,7 @@ async def test_incoming_requests_lists_pending_for_recipient_only(
     assert items[0]["from_member"]["id"] == user_id_a
     assert items[0]["from_member"]["name"] == "Sender User"
     assert items[0]["post_title"] == "Need emotional support"
+    assert items[0]["sent_by_author"] is False
 
     # The sender sees nothing in their own inbox.
     outbox = await client.get("/v1/messages/requests", headers=headers_a)

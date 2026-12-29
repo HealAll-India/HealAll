@@ -7,168 +7,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.case import Case, CaseStatus
-from app.models.invite import InviteCode
-from app.models.post import Post, PostStatus
-
-# ---------------------------------------------------------------------------
-# Shared auth helper
-# ---------------------------------------------------------------------------
-
-
-async def _create_authenticated_user(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: str,
-    *,
-    name: str,
-    phone: str,
-    email: str,
-) -> dict[str, str]:
-    """
-    Sign up a user, verify phone + email OTPs, then log in.
-    Returns headers dict {"Authorization": "Bearer <token>"}.
-    """
-    from app.services.auth_service import create_otp
-
-    signup_data = {
-        "name": name,
-        "phone": phone,
-        "email": email,
-        "city": "Mumbai",
-        "age_range": "18-24",
-        "invite_code": invite_code,
-        "roles": ["helper", "help_seeker"],
-    }
-    resp = await client.post("/v1/auth/signup", json=signup_data)
-    assert resp.status_code == 201, resp.text
-
-    phone_otp, _ = await create_otp(db_session, phone, "signup")
-    resp = await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": phone, "otp_code": phone_otp},
-    )
-    assert resp.status_code == 200, resp.text
-
-    email_otp, _ = await create_otp(db_session, email, "signup")
-    resp = await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": email, "otp_code": email_otp},
-    )
-    assert resp.status_code == 200, resp.text
-
-    login_otp, _ = await create_otp(db_session, phone, "login")
-    resp = await client.post(
-        "/v1/auth/token",
-        json={"phone_or_email": phone, "otp_code": login_otp},
-    )
-    assert resp.status_code == 200, resp.text
-    token = resp.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
-
-
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-async def invite_code(db_session: AsyncSession) -> InviteCode:
-    invite = InviteCode(
-        code="CASE-INVITE-001",
-        created_by=uuid4(),
-        max_uses=10,
-        use_count=0,
-        expires_at=datetime.now(UTC) + timedelta(days=30),
-        revoked=False,
-    )
-    db_session.add(invite)
-    await db_session.commit()
-    await db_session.refresh(invite)
-    return invite
-
-
-@pytest.fixture
-async def seeker_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Help Seeker",
-        phone="+919000000001",
-        email="seeker@example.com",
-    )
-
-
-@pytest.fixture
-async def helper_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Helper User",
-        phone="+919000000002",
-        email="helper@example.com",
-    )
-
-
-@pytest.fixture
-async def other_user_headers(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    invite_code: InviteCode,
-) -> dict[str, str]:
-    return await _create_authenticated_user(
-        client,
-        db_session,
-        invite_code.code,
-        name="Other User",
-        phone="+919000000003",
-        email="other@example.com",
-    )
-
-
-async def _seed_case(db_session: AsyncSession, author_id) -> tuple[Post, Case]:
-    """Create an active post and a linked case owned by author_id."""
-    post = Post(
-        author_id=author_id,
-        title="I need help with mental health support",
-        description="Detailed description of the request for help.",
-        category="emotional_support",
-        urgency="normal",
-        city="Mumbai",
-        status=PostStatus.ACTIVE.value,
-    )
-    db_session.add(post)
-    await db_session.flush()
-
-    case = Case(
-        post_id=post.id,
-        status=CaseStatus.ACTIVE.value,
-    )
-    db_session.add(case)
-    await db_session.commit()
-    await db_session.refresh(post)
-    await db_session.refresh(case)
-    return post, case
-
-
-async def _get_seeker_user_id(db_session: AsyncSession) -> object:
-    from sqlalchemy import select
-
-    from app.models.user import User as UserModel
-
-    result = await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000001"))
-    return result.scalar_one().id
-
+from app.models.case import CaseStatus
+from tests.integration.conftest import get_seeker_id, seed_case
 
 # ---------------------------------------------------------------------------
 # Tests
@@ -182,8 +22,8 @@ async def test_create_case_from_post(
     seeker_headers: dict[str, str],
 ):
     """A case seeded in the DB is visible and linked to its post."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    post, case = await seed_case(db_session, seeker_id)
 
     resp = await client.get(f"/v1/cases/{case.id}", headers=seeker_headers)
     assert resp.status_code == 200
@@ -200,8 +40,8 @@ async def test_list_my_cases(
     seeker_headers: dict[str, str],
 ):
     """GET /v1/cases returns only cases the current user is involved in."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
 
     resp = await client.get("/v1/cases", headers=seeker_headers)
     assert resp.status_code == 200
@@ -213,14 +53,37 @@ async def test_list_my_cases(
 
 
 @pytest.mark.asyncio
+async def test_the_whole_list_fits_in_one_answer(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+):
+    """The website asks for one longer list, as pages shift when a case gets activity."""
+    seeker_id = await get_seeker_id(db_session)
+    seeded = [(await seed_case(db_session, seeker_id))[1] for _ in range(3)]
+    older = seeded[0]
+    older.updated_at = datetime.now(UTC) + timedelta(minutes=1)
+    await db_session.commit()
+
+    resp = await client.get("/v1/cases?per_page=500", headers=seeker_headers)
+    assert resp.status_code == 200
+    ids = [item["id"] for item in resp.json()["items"]]
+    assert ids[0] == str(older.id)
+    assert sorted(ids) == sorted(str(case.id) for case in seeded)
+    assert resp.json()["has_next"] is False
+    assert (await client.get("/v1/cases?per_page=2", headers=seeker_headers)).json()["has_next"] is True
+    assert (await client.get("/v1/cases?per_page=501", headers=seeker_headers)).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_get_case_by_id(
     client: AsyncClient,
     db_session: AsyncSession,
     seeker_headers: dict[str, str],
 ):
     """GET /v1/cases/{id} returns full case detail for authorised user."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    post, case = await seed_case(db_session, seeker_id)
 
     resp = await client.get(f"/v1/cases/{case.id}", headers=seeker_headers)
     assert resp.status_code == 200
@@ -233,26 +96,51 @@ async def test_get_case_by_id(
 
 
 @pytest.mark.asyncio
-async def test_add_case_helper(
+async def test_viewer_is_helper_follows_the_viewer(
     client: AsyncClient,
     db_session: AsyncSession,
     seeker_headers: dict[str, str],
     helper_headers: dict[str, str],
 ):
-    """POST /v1/cases/{id}/helpers adds the current user as an active helper."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    """Only the member who is helping right now is told so, in the list and the detail."""
+    from sqlalchemy import select
 
-    resp = await client.post(f"/v1/cases/{case.id}/helpers", headers=helper_headers)
-    assert resp.status_code == 201
-    data = resp.json()
-    assert data["case_id"] == str(case.id)
-    assert data["status"] == "active"
+    from app.models.user import User as UserModel
 
-    # Helper count should now be 1
-    detail = await client.get(f"/v1/cases/{case.id}", headers=helper_headers)
-    assert detail.status_code == 200
-    assert detail.json()["helper_count"] == 1
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
+    url = f"/v1/cases/{case.id}"
+
+    async def seen_by(headers: dict[str, str]) -> tuple[bool, bool]:
+        detail = await client.get(url, headers=headers)
+        listing = await client.get("/v1/cases", headers=headers)
+        assert detail.status_code == listing.status_code == 200
+        row = next(item for item in listing.json()["items"] if item["id"] == str(case.id))
+        return detail.json()["viewer_is_helper"], row["viewer_is_helper"]
+
+    assert await seen_by(seeker_headers) == (False, False)
+
+    offered = await client.post(f"{url}/helpers", headers=helper_headers)
+    assert offered.status_code == 201
+    accepted = await client.post(f"{url}/helpers/{offered.json()['user_id']}/accept", headers=seeker_headers)
+    assert accepted.status_code == 200
+    assert await seen_by(helper_headers) == (True, True)
+    # Someone else helping doesn't make the author a helper.
+    assert await seen_by(seeker_headers) == (False, False)
+
+    # After leaving, an admin (who can still open the case) is no longer a helper.
+    result = await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000002"))
+    helper = result.scalar_one()
+    helper.roles = [*helper.roles, "admin"]
+    await db_session.commit()
+    await db_session.refresh(case)
+    before = case.updated_at
+    left = await client.delete(f"{url}/helpers/{helper.id}", headers=helper_headers)
+    assert left.status_code == 200
+    # The list sorts by this, so leaving brings the case up, as joining does.
+    await db_session.refresh(case)
+    assert case.updated_at > before
+    assert await seen_by(helper_headers) == (False, False)
 
 
 @pytest.mark.asyncio
@@ -262,8 +150,9 @@ async def test_add_case_note(
     seeker_headers: dict[str, str],
 ):
     """POST /v1/cases/{id}/notes adds a note for a case team member."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
+    before = case.updated_at
 
     payload = {
         "body": "First progress note for this case.",
@@ -278,6 +167,9 @@ async def test_add_case_note(
     assert data["hours_contributed"] == 1.5
     assert data["case_id"] == str(case.id)
     assert "author" in data
+    # The list sorts by this, so a new note brings the case up.
+    await db_session.refresh(case)
+    assert case.updated_at > before
 
 
 @pytest.mark.asyncio
@@ -287,8 +179,8 @@ async def test_list_case_notes(
     seeker_headers: dict[str, str],
 ):
     """GET /v1/cases/{id}/notes returns all notes for a team member."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
 
     # Add two notes
     for i in range(2):
@@ -312,8 +204,8 @@ async def test_update_case_status(
     seeker_headers: dict[str, str],
 ):
     """POST /v1/cases/{id}/close transitions status when requester is post author."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
 
     payload = {
         "resolution_type": "resolved",
@@ -330,6 +222,82 @@ async def test_update_case_status(
     # Confirm the case status updated
     detail = await client.get(f"/v1/cases/{case.id}", headers=seeker_headers)
     assert detail.json()["status"] == CaseStatus.CLOSURE_REQUESTED.value
+
+
+@pytest.mark.asyncio
+async def test_verifier_who_decided_twice_can_open_the_case(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    other_user_headers: dict[str, str],
+):
+    """Asking for more info and then approving leaves two decisions by the same verifier."""
+    from sqlalchemy import select
+
+    from app.models.user import User as UserModel
+    from app.models.verification import Verification, VerificationDecision
+
+    post, case = await seed_case(db_session, await get_seeker_id(db_session))
+    verifier = (await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000003"))).scalar_one()
+    verifier.roles = [*verifier.roles, "case_verifier"]
+    for decision in (VerificationDecision.NEEDS_INFO, VerificationDecision.VERIFIED):
+        db_session.add(
+            Verification(post_id=post.id, verifier_id=verifier.id, decision=decision.value, remarks="Called")
+        )
+    await db_session.commit()
+
+    for path in ("", "/notes"):
+        response = await client.get(f"/v1/cases/{case.id}{path}", headers=other_user_headers)
+        assert response.status_code == 200, response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["coordinator", "reopen", "join", "accept"])
+async def test_nothing_is_saved_when_the_reply_cannot_be_made(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    seeker_headers: dict[str, str],
+    helper_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+):
+    """An error has to mean that the change wasn't made. Otherwise trying again is refused, or done twice."""
+    from sqlalchemy import select
+
+    from app.api.v1 import cases as cases_api
+    from app.models.case import CaseHelper, CaseHelperStatus
+    from app.models.user import User as UserModel
+    from app.services import push_service
+
+    _post, case = await seed_case(db_session, await get_seeker_id(db_session))
+    helper = (await db_session.execute(select(UserModel).where(UserModel.phone == "+919000000002"))).scalar_one()
+    helper.roles = [*helper.roles, "admin"]
+    helper_id = helper.id
+    if change == "reopen":
+        case.status, case.owner_id = CaseStatus.CLOSED.value, helper_id
+    if change == "accept":
+        db_session.add(CaseHelper(case_id=case.id, user_id=helper_id, status=CaseHelperStatus.PENDING.value))
+    was, url = (case.status, case.owner_id), f"/v1/cases/{case.id}"
+    await db_session.commit()
+
+    async def fail(*_args: object) -> None:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(cases_api, "_load_user_map", fail)
+    monkeypatch.setattr(push_service, "recipients", fail)
+    with pytest.raises(RuntimeError):
+        if change == "coordinator":
+            await client.patch(url, json={"owner_id": str(helper_id)}, headers=helper_headers)
+        elif change == "accept":
+            await client.post(f"{url}/helpers/{helper_id}/accept", headers=seeker_headers)
+        else:
+            await client.post(f"{url}/{'reopen' if change == 'reopen' else 'helpers'}", headers=helper_headers)
+
+    await db_session.rollback()
+    await db_session.refresh(case)
+    assert (case.status, case.owner_id) == was
+    offer = await db_session.scalar(select(CaseHelper.status).where(CaseHelper.case_id == case.id))
+    assert offer == (CaseHelperStatus.PENDING.value if change == "accept" else None)
 
 
 @pytest.mark.asyncio
@@ -351,8 +319,8 @@ async def test_case_unauthorized(
     other_user_headers: dict[str, str],
 ):
     """A user with no involvement in a case cannot access it (403)."""
-    seeker_id = await _get_seeker_user_id(db_session)
-    _post, case = await _seed_case(db_session, seeker_id)
+    seeker_id = await get_seeker_id(db_session)
+    _post, case = await seed_case(db_session, seeker_id)
 
     resp = await client.get(f"/v1/cases/{case.id}", headers=other_user_headers)
     assert resp.status_code == 403
