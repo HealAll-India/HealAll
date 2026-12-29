@@ -6,7 +6,7 @@ import { ShieldCheck } from "lucide-react";
 const LEVELS: Record<number, { label: string; detail: string }> = {
   1: {
     label: "Verified",
-    detail: "Phone number and email were confirmed with one-time codes.",
+    detail: "Their email address was confirmed. We don't check phone numbers.",
   },
   2: {
     label: "ID verified",

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { MEMBERS_LIST_OPENS } from "@/lib/data/members";
+
 export const metadata = {
   title: "Privacy Policy · HealAll",
   description: "How HealAll collects, uses, and protects your personal information.",
@@ -32,7 +34,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Account details:</strong> Full name, phone number, email address, city, age range</li>
           <li><strong>Roles:</strong> Whether you are seeking help, offering help, or both</li>
           <li><strong>Invite code:</strong> Used to verify you were invited to join</li>
-          <li><strong>Profile information:</strong> Bio, skills, avatar image (optional)</li>
+          <li><strong>Profile information:</strong> Bio, skills, avatar image, and a tag you pick for yourself (all optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
           <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>
           <li><strong>Your society (optional):</strong> The housing society you add to a help request. Leave out the tower and flat</li>
@@ -92,6 +94,15 @@ export default function PrivacyPolicyPage() {
             see that a request is for someone else, but only you and our verifiers see who that is to you. People who
             aren&rsquo;t signed in see neither.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
+          </li>
+          <li>
+            <strong>Members list</strong>: from {MEMBERS_LIST_OPENS}, signed-in members can browse a list of HealAll
+            members. It shows your name, photo, city, skills, verified badge
+            and the tag you give yourself, if any. It never shows your phone number,
+            email address or age, or whether you have asked for help. You are on the list unless you hide yourself: on
+            your profile, under Privacy, turn off &ldquo;Show me in the members list&rdquo;. You leave the list within
+            a few minutes. If you hide your city in the same place, the list doesn&rsquo;t show it either. If you block
+            someone, neither of you sees the other on the list. People who aren&rsquo;t signed in can&rsquo;t see it.
           </li>
           <li>
             <strong>Service providers</strong>: we use third-party services to operate the platform:
