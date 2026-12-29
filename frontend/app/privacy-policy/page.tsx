@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>We keep your WhatsApp number and that ID on your account, so that WhatsApp can sign you in. If WhatsApp hides your number, we keep only the ID</li>
           <li>We don&rsquo;t keep the message, your WhatsApp profile name or your username</li>
-          <li>Other members can&rsquo;t see your WhatsApp number</li>
+          <li>Other members can&rsquo;t see your WhatsApp number, unless it is also your phone number here and you choose to show that on your profile</li>
           <li>You can stop this from your profile at any time. We then delete the number and the ID</li>
         </ul>
 
@@ -147,7 +147,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>Account data is retained while your account is active</li>
           <li>OTP codes expire within 10 minutes and are deleted after use</li>
-          <li>Codes for WhatsApp work for 10 minutes and once. The record of who sent one is kept for a short time, usually about an hour, and then deleted. Your number stays on your account only if you let WhatsApp sign you in</li>
+          <li>Codes for WhatsApp work once, for 10 minutes. The record of who sent one is deleted when anyone next signs in to HealAll, once it is an hour old. Your number stays on your account only if you let WhatsApp sign you in</li>
           <li>When you delete your account in the app, your account and its data are deleted immediately, and your uploaded photos within 30 days</li>
           <li>If you ask us to delete your account by email, we do it within 30 days</li>
           <li>Encrypted backups expire within 30 days; we keep data longer only where Indian law requires it</li>
