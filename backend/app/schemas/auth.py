@@ -39,6 +39,20 @@ def normalize_phone_or_email(value: str) -> str:
 
 PhoneOrEmail = Annotated[str, AfterValidator(normalize_phone_or_email)]
 
+EMAIL_ONLY_MESSAGE = "Codes are sent by email only. Use the email on your HealAll account, or sign in with Google."
+
+
+def _email_only(value: str) -> str:
+    """Sign-in codes go by email only; HealAll doesn't send codes by text message."""
+    if "@" not in value:
+        raise ValueError(EMAIL_ONLY_MESSAGE)
+    return value
+
+
+# Where a sign-in code goes. The field keeps its old name so apps already out
+# there still send it, but only an email address is accepted.
+CodeAddress = Annotated[PhoneOrEmail, AfterValidator(_email_only)]
+
 
 def _blank_to_none(value: object) -> object:
     """An empty invite box means no code."""
@@ -94,7 +108,7 @@ class SignupResponse(BaseModel):
 class VerifyOTPRequest(BaseModel):
     """OTP verification request."""
 
-    phone_or_email: PhoneOrEmail
+    phone_or_email: CodeAddress
     otp_code: str = Field(..., min_length=6, max_length=6)
 
 
@@ -119,7 +133,7 @@ class VerifyOTPResponse(BaseModel):
 class ResendOTPRequest(BaseModel):
     """Resend OTP request."""
 
-    phone_or_email: PhoneOrEmail
+    phone_or_email: CodeAddress
 
 
 class ResendOTPResponse(BaseModel):
@@ -131,7 +145,7 @@ class ResendOTPResponse(BaseModel):
 class LoginRequest(BaseModel):
     """Login request."""
 
-    phone_or_email: PhoneOrEmail
+    phone_or_email: CodeAddress
     otp_code: str = Field(..., min_length=6, max_length=6)
 
 

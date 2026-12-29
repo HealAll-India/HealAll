@@ -8,6 +8,7 @@ enum Route: Hashable {
     case myRequests
     case cases
     case helpCase(UUID)
+    case announcements
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -17,6 +18,7 @@ enum Route: Hashable {
         case .myRequests: MyRequestsView()
         case .cases: CasesView()
         case .helpCase(let id): CaseView(id: id)
+        case .announcements: AnnouncementsView()
         }
     }
 }
@@ -78,6 +80,7 @@ final class Router {
         case ("messages", 1, _): return .tab(.messages)
         case ("profile", 1, _): return .tab(.me)
         case ("cases", 1, _): return .screen(.me, .cases)
+        case ("announcements", 1, _): return .screen(.feed, .announcements)
         case ("posts", 2, _) where parts[1] == "new": return .ask
         case ("posts", 2, let id?): return .screen(.feed, .post(id))
         case ("messages", 2, let id?): return .screen(.messages, .conversation(id))

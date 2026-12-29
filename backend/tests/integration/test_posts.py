@@ -52,19 +52,14 @@ async def _signup_and_login(
     resp = await client.post("/v1/auth/signup", json=signup_data)
     assert resp.status_code == 201, f"Signup failed: {resp.text}"
 
-    # Verify phone
-    phone_otp, _ = await create_otp(db, phone, "signup")
-    resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": phone, "otp_code": phone_otp})
-    assert resp.status_code == 200
-
     # Verify email
     email_otp, _ = await create_otp(db, email, "signup")
     resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": email, "otp_code": email_otp})
     assert resp.status_code == 200
 
     # Login
-    login_otp, _ = await create_otp(db, phone, "login")
-    resp = await client.post("/v1/auth/token", json={"phone_or_email": phone, "otp_code": login_otp})
+    login_otp, _ = await create_otp(db, email, "login")
+    resp = await client.post("/v1/auth/token", json={"phone_or_email": email, "otp_code": login_otp})
     assert resp.status_code == 200, f"Login failed: {resp.text}"
     return resp.json()["access_token"]
 

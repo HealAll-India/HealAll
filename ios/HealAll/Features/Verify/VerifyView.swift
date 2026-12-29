@@ -72,7 +72,10 @@ struct VerifyView: View {
             }
             Text(item.title).font(.headline)
             Text(item.description).font(.subheadline)
-            Label(item.city, systemImage: "mappin.and.ellipse").font(.footnote).foregroundStyle(Theme.muted)
+            Label(Format.place(society: item.society, city: item.city), systemImage: "mappin.and.ellipse")
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+            if item.forSomeoneElse == true { ForSomeoneElse() }
             HStack {
                 NavigationLink(value: Route.member(item.author.id)) {
                     HStack {
