@@ -1,5 +1,5 @@
-# Scratch branch only, never merged: what a page left open does after a new
-# version is deployed. Made-up data, a stand-in API, no secrets.
+# Scratch branch only, never merged: a page left open must load a newly
+# deployed version. Made-up data, a stand-in API, no secrets.
 name: stale-e2e
 on:
   push:
@@ -16,13 +16,15 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - name: Build the version before Share and the one with it
+      - name: Build this version, and a later one whose button says Share it
         run: |
-          git worktree add -q /tmp/old 293c519 && git worktree add -q /tmp/new c2c84ce
-          for v in old new; do (cd /tmp/$v/frontend && npm ci --silent && npx next build > /tmp/$v.log 2>&1 || (tail -30 /tmp/$v.log; exit 1)) & done; wait
-          ls -d /tmp/old/frontend/.next/BUILD_ID /tmp/new/frontend/.next/BUILD_ID
+          (cd frontend && npm ci --silent)
+          cp -r frontend /tmp/old; cp -r frontend /tmp/new
+          sed -i 's|aria-hidden="true" /> Share$|aria-hidden="true" /> Share it|' /tmp/new/components/announcements/share-announcement.tsx
+          grep -q "Share it" /tmp/new/components/announcements/share-announcement.tsx
+          for v in old new; do (cd /tmp/$v && VERCEL_GIT_COMMIT_SHA=$v npx next build > /tmp/$v.log 2>&1 || (tail -30 /tmp/$v.log; exit 1)) & done; wait
+          cat /tmp/old/.next/server/app/version.body /tmp/new/.next/server/app/version.body
       - run: npm init -y > /dev/null && npm i --silent playwright-core && node stale.mjs
         working-directory: e2e

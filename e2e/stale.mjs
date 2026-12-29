@@ -3,47 +3,50 @@ import { spawn } from "node:child_process";
 const SITE = "http://localhost:3000";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 spawn("node", ["api.mjs"], { stdio: "ignore" }).unref();
-let site;
+let site, failed = 0;
 async function deploy(v) {
   if (site) { process.kill(-site.pid); await wait(800); }
-  site = spawn("npx", ["next", "start", "-p", "3000"], { cwd: `/tmp/${v}/frontend`, detached: true, stdio: "ignore" });
-  for (let i = 0; i < 60; i += 1) { try { if ((await fetch(SITE)).ok) return; } catch {} await wait(300); }
+  site = spawn("npx", ["next", "start", "-p", "3000"], { cwd: `/tmp/${v}`, detached: true, stdio: "ignore" });
+  for (let i = 0; i < 60; i += 1) { try { if ((await (await fetch(`${SITE}/version`)).text()) === v) return; } catch {} await wait(300); }
   throw new Error("no site");
 }
 const browser = await chromium.launch({ channel: "chrome" });
-async function phone(serviceWorkers = "allow") {
+async function phone(path, serviceWorkers) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   page.loads = 0; page.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) page.loads += 1; });
+  page.on("pageerror", (e) => check("page error " + e.message, true, false));
+  await page.goto(SITE + path); await wait(1200);
   return page;
 }
-const shares = async (page) => { await page.getByRole("article").first().waitFor(); await wait(700); return page.getByRole("button", { name: "Share" }).count(); };
-const say = (what, n, page) => console.log(`RESULT ${what}: ${n ? "NEW version (Share shows)" : "OLD version (no Share)"}, page loads ${page.loads}`);
+const comeBack = async (page, ms = 1800) => { await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await wait(ms); };
+const isNew = async (page) => { await page.getByRole("article").first().waitFor(); await wait(500); return (await page.getByRole("button", { name: "Share it" }).count()) > 0; };
+function check(what, got, want) { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) failed += 1; console.log(`RESULT ${ok ? "PASS" : "FAIL"} ${what}: ${JSON.stringify(got)}${ok ? "" : `, wanted ${JSON.stringify(want)}`}`); }
 const news = (page) => page.getByRole("link", { name: /^Announcements/ }).first();
 
 for (const workers of ["allow", "block"]) {
   console.log(`RESULT --- service worker ${workers}`);
-  // 1. The page is left open while a new version goes live, then the phone comes back to it.
   await deploy("old");
-  const a = await phone(workers);
-  await a.goto(`${SITE}/announcements`); say("1 before the deploy", await shares(a), a); await wait(1500);
-  const b = await phone(workers); await b.goto(`${SITE}/community`); await b.getByRole("contentinfo").waitFor(); await wait(1500);
-  const c = await phone(workers); await c.goto(`${SITE}/announcements`); await shares(c); await c.goto(`${SITE}/changelog`); await wait(1500);
+  const [a, b, c, d, e, f] = await Promise.all(["/announcements", "/community", "/announcements", "/announcements", "/login", "/announcements"].map((p) => phone(p, workers)));
+  check("before the deploy it is the old version, loaded once", [await isNew(a), a.loads], [false, 1]);
+  await comeBack(a); check("coming back with nothing new doesn't reload", a.loads, 1);
+  await c.goto(`${SITE}/changelog`); await wait(1000);
+  await d.getByRole("button", { name: "Share" }).first().click(); await d.getByRole("group", { name: "Share this announcement" }).waitFor();
+  const box = e.locator("main input:visible").first(); await box.fill("someone@example.com");
+
   await deploy("new");
-  await a.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
-  await wait(2500);
-  say("1 same page, app brought back to the front", await shares(a), a);
-  await a.getByRole("link", { name: "Changelog", exact: true }).click(); await a.waitForURL("**/changelog"); await wait(700);
-  console.log(`RESULT 1b tapped Changelog: loads ${a.loads}, lists Share: ${await a.getByText("Share an announcement").count()}`);
-  await news(a).click(); await a.waitForURL("**/announcements");
-  say("1c then tapped Announcements", await shares(a), a);
-  // 2. Another page was open; one tap goes to Announcements.
-  await news(b).click(); await b.waitForURL("**/announcements");
-  say("2 another page open, tapped Announcements", await shares(b), b);
-  // 3. Back, and by the same rule a tab that Chrome brings back: may use the saved page without asking.
-  await c.goBack(); say("3 went back to a saved page", await shares(c), c);
-  await c.reload(); say("3b reloaded", await shares(c), c);
-  for (const p of [a, b, c]) await p.context().close();
+  await comeBack(a); check("1 page left open, came back: new", [await isNew(a), a.loads], [true, 2]);
+  await comeBack(a); await comeBack(a); check("1b coming back again doesn't reload", a.loads, 2);
+  await comeBack(b); await news(b).click(); await b.waitForURL("**/announcements"); check("2 another page open, came back, tapped Announcements: new", await isNew(b), true);
+  await c.goBack(); await wait(1800); check("3 went back to a saved page: new", await isNew(c), true);
+  await comeBack(d); check("4 share choices open: left alone", [await isNew(d), d.loads, await d.getByRole("group", { name: "Share this announcement" }).count()], [false, 1, 1]);
+  await d.getByRole("button", { name: "Share" }).first().click(); await comeBack(d); check("4b choices closed, came back: new", [await isNew(d), d.loads], [true, 2]);
+  await comeBack(e); check("5 words typed on the sign-in page: kept", [await box.inputValue(), e.loads], ["someone@example.com", 1]);
+  await f.route("**/version", (r) => r.fulfill({ body: "never-matches" }));
+  for (let i = 0; i < 6; i += 1) await comeBack(f, 900);
+  check("6 a version that never matches: one reload, no loop", f.loads, 2);
+  for (const p of [a, b, c, d, e, f]) await p.context().close();
 }
-await browser.close(); process.kill(-site.pid); process.exit(0);
+console.log(`RESULT ${failed} failed`);
+await browser.close(); process.kill(-site.pid); process.exit(failed ? 1 : 0);
