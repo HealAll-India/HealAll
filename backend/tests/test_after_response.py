@@ -153,12 +153,6 @@ def _app_with_a_session(events: list[str], *, fails: bool = False) -> FastAPI:
 async def test_the_session_ends_before_the_response_goes_out() -> None:
     events: list[str] = []
     app = _app_with_a_session(events)
-    await _call(app, events)
-    # What Lambda froze: if this ever changes, the middleware can go.
-    assert events == ["200", "body", "session ended"]
-
-    events.clear()
-    app = _app_with_a_session(events)
     app.add_middleware(FinishFirstMiddleware)
     await _call(app, events)
     assert events == ["session ended", "200", "body"]

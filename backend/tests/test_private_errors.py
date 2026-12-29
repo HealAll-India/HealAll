@@ -1,6 +1,8 @@
 """What a member wrote, and how to reach them, must not end up in the logs or in Sentry."""
 
 import logging
+import smtplib
+import sys
 import traceback
 from collections.abc import Iterator
 
@@ -139,6 +141,46 @@ async def test_a_message_that_could_not_be_sent_is_not_logged_or_called_sent(
     assert provider.__name__ in caplog.text
     for private in (PHONE, EMAIL, CODE):
         assert private not in caplog.text
+
+
+@pytest.mark.parametrize("provider", [notify.MSG91Provider, notify.WhatsAppProvider, notify.ResendProvider])
+async def test_a_sent_message_is_logged_without_its_recipient(
+    provider: type[notify.NotificationProvider], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def accept(*_: object) -> httpx.Response:
+        return httpx.Response(200, text="{}")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", accept)
+    caplog.set_level(logging.INFO)
+
+    if provider is notify.ResendProvider:
+        sent = await provider().send_email(EMAIL, "Your code", CODE)
+    else:
+        sent = await provider().send_sms(PHONE, CODE)
+
+    assert sent is True
+    assert "sent" in caplog.text
+    for private in (PHONE.lstrip("+"), EMAIL, CODE):
+        assert private not in caplog.text
+
+
+@pytest.mark.parametrize("refused", [True, False])
+async def test_mail_over_smtp_is_logged_without_its_recipient(
+    refused: bool, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def send(_self: notify.SMTPProvider, to: str, _subject: str, _body: str) -> bool:
+        if refused:
+            raise smtplib.SMTPRecipientsRefused({to: (550, b"No such user")})
+        return True
+
+    monkeypatch.setitem(sys.modules, "aiosmtplib", None)  # as in production: not installed
+    monkeypatch.setattr(notify.SMTPProvider, "_send_sync", send)
+    caplog.set_level(logging.INFO)
+
+    assert await notify.SMTPProvider().send_email(EMAIL, "Your code", CODE) is not refused
+
+    assert ("SMTPRecipientsRefused" if refused else "sent") in caplog.text
+    assert EMAIL not in caplog.text
 
 
 def test_the_access_log_leaves_out_searches(caplog: pytest.LogCaptureFixture) -> None:

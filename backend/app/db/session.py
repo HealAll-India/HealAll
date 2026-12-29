@@ -43,13 +43,21 @@ def _drop_detail(context: ExceptionContext) -> None:
     """Remove PostgreSQL's DETAIL, which quotes the row or key that failed.
 
     The driver's error and SQLAlchemy's copy of it each have one. Tracebacks
-    print the first and Sentry sends the second.
+    print the first and Sentry sends the second. SQLAlchemy 2.0 also puts it
+    in the messages of its copy and of the error it raises.
     """
     error: BaseException | None = context.original_exception
     while error is not None:
         if getattr(error, "detail", None):
             error.detail = None  # type: ignore[attr-defined]
+        _cut_detail(error)
         error = error.__cause__
+    if context.sqlalchemy_exception is not None:
+        _cut_detail(context.sqlalchemy_exception)
+
+
+def _cut_detail(error: BaseException) -> None:
+    error.args = tuple(arg.partition("\nDETAIL:")[0] if isinstance(arg, str) else arg for arg in error.args)
 
 
 engine = create_engine(_db_url, _connect_args)
