@@ -14,8 +14,11 @@ import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
 import { BotCheck } from "@/components/auth/bot-check";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
+import { WhatsAppButton } from "@/components/auth/whatsapp-button";
+import { WhatsAppProvenNote } from "@/components/auth/whatsapp-proven-note";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
+import { useProvenWhatsApp } from "@/lib/hooks/use-proven-whatsapp";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import type { AgeRange, UserRole } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
@@ -62,7 +65,10 @@ export default function SignupPage() {
   const [googleData, setGoogleData]   = useState<GoogleData | null>(null);
 
   // Phone-step fields
-  const [phone, setPhone]       = useState("");
+  const [typedPhone, setPhone]  = useState("");
+  // Confirmed by WhatsApp a moment ago, so it isn't typed again. Sign-up takes Indian numbers.
+  const provenPhone = toIndianMobile(useProvenWhatsApp() ?? "");
+  const phone = provenPhone ?? typedPhone;
   const [city, setCity]         = useState("");
   const [ageRange, setAgeRange] = useState<AgeRange>("25-34");
   const [roles, setRoles]       = useState<Extract<UserRole, "help_seeker" | "helper">[]>(["help_seeker"]);
@@ -170,6 +176,8 @@ export default function SignupPage() {
               India&apos;s {inviteRequired ? "invite-only " : ""}mutual-aid community, for people 18 and over.
             </p>
 
+            <WhatsAppProvenNote joining />
+
             <div className="auth-form">
               <label htmlFor="signup-invite">{inviteRequired ? "Invite code" : "Invite code (optional)"}</label>
               <input
@@ -207,6 +215,7 @@ export default function SignupPage() {
             </div>
 
             <p className="auth-divider">or</p>
+            <WhatsAppButton />
             <Link href="/signup/otp" className="btn-ghost btn-block">Sign up with email and a one-time code</Link>
           </>
         )}
@@ -224,13 +233,14 @@ export default function SignupPage() {
                 Mobile number
                 <input
                   value={phone}
+                  readOnly={provenPhone !== null}
                   onChange={e => setPhone(e.target.value)}
                   placeholder="98765 43210"
                   inputMode="tel"
                   autoComplete="tel-national"
                   required
                 />
-                <span className="auth-hint">{PHONE_HINT}</span>
+                <span className="auth-hint">{provenPhone ? "Confirmed by WhatsApp." : PHONE_HINT}</span>
               </label>
               <IndiaLocationPicker value={city} onChange={setCity} required />
 

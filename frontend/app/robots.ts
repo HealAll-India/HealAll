@@ -24,6 +24,7 @@ export default function robots(): MetadataRoute.Robots {
           "/verify",
           "/verify-otp",
           "/signup/otp",
+          "/whatsapp",
           "/feed"
         ]
       }

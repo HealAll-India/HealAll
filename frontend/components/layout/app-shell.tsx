@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
 import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
@@ -13,6 +14,7 @@ import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { unsubscribeThisDevice } from "@/lib/push/web-push";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { useWhatsAppStore } from "@/lib/stores/whatsapp-store";
 
 import { AccountMenu } from "./account-menu";
 import { AnnouncementsButton } from "./announcements-button";
@@ -63,6 +65,8 @@ export function AppShell({ children }: Props) {
       try { await logout(accessToken); } catch { /* ignore */ }
     }
     clearSession();
+    // A number confirmed for this member must not be offered to the next one.
+    useWhatsAppStore.setState({ message: null, proven: null });
     router.push("/login");
   }
 
@@ -124,6 +128,7 @@ export function AppShell({ children }: Props) {
       </header>
 
       <div id="main-content" tabIndex={-1} className={showTabBar ? "app-body app-body--tabbar" : "app-body"}>
+        <WhatsAppLinkPrompt />
         {children}
         <footer className="app-footer">
           <div className="app-footer__inner">

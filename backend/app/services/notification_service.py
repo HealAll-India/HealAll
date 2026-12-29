@@ -473,3 +473,19 @@ async def send_welcome_email(email: str, name: str) -> bool:
 
     subject, html_body = build_welcome_email(name)
     return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_sign_in_email(email: str, name: str, device: str, not_me_url: str) -> bool:
+    """Tell a member that WhatsApp signed in a browser we hadn't seen."""
+    from app.services.email_templates import whatsapp_sign_in_email
+
+    subject, html_body = whatsapp_sign_in_email(name, device, not_me_url)
+    return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_linked_email(email: str, name: str, not_me_url: str) -> bool:
+    """Tell a member that a WhatsApp can now sign in to their account."""
+    from app.services.email_templates import whatsapp_linked_email
+
+    subject, html_body = whatsapp_linked_email(name, not_me_url)
+    return await _provider.send_email(email, subject, html_body)

@@ -90,6 +90,17 @@ class Settings(BaseSettings):
     WHATSAPP_PHONE_NUMBER_ID: str | None = None
     WHATSAPP_OTP_TEMPLATE_NAME: str | None = None
 
+    # Sign-in by WhatsApp: people message us, and Meta's webhook tells us who
+    # they are. We send nothing, so there is no access token here. Off until the
+    # switch is on AND all four are set. WHATSAPP_PHONE_NUMBER_ID above is Meta's
+    # id for our number; WHATSAPP_NUMBER is the number itself, with country code.
+    WHATSAPP_SIGN_IN_ENABLED: bool = False
+    WHATSAPP_NUMBER: str | None = None
+    # Meta signs every webhook call with the app secret.
+    WHATSAPP_APP_SECRET: str | None = None
+    # Any random string; typed into Meta's webhook form so it can check the address.
+    WHATSAPP_VERIFY_TOKEN: str | None = None
+
     # Aadhaar
     AADHAAR_PROVIDER: str = "stub"
     AADHAAR_API_KEY: str = ""
@@ -168,6 +179,23 @@ class Settings(BaseSettings):
     def push_enabled(self) -> bool:
         """True only when both VAPID keys are configured."""
         return bool(self.VAPID_PUBLIC_KEY and self.VAPID_PRIVATE_KEY)
+
+    @property
+    def whatsapp_sign_in_active(self) -> bool:
+        """True only when the switch is on and every Meta setting is there."""
+        return self.WHATSAPP_SIGN_IN_ENABLED and all(
+            (
+                self.whatsapp_number_digits,
+                self.WHATSAPP_PHONE_NUMBER_ID,
+                self.WHATSAPP_APP_SECRET,
+                self.WHATSAPP_VERIFY_TOKEN,
+            )
+        )
+
+    @property
+    def whatsapp_number_digits(self) -> str:
+        """Our WhatsApp number the way wa.me links want it: country code first, digits only."""
+        return re.sub(r"\D", "", self.WHATSAPP_NUMBER or "")
 
     @property
     def allowed_origins(self) -> list[str]:

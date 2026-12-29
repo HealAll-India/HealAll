@@ -42,6 +42,14 @@ Fixtures live in `backend/tests/conftest.py`.
 - Flag off or no key → `GET /v1/moderation/triage/config` returns `enabled: false` and the UI renders nothing. Report list sorts crisis/AI-urgent first only while enabled.
 - Tests stub `triage_llm._post_chat`; never hit a real provider in tests.
 
+**WhatsApp sign-in: people message us, we send nothing.** `services/whatsapp_service.py` + `whatsapp_message.py`, routes in `api/v1/whatsapp_auth.py`, table `whatsapp_checks`, columns `users.whatsapp_*` (migration 019). Rules:
+- `users.phone_verified` was set on every account without a check. It proves nothing; never sign anyone in by it or by `users.phone`.
+- Only `whatsapp_service.link` ties a WhatsApp to an account, and it needs a session (emailed code, Google) as well as the message. Never link at sign-up: the email typed there isn't proven yet.
+- The message must arrive word for word, so a scammer can't remove its warning. Changing the wording in `whatsapp_message.py` breaks messages already on their way.
+- Meta's person id wins over the number: same number, different id means the number has a new owner.
+- Team accounts can't use it. Never log numbers, codes or message text.
+- Tests sign Meta's calls with a made-up secret; never call Meta in tests.
+
 **Security guards — don't remove.** See `docs/CODE_REVIEW.md` for the full list. Key files: `api/v1/posts.py` (visibility check, soft-delete guard), `services/report_service.py` (self-report guard), `services/moderation_service.py` (role-hierarchy check), `services/case_service.py` (closure state guard). Touch these files → verify guards intact.
 
 ---
@@ -145,6 +153,7 @@ Set in `infra/aws/api/.env.prod` (gitignored; template `.env.example`); `infra/a
 | `GROQ_MODEL` | optional, default `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` | optional, aistudio.google.com key (fallback provider via OpenAI-compatible endpoint) |
 | `GEMINI_MODEL` | optional, default `gemini-3.5-flash-lite` |
+| `WHATSAPP_SIGN_IN_ENABLED`, `WHATSAPP_NUMBER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | sign-in by WhatsApp; off until all five are set, in the app secret. See `infra/aws/api/.env.example` |
 | `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | web push key pair; push is off until both are set. CI deploy reads repo variable `VAPID_PUBLIC_KEY` and secret `VAPID_PRIVATE_KEY` |
 
 GitHub repo Variables (Settings → Secrets and variables → Actions → Variables):
