@@ -58,6 +58,8 @@ async def get_verification_queue(
                 category=post.category,
                 urgency=post.urgency,
                 city=post.city,
+                society=post.society,
+                on_behalf_of=post.on_behalf_of,
                 author=AuthorInfo(
                     id=author.id,
                     name=author.name,

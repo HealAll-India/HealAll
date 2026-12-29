@@ -430,3 +430,15 @@ describe("API client session renewal", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
+
+describe("API client field errors", () => {
+  it("shows our own rules as written, and names the field for the rest", async () => {
+    const refuse = (field: string, message: string) => () =>
+      json(422, { error: { code: "VALIDATION_ERROR", message: "Request validation failed", details: [{ field, message }] } });
+    vi.stubGlobal("fetch", refuse("body.society", "Value error, Add only the society's name."));
+    await expect(apiGet("/v1/feed")).rejects.toThrow(/^Add only the society's name\.$/);
+    vi.stubGlobal("fetch", refuse("body.pincode", "String should match pattern"));
+    await expect(apiGet("/v1/feed")).rejects.toThrow("body.pincode: String should match pattern");
+    vi.unstubAllGlobals();
+  });
+});
