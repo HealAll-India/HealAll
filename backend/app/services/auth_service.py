@@ -28,7 +28,7 @@ from app.core.security import (
 from app.models.user import OTPAttempt, RefreshToken, User
 from app.models.whatsapp import WhatsAppCheck
 from app.schemas.auth import SignupRequest
-from app.services import usage_service
+from app.services import account_status, usage_service
 
 settings = get_settings()
 
@@ -252,6 +252,8 @@ async def get_user_by_phone_or_email(db: AsyncSession, phone_or_email: str) -> U
 
 async def create_tokens(db: AsyncSession, user: User) -> tuple[str, str]:
     """Create access and refresh tokens for a new sign-in session."""
+    if account_status.lift_finished_suspension(user):
+        await db.flush()
     if not user.is_active:
         # Same rule as get_current_user: a suspended account gets no session.
         raise UnauthenticatedException("This account is suspended.")
@@ -308,6 +310,8 @@ async def get_active_user(db: AsyncSession, user_id: UUID) -> User:
     """Load a member whose session may continue (same checks as get_current_user)."""
     result = await db.execute(select(User).where(User.id == user_id, User.deleted_at.is_(None)))
     user = result.scalar_one_or_none()
+    if user and account_status.lift_finished_suspension(user):
+        await db.flush()
     if not user or not user.is_active:
         raise UnauthenticatedException("Your session has ended. Please sign in again.")
     return user
