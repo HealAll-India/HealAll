@@ -181,6 +181,7 @@ jobs:
               tests/integration/test_address_access.py
               tests/integration/test_id_before_address.py
               tests/integration/test_messages.py
+              tests/integration/test_batch.py
               tests/integration/test_one_chat.py
               tests/integration/test_conversation_views.py
               tests/integration/test_schema_drift.py

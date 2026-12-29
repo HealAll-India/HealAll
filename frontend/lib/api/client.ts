@@ -1,3 +1,4 @@
+import { bundledRead } from "@/lib/api/bundle";
 import type { ApiErrorEnvelope, TokenResponse } from "@/lib/types/api";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -185,20 +186,20 @@ function sessionChanged() {
 }
 
 /**
- * Where to send a request. A signed-in read goes through this site
- * (`/api/v1/...`, see next.config.ts): the API's own address takes visitors in
- * India through Europe on some networks, and from another host the browser
- * asks permission before every new address, a second trip. Everything else
- * goes straight to the API, sign-in above all: its cookie belongs to that
- * host, and its rate limits count each visitor's own address.
+ * Whether a request goes through this site (`/api/v1/...`, see next.config.ts),
+ * bundled with others of the same moment. Signed-in reads do: the API's own
+ * address takes visitors in India through Europe on some networks, and from
+ * another host the browser asks permission before every new address, a second
+ * trip. Everything else goes straight to the API, sign-in above all: its
+ * cookie belongs to that host, and its rate limits count each visitor's own
+ * address.
  */
-function baseFor(method: string, path: string, token: string | undefined): string {
-  const throughSite = method === "GET" && Boolean(token) && !path.startsWith("/v1/auth/") && typeof window !== "undefined";
-  return throughSite ? `${window.location.origin}/api` : API_BASE_URL;
+function goesThroughSite(method: string, path: string, token: string | undefined): token is string {
+  return method === "GET" && Boolean(token) && !path.startsWith("/v1/auth/") && typeof window !== "undefined";
 }
 
-function buildUrl(path: string, query?: RequestOptions["query"], base = API_BASE_URL) {
-  const url = new URL(`${base}${path}`);
+function buildUrl(path: string, query?: RequestOptions["query"]) {
+  const url = new URL(`${API_BASE_URL}${path}`);
   if (!query) {
     return url.toString();
   }
@@ -257,12 +258,15 @@ async function request<T>(
   if (renewed && token && authStore && !holdsSession(authStore, token)) throw sessionChanged();
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, options.query, baseFor(method, path, token)), {
-      method,
-      headers,
-      credentials: "include",
-      body: options.data !== undefined ? JSON.stringify(options.data) : undefined
-    });
+    const url = buildUrl(path, options.query);
+    response = goesThroughSite(method, path, token)
+      ? await bundledRead(url.slice(API_BASE_URL.length), token)
+      : await fetch(url, {
+          method,
+          headers,
+          credentials: "include",
+          body: options.data !== undefined ? JSON.stringify(options.data) : undefined
+        });
   } catch {
     throw new ApiError(UNREACHABLE_MESSAGE, 0, "NETWORK_ERROR");
   }
