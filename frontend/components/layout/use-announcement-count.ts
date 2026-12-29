@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { countUnreadAnnouncements } from "@/lib/api/announcements";
 
-/** The announcements page dispatches this once the member has seen them. */
+/** Dispatched once the reader has seen the announcements: the page opened, or the notice was dismissed. */
 export const ANNOUNCEMENTS_SEEN = "healall:announcements-seen";
 
 /**
