@@ -16,7 +16,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.constants import UserRole
 from app.core.exceptions import ForbiddenException
-from app.models.case import Case, CaseStatus
+from app.models.case import Case, CaseHelper, CaseStatus
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest, Message
 from app.models.post import Post, PostMedia, PostStatus
@@ -130,7 +130,9 @@ async def get_usage(db: AsyncSession, current_user: User, months: int) -> UsageA
             union_all(
                 _per_month("new_members", User.created_at, member),
                 _per_month("requests", Post.created_at, Post.status != PostStatus.DRAFT.value),
+                # Two ways to offer help: a chat about a request, or asking to join its case.
                 _per_month("offers", DMConsentRequest.created_at, DMConsentRequest.post_id.is_not(None)),
+                _per_month("offers", CaseHelper.offered_at),
                 _per_month("comments", Comment.created_at),
                 _per_month("messages", Message.created_at),
                 _per_month("resolved", Case.closed_at, Case.status == CaseStatus.CLOSED.value),
@@ -140,7 +142,8 @@ async def get_usage(db: AsyncSession, current_user: User, months: int) -> UsageA
     ).all()
     totals: dict[str, dict[date, int]] = {}
     for name, month, total in rows:
-        totals.setdefault(name, {})[month] = total
+        by_month = totals.setdefault(name, {})
+        by_month[month] = by_month.get(month, 0) + total
 
     email_month = cast(func.date_trunc(_MONTH, DailyCodeEmails.day), Date)
     email_rows = await db.execute(

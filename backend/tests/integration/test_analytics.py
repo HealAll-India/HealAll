@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
 from app.core.security import create_access_token
+from app.models.case import Case, CaseHelper
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest
 from app.models.post import Post, PostStatus
@@ -105,10 +106,15 @@ async def test_usage_totals(client: AsyncClient, db_session: AsyncSession):
     ]
     db_session.add_all(posts)
     await db_session.flush()
+    case = Case(post_id=posts[0].id, created_at=november)
+    db_session.add(case)
+    await db_session.flush()
     db_session.add_all(
         [
             Comment(post_id=posts[0].id, author_id=admin.id, body="On it", created_at=november),
             DMConsentRequest(from_user_id=admin.id, to_user_id=other.id, post_id=posts[0].id, created_at=november),
+            # Asking to join the case is an offer too.
+            CaseHelper(case_id=case.id, user_id=admin.id, offered_at=november),
             # Not an offer: asking to talk from a profile, about no request.
             DMConsentRequest(from_user_id=other.id, to_user_id=admin.id, created_at=november),
         ]
@@ -119,7 +125,7 @@ async def test_usage_totals(client: AsyncClient, db_session: AsyncSession):
     resp = await client.get("/v1/admin/analytics", headers=_headers(admin))
     body = resp.json()
     row = {m["month"]: m for m in body["months"]}["2026-11-01"]
-    assert (row["requests"], row["offers"], row["comments"], row["messages"], row["resolved"]) == (2, 1, 1, 0, 0)
+    assert (row["requests"], row["offers"], row["comments"], row["messages"], row["resolved"]) == (2, 2, 1, 0, 0)
     assert (row["code_emails"], row["code_emails_busiest_day"]) == (3, 2)
     assert body["database_bytes"] > 0
     assert body["photo_bytes"] == 0

@@ -189,7 +189,8 @@ function Report({ data }: { data: UsageAnalyticsResponse }) {
           </table>
         </div>
         <p className="analytics-note">
-          Months follow India time, and sign-in emails follow UTC. Deleted accounts, and what they posted, drop out of past
+          Offers of help count chat offers and asks to join a case. Months follow India time, and
+          sign-in emails follow UTC. Deleted accounts, and what they posted, drop out of past
           months, except for active members. These are totals only: no cookies, and nothing about any one member.
         </p>
       </section>
