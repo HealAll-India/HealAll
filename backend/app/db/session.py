@@ -66,7 +66,11 @@ def _ask_less_at_first(new_engine: AsyncEngine) -> None:
     def note_escapes(connection: Any) -> None:
         dialect._backslash_escapes = sent_on_connect(connection).get_settings().standard_conforming_strings == "off"
 
-    dialect._get_server_version_info = lambda connection: tuple(sent_on_connect(connection).get_server_version()[:2])
+    def version(connection: Any) -> tuple[int, int]:
+        sent = sent_on_connect(connection).get_server_version()
+        return sent.major, sent.micro  # asyncpg calls 16.4 "16.0.4"
+
+    dialect._get_server_version_info = version
     dialect._set_backslash_escapes = note_escapes
     dialect._get_default_schema_name = lambda _connection: "public"
     dialect.get_default_isolation_level = lambda _connection: "READ COMMITTED"
