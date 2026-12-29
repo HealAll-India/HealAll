@@ -1,13 +1,15 @@
 """Announcement endpoints: members read them, admins manage them."""
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_optional_user, require_any_role
+from app.core.after_response import after_response
 from app.core.config import get_settings
 from app.core.constants import UserRole
 from app.core.exceptions import UnauthenticatedException
@@ -23,7 +25,7 @@ from app.schemas.announcement import (
     UnreadAnnouncementsResponse,
     UpdateAnnouncementRequest,
 )
-from app.services import announcement_service
+from app.services import announcement_service, push_service
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
 
@@ -89,14 +91,17 @@ async def mark_seen(
 async def create_announcement(
     request: Request,
     payload: CreateAnnouncementRequest,
+    background_tasks: BackgroundTasks,
     current_user: Annotated[User, Depends(_require_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> AnnouncementResponse:
-    """Post an announcement. Requires ADMIN or HEAD_ADMIN."""
+    """Post an announcement and alert members who turned notifications on. Requires ADMIN or HEAD_ADMIN."""
     announcement = await announcement_service.create_announcement(
         db, current_user, title=payload.title, body=payload.body, pinned=payload.pinned
     )
     await db.commit()
+    notice = push_service.new_announcement(announcement.id, announcement.title)
+    await after_response(background_tasks, push_service.notify_everyone, **asdict(notice))
     return _response(announcement)
 
 
