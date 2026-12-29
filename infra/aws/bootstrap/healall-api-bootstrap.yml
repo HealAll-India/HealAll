@@ -299,6 +299,24 @@ Resources:
                 Action: logs:DescribeLogGroups
                 Resource: "*"
 
+              # The once-a-day keep-alive rule in healall-api.yml. Scheduled
+              # rules are free; only rules named healall-api-*.
+              - Sid: KeepAliveRule
+                Effect: Allow
+                Action:
+                  - events:PutRule
+                  - events:DescribeRule
+                  - events:DeleteRule
+                  - events:EnableRule
+                  - events:DisableRule
+                  - events:PutTargets
+                  - events:RemoveTargets
+                  - events:ListTargetsByRule
+                  - events:TagResource
+                  - events:UntagResource
+                  - events:ListTagsForResource
+                Resource: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/healall-api-*"
+
               # HTTP APIs cannot be scoped by name, only by region. The custom
               # domain is pinned to the API's hostname.
               - Sid: HttpApi
