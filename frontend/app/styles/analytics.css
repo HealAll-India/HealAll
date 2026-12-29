@@ -1,0 +1,123 @@
+/* ─────────────────────────────────────────────
+   Admin analytics — /admin/analytics
+   ───────────────────────────────────────────── */
+
+.analytics-note { margin: 0; font-size: var(--fs-meta); color: var(--text-subtle); line-height: var(--lh-normal); }
+
+/* ── One number per month, as columns ── */
+.month-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.month-chart {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.month-chart__caption { display: flex; flex-direction: column; gap: 4px; }
+.month-chart__title { font-size: 15px; font-weight: var(--fw-bold); }
+.month-chart__hint { font-size: var(--fs-meta); color: var(--text-subtle); line-height: var(--lh-snug); }
+.month-chart__plot { --plot-h: 132px; display: flex; gap: 8px; }
+.month-chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* Centre each tick on its gridline. */
+  height: calc(var(--plot-h) + 14px);
+  margin-top: -7px;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: right;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.month-chart__columns {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background:
+    linear-gradient(var(--divider), var(--divider)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--divider), var(--divider)) 0 calc(var(--plot-h) / 2) / 100% 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) 0 var(--plot-h) / 100% 1px no-repeat;
+}
+.month-chart__slot { position: relative; flex: 1; min-width: 0; max-width: 72px; outline: none; }
+.month-chart__track { display: flex; align-items: flex-end; justify-content: center; height: var(--plot-h); }
+.month-chart__bar {
+  width: calc(100% - 6px);
+  max-width: 24px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--primary);
+}
+/* The unfinished month is outlined, so it doesn't read as a drop. */
+.month-chart__bar--partial { background: var(--primary-soft); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.month-chart__slot:hover .month-chart__bar,
+.month-chart__slot:focus .month-chart__bar { filter: brightness(1.15); }
+.month-chart__month { display: block; padding-top: 6px; font-size: 12px; text-align: center; color: var(--text-subtle); }
+.month-chart__tip {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% - 20px);
+  left: 50%;
+  display: none;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.month-chart__slot:hover .month-chart__tip,
+.month-chart__slot:focus .month-chart__tip { display: block; }
+/* Tips at either end open inwards, so they stay on the card. */
+.month-chart__slot:nth-child(-n + 3) .month-chart__tip { left: 0; transform: none; }
+.month-chart__slot:nth-child(n + 4):nth-last-child(-n + 3) .month-chart__tip { left: auto; right: 0; transform: none; }
+@media (max-width: 480px) {
+  /* Every other month's name, always keeping the latest. */
+  .month-chart--dense .month-chart__slot:nth-last-child(2n) .month-chart__month { visibility: hidden; }
+}
+
+/* ── Plan limits ── */
+.limit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.limit-meter {
+  --meter: var(--primary);
+  --meter-track: var(--primary-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.limit-meter--warning { --meter: var(--warning); --meter-track: var(--warning-line); }
+.limit-meter--danger { --meter: var(--danger); --meter-track: var(--danger-line); }
+.limit-meter__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.limit-meter__label { font-size: 15px; font-weight: var(--fw-bold); }
+.limit-meter__status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-2); }
+.limit-meter__status .lucide { color: var(--meter); }
+.limit-meter__track { height: 8px; border-radius: var(--radius-full); background: var(--meter-track); overflow: hidden; }
+.limit-meter__fill { display: block; height: 100%; min-width: 4px; border-radius: var(--radius-full); background: var(--meter); }
+.limit-meter__note { margin: 0; font-size: var(--fs-meta); color: var(--text-2); line-height: var(--lh-normal); }
+
+/* ── Every month, every number ── */
+.usage-table-wrap { overflow-x: auto; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
+.usage-table-wrap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.usage-table th,
+.usage-table td { padding: 12px 14px; text-align: right; white-space: nowrap; }
+.usage-table thead th { white-space: normal; vertical-align: bottom; font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-2); }
+.usage-table tbody tr { border-top: 1px solid var(--divider); }
+.usage-table th:first-child { position: sticky; left: 0; background: var(--surface); text-align: left; font-weight: var(--fw-semibold); }
+@media (max-width: 480px) {
+  .usage-table th:first-child { white-space: normal; min-width: 108px; }
+}

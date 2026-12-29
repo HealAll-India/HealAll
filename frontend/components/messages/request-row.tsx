@@ -40,7 +40,7 @@ export function RequestRow({ request, onAccept, onDecline }: Props) {
         <p className="req-row__about">
           {request.post_title && request.post_id ? (
             <>
-              Wants to help with <Link href={`/posts/${request.post_id}`}>{request.post_title}</Link>
+              {request.sent_by_author ? "Wants to talk about" : "Wants to help with"} <Link href={`/posts/${request.post_id}`}>{request.post_title}</Link>
             </>
           ) : (
             "Would like to message you"

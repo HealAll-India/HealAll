@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, Clock, FileText, Info, MapPin, MessageCircle, Navigation, Ban, Users } from "lucide-react";
 
+import { JoinCase } from "@/components/posts/join-case";
 import { PostComments } from "@/components/posts/post-comments";
 import { PublicPostView } from "@/components/posts/public-post-view";
 import { ReportPost } from "@/components/posts/report-post";
@@ -69,15 +70,23 @@ export default function PostDetailClient() {
   // before every setter; mismatched seq → drop the result on the floor.
   const requestSeq = useRef(0);
 
-  // Route-scoped token bumped on every postId/token change. Mutation
+  // The member and post on screen, so a renewed token doesn't count as a new view.
+  const shownView = useRef<string | null>(null);
+
+  // Route-scoped token bumped on every postId/member change. Mutation
   // handlers (comment / report / DM-consent) capture the current value
   // before their await and bail out on commit if the user navigated
   // away in-flight — otherwise a stale handler can paint post A's
   // success banner on post B or append a comment to the wrong thread.
   const viewSeq = useRef(0);
 
+  // The view whose comments are on screen. If reading them again fails, they stay.
+  const threadOf = useRef(0);
+
   async function loadData() {
-    if (!token) {
+    // Not the token of this render: an action that started before the sign-in renewed calls this too.
+    const latest = useAuthStore.getState().accessToken;
+    if (!latest) {
       return;
     }
 
@@ -93,8 +102,8 @@ export default function PostDetailClient() {
       // their own post in those states, so we must surface the post even
       // when the comments call rejects.
       const [postSettled, commentsSettled] = await Promise.allSettled([
-        getPost(token, postId),
-        listComments(token, postId),
+        getPost(latest, postId),
+        listComments(latest, postId),
       ]);
 
       if (seq !== requestSeq.current) {
@@ -118,14 +127,15 @@ export default function PostDetailClient() {
         (postSettled.value.status === "active" || postSettled.value.status === "resolved");
 
       if (commentsSettled.status === "fulfilled") {
+        threadOf.current = viewSeq.current;
         setComments(commentsSettled.value);
-      } else if (commentsExpectedToWork) {
+      } else if (commentsExpectedToWork && threadOf.current !== viewSeq.current) {
         const err = commentsSettled.reason;
         setError(err instanceof ApiError ? err.message : "Failed to load comments");
         // null distinguishes "load failed" from "load succeeded with zero
         // comments" so the render layer doesn't show a fake empty thread.
         setComments(null);
-      } else {
+      } else if (postSettled.status === "fulfilled" && !commentsExpectedToWork) {
         setComments([]);
       }
     } finally {
@@ -136,17 +146,22 @@ export default function PostDetailClient() {
   }
 
   useEffect(() => {
-    // Bump the route token so any mutation handler from the previous
-    // post drops its result on commit instead of poisoning this view.
-    viewSeq.current += 1;
-    // Clear stale state immediately on postId/token change so we never
-    // paint the previous post's body, flash banner, or draft into the
-    // new view.
-    setPost(null);
-    setComments([]);
-    setError(null);
-    setMessage(null);
-    setOffer("idle");
+    const view = `${viewerId}/${postId}`;
+    if (shownView.current !== view) {
+      shownView.current = view;
+      // Bump the route token so any mutation handler from the previous
+      // post drops its result on commit instead of poisoning this view.
+      viewSeq.current += 1;
+      // Clear stale state immediately on a new post or member so we never
+      // paint the previous post's body, flash banner, or draft into the
+      // new view. A renewed token alone clears nothing: that happens in the
+      // middle of an action, and would drop its answer.
+      setPost(null);
+      setComments([]);
+      setError(null);
+      setMessage(null);
+      setOffer("idle");
+    }
     if (token) {
       void loadData();
     }
@@ -155,7 +170,7 @@ export default function PostDetailClient() {
       requestSeq.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, postId]);
+  }, [token, viewerId, postId]);
 
   async function handleCreateComment(body: string): Promise<boolean> {
     if (!token) return false;
@@ -170,7 +185,9 @@ export default function PostDetailClient() {
         await loadData();
         return true;
       }
-      setComments((prev) => (prev === null ? prev : [...prev, created]));
+      setComments((prev) => prev && [...prev.filter((c) => c.id !== created.id), created]);
+      // A renewed sign-in reads the thread again meanwhile, maybe from before this comment.
+      void loadData();
       return true;
     } catch (err) {
       if (view !== viewSeq.current) return false;
@@ -296,7 +313,7 @@ export default function PostDetailClient() {
             </div>
           </article>
 
-          {open && !own ? (
+          {post.status === "active" && !own ? (
             <div className="pd-actionbar" id="help">
               <button
                 type="button"
@@ -316,7 +333,7 @@ export default function PostDetailClient() {
               {post.address && <p className="post-loc-address">{post.address}</p>}
               <p className="pd-muted">{post.city}{post.pincode ? ` · ${post.pincode}` : ""}</p>
               {post.location_precision === "area" && (
-                <p className="pd-muted">Approximate area. The exact address is shared with the case team once you join the case.</p>
+                <p className="pd-muted">Approximate area. Helpers see the exact address once {firstName(post.author.name)} accepts them.</p>
               )}
               {post.latitude != null && post.longitude != null && (
                 <>
@@ -335,6 +352,16 @@ export default function PostDetailClient() {
               )}
             </section>
           )}
+
+          {!own && post.case ? (
+            <JoinCase
+              token={token}
+              myCase={post.case}
+              authorName={firstName(post.author.name)}
+              seesAddress={post.location_precision === "exact"}
+              onChanged={loadData}
+            />
+          ) : null}
 
           {message ? <p className="notice notice--success" role="status">{message}</p> : null}
 

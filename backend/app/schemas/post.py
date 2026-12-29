@@ -106,6 +106,18 @@ class AuthorInfo(BaseModel):
     verification_level: int
 
 
+class PostCaseInfo(BaseModel):
+    """The case behind a post, as the member asking stands to it."""
+
+    id: UUID
+    # Whether people can offer to help on it right now.
+    open: bool
+    # The member's own offer, if they made one: only "active" is on the case.
+    helper_status: Literal["pending", "active", "declined", "withdrawn"] | None = None
+    # After a no: when they can ask again. None once they can.
+    ask_again_at: datetime | None = None
+
+
 class PostResponse(BaseModel):
     """Post response."""
 
@@ -124,11 +136,14 @@ class PostResponse(BaseModel):
     on_behalf_of: str | None = None
     latitude: float | None = None
     longitude: float | None = None
-    # "exact" for the author and case team; "area" (no street address,
-    # pin rounded to about 1 km) for everyone else.
+    # "exact" for the author, admins, the verifiers who checked the post, the
+    # case's coordinator and helpers the author accepted; "area" (no street
+    # address, pin rounded to about 1 km) for everyone else.
     location_precision: Literal["exact", "area"] = "exact"
     status: str
     author: AuthorInfo
+    # Only when reading a single post that has a case.
+    case: PostCaseInfo | None = None
     created_at: datetime
     updated_at: datetime
 
