@@ -11,7 +11,7 @@ export interface IdNoticeWords {
 
 export const ID_NOTICE: Record<"invite" | "retry", IdNoticeWords> = {
   invite: {
-    small: "Asking for help never needs one",
+    small: "Asking for help never needs an ID",
     title: "Verify your ID to help in person",
     action: "Verify",
   },

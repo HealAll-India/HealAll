@@ -48,11 +48,11 @@ afterEach(() => {
 });
 
 describe("who sees it", () => {
-  it("invites a member with no check, says asking for help never needs one and leads to the ID page", async () => {
+  it("invites a member with no check, says asking for help never needs an ID and leads to the ID page", async () => {
     answer(null);
     await show();
     expect(notice()).toHaveTextContent(ID_NOTICE.invite.title);
-    expect(notice()).toHaveTextContent("Asking for help never needs one");
+    expect(notice()).toHaveTextContent("Asking for help never needs an ID");
     expect(screen.getByRole("link")).toHaveAttribute("href", "/verify-id");
   });
 
