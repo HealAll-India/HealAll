@@ -22,6 +22,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.14.0",
+    date: "2026-12-28",
+    title: "You choose who comes to help",
+    items: [
+      { tag: "feature", text: "Your exact address now shows only to helpers you accept, your case's coordinator, the verifiers who checked your request and HealAll admins. Everyone else sees the approximate area." },
+      { tag: "feature", text: "Want to help with a request in person? Use Ask to join on its page. If your notifications are on, you'll get one when you're accepted." },
+      { tag: "feature", text: "Redesigned case pages: who is helping, private notes with the newest first, and a clear way to close a case or stop helping." },
+      { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." }
+    ]
+  },
+  {
     version: "v0.13.0",
     date: "2026-12-27",
     title: "Join the community on WhatsApp",
