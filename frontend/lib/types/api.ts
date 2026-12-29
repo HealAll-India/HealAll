@@ -547,6 +547,30 @@ export interface AdminStatsResponse {
   pending_reports: number;
 }
 
+/** One month's totals; `month` is its first day ("2026-12-01"). */
+export interface MonthlyUsage {
+  month: string;
+  new_members: number;
+  total_members: number;
+  /** Null for months before active members were counted. */
+  active_members: number | null;
+  requests: number;
+  offers: number;
+  comments: number;
+  messages: number;
+  resolved: number;
+  code_emails: number;
+  code_emails_busiest_day: number;
+}
+
+/** Oldest month first; the last one is the current month, so it is partial. */
+export interface UsageAnalyticsResponse {
+  months: MonthlyUsage[];
+  active_counted_from: string | null;
+  database_bytes: number;
+  photo_bytes: number;
+}
+
 /** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */
 export interface Under18SummaryResponse {
   total: number;

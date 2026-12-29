@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.15.0",
+    date: "2026-12-29",
+    title: "Analytics for admins",
+    items: [
+      { tag: "feature", text: "Admins get an Analytics page: members and usage per month as totals only, with no cookies and nothing about any one member." },
+      { tag: "fix", text: "Sign-in codes are now deleted as soon as you use them." }
+    ]
+  },
+  {
     version: "v0.14.0",
     date: "2026-12-28",
     title: "You choose who comes to help",
