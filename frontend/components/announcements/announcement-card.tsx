@@ -4,9 +4,12 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 
+import { ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { relativeTime } from "@/lib/format";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import type { Announcement } from "@/lib/types/api";
 import { LinkedText } from "./linked-text";
+import { ShareAnnouncement } from "./share-announcement";
 
 interface Props {
   item: Announcement;
@@ -20,6 +23,8 @@ function fullDate(iso: string): string {
 
 export function AnnouncementCard({ item, manage }: Props) {
   const titleId = useId();
+  // The server doesn't know the reader's time zone, so times wait for the browser.
+  const hydrated = useHydrated();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -40,8 +45,12 @@ export function AnnouncementCard({ item, manage }: Props) {
         <div className="news-card__from">
           <span className="news-card__team">HealAll team</span>
           <span className="news-card__when">
-            <time dateTime={item.created_at} title={fullDate(item.created_at)}>{relativeTime(item.created_at)}</time>
-            {item.edited_at ? <span title={fullDate(item.edited_at)}> · Edited</span> : null}
+            {hydrated ? (
+              <>
+                <time dateTime={item.created_at} title={fullDate(item.created_at)}>{relativeTime(item.created_at)}</time>
+                {item.edited_at ? <span title={fullDate(item.edited_at)}> · Edited</span> : null}
+              </>
+            ) : "\u00a0"}
           </span>
         </div>
         {item.is_new ? <span className="news-card__tag news-card__tag--new">New</span> : null}
@@ -49,6 +58,8 @@ export function AnnouncementCard({ item, manage }: Props) {
       </header>
       <h2 id={titleId} className="news-card__title">{item.title}</h2>
       <p className="news-card__body"><LinkedText text={item.body} /></p>
+
+      {ANNOUNCEMENTS_PUBLIC ? <ShareAnnouncement item={item} /> : null}
 
       {manage ? (
         <footer className="news-card__manage">

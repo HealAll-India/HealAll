@@ -22,6 +22,8 @@ vi.mock("@/lib/data/announcements", () => flags);
 import { AnnouncementsPage } from "../announcements-page";
 import { LinkedText } from "../linked-text";
 
+vi.mock("../story-picture", () => ({ drawStory: vi.fn() }));
+
 const LATEST = "2026-12-27T09:00:00.123456Z";
 
 function news(id: string, extra: Partial<Announcement> = {}): Announcement {
@@ -44,6 +46,8 @@ async function open() {
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** What's there besides Share, which everyone gets. */
+const otherButtons = () => screen.queryAllByRole("button").filter((b) => b.textContent?.trim() !== "Share");
 const press = (name: string | RegExp) => act(async () => void fireEvent.click(button(name)));
 
 beforeEach(() => {
@@ -59,7 +63,7 @@ describe("reading announcements", () => {
     expect(screen.getByText("Title a")).toBeInTheDocument();
     expect(api.listAnnouncements).toHaveBeenCalledWith(null);
     expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("asks visitors to sign in when it's for members only", async () => {
@@ -82,7 +86,7 @@ describe("reading announcements", () => {
     expect(within(screen.getByRole("article", { name: "Title b" })).getByText("Pinned")).toBeInTheDocument();
     expect(api.markAnnouncementsSeen).toHaveBeenCalledWith("t", LATEST);
     expect(seen).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("keeps the New label when the session renews and the list loads again", async () => {
@@ -138,7 +142,7 @@ describe("managing announcements", () => {
   it.each([["moderator"], ["case_verifier"]])("shows a %s no admin buttons", async (role) => {
     signIn([role]);
     await open();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("posts only once there's a title and a message", async () => {
