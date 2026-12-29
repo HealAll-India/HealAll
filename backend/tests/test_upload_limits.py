@@ -15,7 +15,6 @@ from app.services.upload_service import generate_presigned_put
         ("profile_photo", "image/jpeg", "upload.jpg"),
         ("profile_photo", "IMAGE/PNG", "upload.png"),
         ("post_attachment", "image/webp", "upload.webp"),
-        ("identity_document", "application/pdf", "upload.pdf"),
     ],
 )
 def test_allowed_types_get_a_safe_name(kind: str, content_type: str, expected: str) -> None:
@@ -29,7 +28,6 @@ def test_allowed_types_get_a_safe_name(kind: str, content_type: str, expected: s
         ("profile_photo", "image/svg+xml"),
         ("profile_photo", "application/pdf"),
         ("post_attachment", "video/mp4"),
-        ("identity_document", "application/x-msdownload"),
     ],
 )
 def test_disallowed_types_are_rejected(kind: str, content_type: str) -> None:

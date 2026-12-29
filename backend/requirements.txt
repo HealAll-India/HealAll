@@ -20,6 +20,8 @@ pydantic-settings>=2.6.0
 
 # Security
 PyJWT>=2.10.1
+# Checks UIDAI's signature on Aadhaar QR codes
+cryptography>=43.0.0
 passlib[bcrypt]>=1.7.4
 bcrypt>=4.0.1,<5
 python-multipart>=0.0.17

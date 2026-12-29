@@ -22,7 +22,9 @@ vi.mock("@/lib/data/announcements", () => flags);
 import { AnnouncementsPage } from "../announcements-page";
 import { LinkedText } from "../linked-text";
 
-vi.mock("../story-picture", () => ({ drawStory: vi.fn() }));
+vi.mock("../story-picture", () => ({
+  drawStory: () => Promise.reject(new Error("no canvas here")), STORY_WIDTH: 1080, STORY_HEIGHT: 1920,
+}));
 
 const LATEST = "2026-12-27T09:00:00.123456Z";
 
@@ -159,7 +161,33 @@ describe("managing announcements", () => {
     expect(api.createAnnouncement).toHaveBeenCalledWith("t", { title: "Hello all", body: "First\n\nSecond", pinned: true });
     await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
     expect(api.listAnnouncements).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("status")).toHaveTextContent("Posted.");
+    expect(screen.getByText("Posted. You can share it now.")).toBeInTheDocument();
+  });
+
+  it("lets admins share, next to their own buttons", async () => {
+    signIn(["admin"]);
+    await open();
+    expect(button("Edit")).toBeInTheDocument();
+    await press("Share");
+    expect(screen.getByRole("link", { name: "Send on WhatsApp" })).toBeInTheDocument();
+    expect(button("Save picture")).toBeInTheDocument();
+    expect(button("Delete")).toBeInTheDocument();
+  });
+
+  it("opens the ways to share the one just posted, and only that one", async () => {
+    signIn(["admin"]);
+    api.createAnnouncement.mockResolvedValue(news("n"));
+    await open();
+    await press("New announcement");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello all" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi" } });
+    api.listAnnouncements.mockResolvedValue(list([news("a", { pinned: true }), news("n")]));
+    await press("Post announcement");
+    const share = (id: string) => within(screen.getByRole("article", { name: `Title ${id}` })).getByRole("button", { name: "Share" });
+    expect(share("n")).toHaveAttribute("aria-expanded", "true");
+    expect(share("a")).toHaveAttribute("aria-expanded", "false");
+    await act(async () => void fireEvent.click(share("n")));
+    expect(share("n")).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps what was written when posting fails", async () => {

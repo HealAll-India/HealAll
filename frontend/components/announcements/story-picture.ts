@@ -1,6 +1,6 @@
 import { ANNOUNCEMENTS_ADDRESS, excerpt } from "@/lib/announcement-share";
 
-import { BODY_LINE, BODY_SIZE, TITLE_GAP, TITLE_LINE, layoutStory } from "./story-layout";
+import { TITLE_GAP, TITLE_LINE, bodyLineHeight, layoutStory } from "./story-layout";
 
 export const STORY_WIDTH = 1080;
 export const STORY_HEIGHT = 1920;
@@ -51,7 +51,7 @@ export async function drawStory(canvas: HTMLCanvasElement, item: { title: string
   const [mark] = await Promise.all([
     loadImage("/icons/icon-192.png"),
     // A canvas doesn't wait for typefaces. One that can't load falls back to the phone's own.
-    ...[titleFont(80), bodyFont(BODY_SIZE), boldFont(BODY_SIZE)].map((font) =>
+    ...[titleFont(80), bodyFont(42), boldFont(42)].map((font) =>
       document.fonts.load(font, `${item.title}${body}HealAll`).catch(() => undefined),
     ),
   ]);
@@ -66,8 +66,8 @@ export async function drawStory(canvas: HTMLCanvasElement, item: { title: string
     { title: measure(titleFont), body: measure(bodyFont) },
   );
   const titleLine = text.titleSize * TITLE_LINE;
-  const cardHeight =
-    2 * PADDING + LABEL + text.title.length * titleLine + (text.body.length ? TITLE_GAP + text.body.length * BODY_LINE : 0);
+  const bodyHeight = text.body.reduce((sum, words) => sum + bodyLineHeight(words, text.bodySize), 0);
+  const cardHeight = 2 * PADDING + LABEL + text.title.length * titleLine + (bodyHeight ? TITLE_GAP + bodyHeight : 0);
   const height = MARK + MARK_GAP + cardHeight + ADDRESS;
 
   canvas.width = STORY_WIDTH;
@@ -109,10 +109,11 @@ export async function drawStory(canvas: HTMLCanvasElement, item: { title: string
   }
   line += TITLE_GAP;
   c.fillStyle = "#484D45";
-  c.font = bodyFont(BODY_SIZE);
+  c.font = bodyFont(text.bodySize);
   for (const words of text.body) {
-    c.fillText(words, MARGIN + PADDING, line + BODY_LINE / 2);
-    line += BODY_LINE;
+    const tall = bodyLineHeight(words, text.bodySize);
+    c.fillText(words, MARGIN + PADDING, line + tall / 2);
+    line += tall;
   }
   y += cardHeight;
 

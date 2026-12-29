@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODY_LINE, TITLE_GAP, TITLE_LINE, clamp, layoutStory, wrap } from "../story-layout";
+import { TITLE_GAP, TITLE_LINE, bodyLineHeight, clamp, layoutStory, wrap } from "../story-layout";
 
 /** Every letter is half as wide as the type is tall. */
 const measure = (text: string, size: number) => Array.from(text).length * size * 0.5;
@@ -32,7 +32,13 @@ describe("layoutStory", () => {
 
   it("uses large type for a short title and shows a short text whole", () => {
     const story = fit("We're back", "Thank you for waiting.");
-    expect(story).toMatchObject({ titleSize: 84, title: ["We're back"], body: ["Thank you for waiting."] });
+    expect(story).toMatchObject({ titleSize: 84, title: ["We're back"], bodySize: 42, body: ["Thank you for waiting."] });
+  });
+
+  it("makes the text a little smaller when that shows all of it", () => {
+    const story = fit("We're back", "word ".repeat(92).trim());
+    expect(story.bodySize).toBe(38);
+    expect(story.body.join(" ")).toBe("word ".repeat(92).trim());
   });
 
   it.each([
@@ -43,9 +49,10 @@ describe("layoutStory", () => {
     const story = fit(title, body);
     expect(story.title.join(" ").replace(/ /g, "")).toBe(title.replace(/ /g, ""));
     for (const line of story.title) expect(measure(line, story.titleSize)).toBeLessThanOrEqual(box.width);
-    for (const line of story.body) expect(measure(line, 42)).toBeLessThanOrEqual(box.width);
-    const used = story.title.length * story.titleSize * TITLE_LINE + TITLE_GAP + story.body.length * BODY_LINE;
-    expect(used).toBeLessThanOrEqual(box.height);
+    for (const line of story.body) expect(measure(line, story.bodySize)).toBeLessThanOrEqual(box.width);
+    const used = story.title.length * story.titleSize * TITLE_LINE + TITLE_GAP;
+    const text = story.body.reduce((sum, line) => sum + bodyLineHeight(line, story.bodySize), 0);
+    expect(used + text).toBeLessThanOrEqual(box.height);
     expect(story.body.at(-1)).toMatch(/…$/);
   });
 });

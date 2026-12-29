@@ -35,6 +35,8 @@ function Announcements({ token }: { token: string | null }) {
   const { items, hasMore, error, loadingMore, reload, loadMore } = useAnnouncements(token);
   // The id being edited, "new", or null when no form is open.
   const [form, setForm] = useState<string | null>(null);
+  // The one this admin has just posted, whose ways to share are open.
+  const [justPosted, setJustPosted] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ function Announcements({ token }: { token: string | null }) {
     if (!token) return;
     setDone(null);
     setFailed(null);
+    setJustPosted(null);
     await action(token);
     setForm(null);
     setDone(message);
@@ -58,6 +61,11 @@ function Announcements({ token }: { token: string | null }) {
     }
   }
 
+  async function post(token: string, draft: AnnouncementDraft) {
+    const posted = await createAnnouncement(token, draft);
+    setJustPosted(posted.id);
+  }
+
   function card(item: Announcement) {
     if (isAdmin && form === item.id) {
       return (
@@ -71,10 +79,14 @@ function Announcements({ token }: { token: string | null }) {
     return (
       <AnnouncementCard
         item={item}
+        startSharing={item.id === justPosted}
         manage={
           isAdmin
             ? {
-                onEdit: () => setForm(item.id),
+                onEdit: () => {
+                  setJustPosted(null);
+                  setForm(item.id);
+                },
                 onPin: () =>
                   changeFromCard(
                     (t) => updateAnnouncement(t, item.id, { pinned: !item.pinned }),
@@ -105,7 +117,7 @@ function Announcements({ token }: { token: string | null }) {
       {isAdmin && form === "new" ? (
         <AnnouncementForm
           onCancel={() => setForm(null)}
-          onSave={(draft) => change((t) => createAnnouncement(t, draft), "Posted.")}
+          onSave={(draft) => change((t) => post(t, draft), ANNOUNCEMENTS_PUBLIC ? "Posted. You can share it now." : "Posted.")}
         />
       ) : null}
 
