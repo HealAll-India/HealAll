@@ -1,7 +1,7 @@
 """Add whatsapp_checks and the WhatsApp columns on users.
 
 Revision ID: 019
-Revises: 017
+Revises: 020
 Create Date: 2026-12-29
 
 ``users.phone_verified`` stays as it is: it was set on every account without a
@@ -17,7 +17,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = "019"
-down_revision = "017"
+down_revision = "020"
 branch_labels = None
 depends_on = None
 

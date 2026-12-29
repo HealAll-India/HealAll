@@ -14,6 +14,7 @@ import { googleLogin, login, resendOtp } from "@/lib/api/auth";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
@@ -51,7 +52,7 @@ export default function LoginPage() {
   const [cooldown, setCooldown] = useState(0);
   /** Codes sent so far; the status line says "new code" after a resend. */
   const [sends, setSends] = useState(0);
-  const idRef = useRef<HTMLInputElement>(null);
+  const idRef = useEarlyInput<HTMLInputElement>((field) => setIdentifier(field.value));
   const codeRef = useRef<HTMLInputElement>(null);
 
   // Server-issued single-use nonce. GIS embeds it in the returned ID token;
@@ -87,7 +88,7 @@ export default function LoginPage() {
       return;
     }
     (step === "code" ? codeRef : idRef).current?.focus();
-  }, [step]);
+  }, [step, idRef]);
 
   async function sendCode() {
     const problem = identifierProblem(identifier);
@@ -231,7 +232,7 @@ export default function LoginPage() {
               <p id="login-id-hint" className="auth-hint">
                 Use the email on your HealAll account. Joined with Google? Use the Google button.
               </p>
-              <button type="submit" disabled={busy}>
+              <button type="submit" disabled={busy || !hydrated}>
                 {busy ? "Sending code…" : "Send code"}
               </button>
             </form>

@@ -7,6 +7,7 @@ import { verifyOtp } from "@/lib/api/auth";
 import { ApiError }  from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 
 export default function VerifyOtpPage() {
   const router = useRouter();
@@ -18,6 +19,14 @@ export default function VerifyOtpPage() {
   const [message,      setMessage]      = useState<string | null>(null);
   const [error,        setError]        = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const formRef = useEarlyInput<HTMLFormElement>((form) => {
+    const boxes = [...form.querySelectorAll("input")];
+    const early = boxes.map(box => (/^\d$/.test(box.value) ? box.value : ""));
+    setDigits(early);
+    // On to the next box, as typing does once the page has started.
+    const next = early.indexOf("");
+    if (next > 0 && document.activeElement === boxes[next - 1]) boxes[next].focus();
+  });
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("phone_or_email");
@@ -74,7 +83,7 @@ export default function VerifyOtpPage() {
         <p className="muted" style={{ textAlign: "center", fontSize: "13px", marginBottom: "28px" }}>
           Enter the 6-digit code sent to {phoneOrEmail || "your email"}
         </p>
-        <form onSubmit={handleSubmit}>
+        <form ref={formRef} onSubmit={handleSubmit}>
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "24px" }}>
             {digits.map((d, i) => (
               <input
