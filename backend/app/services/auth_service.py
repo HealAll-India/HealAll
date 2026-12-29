@@ -26,6 +26,7 @@ from app.core.security import (
     verify_otp,
 )
 from app.models.user import OTPAttempt, RefreshToken, User
+from app.models.whatsapp import WhatsAppCheck
 from app.schemas.auth import SignupRequest
 from app.services import usage_service
 
@@ -79,17 +80,16 @@ async def create_user(db: AsyncSession, signup_data: SignupRequest) -> User:
 
 
 async def delete_old_codes(db: AsyncSession) -> None:
-    """Delete every code record the hourly request limit no longer needs.
+    """Delete every code record, emailed or WhatsApp, the hourly limits no longer need.
 
-    Runs when anyone asks for a code, as no worker is deployed to do it on a
-    schedule. Rows another request is deleting are skipped, not waited for.
+    Runs when anyone asks for a code or signs in, as no worker is deployed to do
+    it on a schedule. The privacy policy says so. Rows another request is
+    deleting are skipped, not waited for.
     """
-    old = (
-        select(OTPAttempt.id)
-        .where(OTPAttempt.created_at < datetime.now(UTC) - timedelta(hours=1))
-        .with_for_update(skip_locked=True)
-    )
-    await db.execute(delete(OTPAttempt).where(OTPAttempt.id.in_(old)).execution_options(synchronize_session=False))
+    hour_ago = datetime.now(UTC) - timedelta(hours=1)
+    for record in (OTPAttempt, WhatsAppCheck):
+        old = select(record.id).where(record.created_at < hour_ago).with_for_update(skip_locked=True)
+        await db.execute(delete(record).where(record.id.in_(old)).execution_options(synchronize_session=False))
 
 
 def review_code_for(user: User) -> str | None:
@@ -255,6 +255,7 @@ async def create_tokens(db: AsyncSession, user: User) -> tuple[str, str]:
     if not user.is_active:
         # Same rule as get_current_user: a suspended account gets no session.
         raise UnauthenticatedException("This account is suspended.")
+    await delete_old_codes(db)
     # The refresh token's family names this sign-in; access tokens carry it as `sid`.
     session_id = uuid4()
     access_token = create_access_token(

@@ -53,6 +53,29 @@ describe("AdminAnalyticsPage", () => {
     expect(screen.getByText("340 in all of November 2026")).toBeInTheDocument();
   });
 
+  it("shows visitors, and whether the home page shows them yet", async () => {
+    signIn(["admin"]);
+    api.getUsageAnalytics.mockResolvedValue({
+      ...USAGE, visitors_today: 7, visitors_all_time: 1100, visitors_counted_from: "2026-12-29",
+    });
+    render(<AdminAnalyticsPage />);
+
+    const visitors = within(await screen.findByRole("region", { name: "Visitors" }));
+    expect(visitors.getByText("7")).toBeInTheDocument();
+    expect(visitors.getByText("On the home page from 10")).toBeInTheDocument();
+    expect(visitors.getByText("1,100")).toBeInTheDocument();
+    expect(visitors.getByText("Shown on the home page")).toBeInTheDocument();
+    expect(visitors.getByText(/Counted from 29 December 2026/)).toBeInTheDocument();
+  });
+
+  it("leaves visitors out until the API counts them", async () => {
+    signIn(["admin"]);
+    api.getUsageAnalytics.mockResolvedValue(USAGE);
+    render(<AdminAnalyticsPage />);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("heading", { name: "Visitors" })).toBeNull();
+  });
+
   it("warns in words when a limit is close", async () => {
     signIn(["admin"]);
     api.getUsageAnalytics.mockResolvedValue(USAGE);

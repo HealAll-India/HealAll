@@ -20,6 +20,7 @@ from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.comment import Comment
 from app.models.post import Post, PostStatus, urgency_rank
 from app.models.user import User
+from app.services import usage_service
 
 # Cache TTLs (seconds). Bump the version suffix on a key when the shape
 # changes — that invalidates without writing an alembic migration.
@@ -110,25 +111,30 @@ async def _compute_stats(db: AsyncSession) -> dict[str, object]:
 
     # SQLAlchemy AsyncSession is NOT safe for concurrent use; running these
     # under asyncio.gather on the same session crashes under load. Sequential
-    # awaits are fast enough at landing-page scale (four indexed counts) and
+    # awaits are fast enough at landing-page scale (a few small counts) and
     # the result is cached for 30s so the call rarely repeats.
     helped = await db.scalar(helped_q)
     verified = await db.scalar(verified_q)
     active = await db.scalar(active_q)
     cities = await db.scalar(cities_q)
+    visitors = await usage_service.visitor_totals(db)
 
     return {
         "helped": int(helped or 0),
         "verified_members": int(verified or 0),
         "active_cases": int(active or 0),
         "cities": int(cities or 0),
+        "visitors_day": visitors.day.isoformat(),
+        "visitors_today": visitors.today,
+        "visitors_all_time": visitors.all_time,
+        "visitors_since": visitors.counted_from.isoformat() if visitors.counted_from else None,
         "generated_at": datetime.now(UTC).isoformat(),
     }
 
 
 async def get_landing_stats(db: AsyncSession) -> dict[str, object]:
     return await get_or_set(
-        "public:stats:v1",
+        "public:stats:v2",
         _STATS_TTL,
         lambda: _compute_stats(db),
     )

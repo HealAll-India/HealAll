@@ -22,6 +22,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.18.0",
+    date: "2026-12-29",
+    title: "See how many people visit",
+    items: [
+      { tag: "feature", text: "The home page shows how many people visited HealAll today and since we started counting, once there are enough to show." },
+      { tag: "feature", text: "We keep only totals, never who visited or which pages they opened. The privacy policy, section 9, says how it works." }
+    ]
+  },
+  {
+    version: "v0.17.4",
+    date: "2026-12-29",
+    title: "Instagram's logo on its button",
+    items: [
+      { tag: "feature", text: "The Instagram button on the home page and the login page now shows Instagram's logo." }
+    ]
+  },
+  {
     version: "v0.17.3",
     date: "2026-12-29",
     title: "Sign in with email or Google",

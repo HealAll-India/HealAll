@@ -1,7 +1,7 @@
 """Add identity_checks and identity_file_opens for ID verification.
 
 Revision ID: 021
-Revises: 017
+Revises: 019
 Create Date: 2026-12-29
 """
 
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = "021"
-down_revision = "017"
+down_revision = "019"
 branch_labels = None
 depends_on = None
 

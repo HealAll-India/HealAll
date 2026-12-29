@@ -7,6 +7,7 @@ import { verifyOtp } from "@/lib/api/auth";
 import { ApiError }  from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useEarlyInput } from "@/lib/hooks/use-early-input";
 
 export default function VerifyOtpPage() {
   const router = useRouter();
@@ -18,6 +19,14 @@ export default function VerifyOtpPage() {
   const [message,      setMessage]      = useState<string | null>(null);
   const [error,        setError]        = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const formRef = useEarlyInput<HTMLFormElement>((form) => {
+    const boxes = [...form.querySelectorAll("input")];
+    const early = boxes.map(box => (/^\d$/.test(box.value) ? box.value : ""));
+    setDigits(early);
+    // On to the next box, as typing does once the page has started.
+    const next = early.indexOf("");
+    if (next > 0 && document.activeElement === boxes[next - 1]) boxes[next].focus();
+  });
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("phone_or_email");
@@ -70,11 +79,11 @@ export default function VerifyOtpPage() {
           <img src="/logo.jpeg" alt="HealAll" width={38} height={38} style={{ borderRadius: "10px" }} />
           <span className="logo-text" style={{ fontSize: "22px" }}>HealAll</span>
         </div>
-        <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 6px" }}>Verify your number</h1>
+        <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 6px" }}>Check your email</h1>
         <p className="muted" style={{ textAlign: "center", fontSize: "13px", marginBottom: "28px" }}>
-          Enter the 6-digit code sent to {phoneOrEmail || "your phone"}
+          Enter the 6-digit code sent to {phoneOrEmail || "your email"}
         </p>
-        <form onSubmit={handleSubmit}>
+        <form ref={formRef} onSubmit={handleSubmit}>
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "24px" }}>
             {digits.map((d, i) => (
               <input
@@ -105,7 +114,7 @@ export default function VerifyOtpPage() {
         {message ? <p className="success">{message}</p> : null}
         {error   ? <p className="error">{error}</p>     : null}
         <p style={{ textAlign: "center", fontSize: "12px", color: "#9ca3af", marginTop: "20px" }}>
-          Wrong number?{" "}<a href="/signup" style={{ color: "#16a34a", fontWeight: 600 }}>Go back</a>
+          Wrong address?{" "}<a href="/signup" style={{ color: "#16a34a", fontWeight: 600 }}>Go back</a>
         </p>
       </div>
     </main>

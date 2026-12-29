@@ -13,6 +13,7 @@ from app.models.case import Case
 from app.models.post import Post
 from app.models.privacy import UserBlock, UserPrivacySettings
 from app.models.user import OTPAttempt, User, UserSkill
+from app.models.whatsapp import WhatsAppCheck
 from app.schemas.user import UpdatePrivacyRequest, UserProfileUpdate
 from app.services import identity_service, text_filter
 
@@ -221,6 +222,11 @@ async def delete_account(db: AsyncSession, user_id: UUID) -> list[UUID]:
     )
 
     await db.execute(delete(OTPAttempt).where(OTPAttempt.phone_or_email.in_([user.phone, user.email])))
+    # A WhatsApp check not used yet still holds its sender, and isn't tied to an account.
+    if user.whatsapp_phone:
+        await db.execute(delete(WhatsAppCheck).where(WhatsAppCheck.phone == user.whatsapp_phone))
+    if user.whatsapp_user_id:
+        await db.execute(delete(WhatsAppCheck).where(WhatsAppCheck.whatsapp_user_id == user.whatsapp_user_id))
     await db.execute(delete(User).where(User.id == user.id))
     await db.flush()
     return post_ids

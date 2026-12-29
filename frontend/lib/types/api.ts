@@ -108,6 +108,9 @@ export interface MyUserProfile {
   phone_verified: boolean;
   email_verified: boolean;
   is_active: boolean;
+  /** Missing from an API older than WhatsApp sign-in. */
+  whatsapp_linked?: boolean;
+  whatsapp_phone?: string | null;
   skills: string[];
   privacy_settings: PrivacySettings;
 }
@@ -617,6 +620,10 @@ export interface UsageAnalyticsResponse {
   active_counted_from: string | null;
   database_bytes: number;
   photo_bytes: number;
+  /** Absent until the API that counts visitors is live. */
+  visitors_today?: number;
+  visitors_all_time?: number;
+  visitors_counted_from?: string | null;
 }
 
 /** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */

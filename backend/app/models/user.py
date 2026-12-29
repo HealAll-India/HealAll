@@ -50,6 +50,12 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     # usage_service). Overwritten each month, so it is not a history.
     last_active_month: Mapped[date | None] = mapped_column(Date, nullable=True)
 
+    # The WhatsApp account this member messaged HealAll from, which may sign them
+    # in. Unlike ``phone_verified``, set only on real proof: see whatsapp_service.
+    whatsapp_phone: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True, index=True)
+    whatsapp_user_id: Mapped[str | None] = mapped_column(String(140), unique=True, nullable=True, index=True)
+    whatsapp_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # Relationships
     skills: Mapped[list["UserSkill"]] = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan")
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(

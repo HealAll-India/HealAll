@@ -26,6 +26,7 @@ from app.models.push import PushSubscription
 from app.models.identity import IdentityCheck, IdentityFileOpen
 from app.models.signup import SignupModeChange
 from app.models.usage import DailyCodeEmails, MonthlyActiveMembers
+from app.models.whatsapp import WhatsAppCheck
 from app.models.announcement import Announcement, AnnouncementRead
 from app.db.url import asyncpg_url
 
