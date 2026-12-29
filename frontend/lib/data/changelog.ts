@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.18.3",
+    date: "2026-12-29",
+    title: "Clearer words on Verify and Report issue",
+    items: [
+      { tag: "fix", text: "The Verify page now says plainly that you confirm your email to start voting, and a vote tells you how many approvals the request has." },
+      { tag: "fix", text: "The Report issue form says when a description is too short, instead of saying it couldn't send." }
+    ]
+  },
+  {
     version: "v0.18.0",
     date: "2026-12-29",
     title: "See how many people visit",
