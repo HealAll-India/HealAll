@@ -99,7 +99,7 @@ try {
 
   const down = await open(1366, 900);
   await down.go("/"); await sleep(500);
-  execFileSync("sh", ["-c", "pkill -f 'uvicorn app.main:app' || true"]); await sleep(500);
+  execFileSync("sh", ["-c", "pkill -f '[u]vicorn app.main:app' || true"]); await sleep(500);
   await down.key("a"); await sleep(1500);
   assert.equal(await down.js("return localStorage.getItem('healall-visit')"), null);
   assert.equal(await down.js("return document.querySelector('.land__h1') !== null"), true); ok("with the server down the page works and the visit isn't lost");
