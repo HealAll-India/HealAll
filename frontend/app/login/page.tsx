@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CircleAlert, Clock } from "lucide-react";
 
+import { SocialLinks } from "@/components/social/social-links";
 import { googleLogin, login, resendOtp } from "@/lib/api/auth";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { ApiError } from "@/lib/api/client";
@@ -281,6 +282,8 @@ export default function LoginPage() {
         <p className="auth-footer">
           New here? HealAll is invite-only. <Link href="/signup">Join with an invite</Link>
         </p>
+
+        <SocialLinks />
       </div>
     </main>
   );
