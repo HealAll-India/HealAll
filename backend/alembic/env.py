@@ -21,6 +21,7 @@ from app.models.case import Case, CaseHelper, CaseNote, CaseClosure
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest, Conversation, Message
 from app.models.report import Report, ModerationAction
+from app.models.member_email import MemberEmail
 from app.models.report_triage import ReportTriage
 from app.models.push import PushSubscription
 from app.models.identity import IdentityCheck, IdentityFileOpen
