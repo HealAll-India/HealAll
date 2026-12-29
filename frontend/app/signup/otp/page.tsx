@@ -9,14 +9,18 @@ import { ChevronLeft } from "lucide-react";
 import { signup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import { ageRanges } from "@/lib/constants";
+import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
+import { BotCheck } from "@/components/auth/bot-check";
 import { TermsConsent } from "@/components/auth/terms-consent";
 
 export default function OtpSignupPage() {
   const router = useRouter();
   useAuthRedirect();
+  const { required: inviteRequired, siteKey, recheck: recheckInvite } = useInviteRequired();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +35,11 @@ export default function OtpSignupPage() {
     roles: ["help_seeker"],
   });
 
+  // People with a code skip Cloudflare's bot check.
+  const [botToken, setBotToken] = useState<string | null>(null);
+  const [checkRound, setCheckRound] = useState(0);
+  const needsBotCheck = siteKey !== null && !inviteRequired && !formData.invite_code?.trim();
+
   function setRole(role: "helper" | "help_seeker", checked: boolean) {
     const roleSet = new Set(formData.roles);
     if (checked) roleSet.add(role); else roleSet.delete(role);
@@ -42,15 +51,25 @@ export default function OtpSignupPage() {
     setError(null);
     setMessage(null);
     if (formData.roles.length === 0) { setError("Choose at least one role"); return; }
+    const normalizedPhone = toIndianMobile(formData.phone);
+    if (!normalizedPhone) { setError(PHONE_ERROR); return; }
     setLoading(true);
     try {
-      const rawPhone = formData.phone.trim().replace(/[\s\-().]/g, "");
-      const normalizedPhone = rawPhone.startsWith("+91") ? rawPhone : `+91${rawPhone.replace(/^\+/, "")}`;
-      const response = await signup({ ...formData, phone: normalizedPhone });
+      const response = await signup({
+        ...formData,
+        phone: normalizedPhone,
+        invite_code: formData.invite_code?.trim() || undefined,
+        bot_check_token: needsBotCheck ? botToken ?? undefined : undefined,
+      });
       setMessage(response.message);
       router.push(`/verify-otp?phone_or_email=${encodeURIComponent(formData.email)}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Signup failed");
+      const text = err instanceof ApiError ? err.message : "Signup failed";
+      setError(err instanceof ApiError ? inviteErrorText(text) : text);
+      if (/invite/i.test(text)) recheckInvite();
+      // The check's token works once.
+      setBotToken(null);
+      setCheckRound((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -71,14 +90,14 @@ export default function OtpSignupPage() {
 
         <form className="auth-form auth-form--roomy" onSubmit={handleSubmit}>
           <label>
-            Invite code
+            {inviteRequired ? "Invite code" : "Invite code (optional)"}
             <input
               value={formData.invite_code}
               onChange={e => setFormData(prev => ({ ...prev, invite_code: e.target.value }))}
               placeholder="HEAL-XXXXXX"
               autoCapitalize="characters"
               autoComplete="off"
-              required
+              required={inviteRequired}
             />
           </label>
           <label>
@@ -92,6 +111,7 @@ export default function OtpSignupPage() {
           <label>
             Mobile number
             <input value={formData.phone} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
+            <span className="auth-hint">{PHONE_HINT}</span>
           </label>
           <IndiaLocationPicker
             value={formData.city}
@@ -117,7 +137,11 @@ export default function OtpSignupPage() {
             </label>
           </fieldset>
           <TermsConsent />
-          <button disabled={loading} type="submit">
+
+          {needsBotCheck && siteKey ? (
+            <BotCheck key={checkRound} siteKey={siteKey} onToken={setBotToken} />
+          ) : null}
+          <button disabled={loading || (needsBotCheck && !botToken)} type="submit">
             {loading ? "Creating your account…" : "Create account"}
           </button>
         </form>

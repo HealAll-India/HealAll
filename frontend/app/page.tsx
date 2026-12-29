@@ -3,10 +3,12 @@ import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { HomeCommunity } from "@/components/community/home-community";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
 import { HomeFilm } from "@/components/landing/home-film";
+import { HomeGetApp } from "@/components/landing/home-get-app";
 import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
+import { SocialLinks } from "@/components/social/social-links";
 
 const SITE_URL = "https://healallindia.com";
 
@@ -97,6 +99,8 @@ export default function HomePage() {
             </div>
             <div className="land__lock"><span aria-hidden="true">🔒</span><span>Invite-only · need a code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
 
+            <SocialLinks />
+
             <LiveStats />
 
             <div className="land__pillrow">
@@ -147,6 +151,7 @@ export default function HomePage() {
 
       <HomeFilm />
       <HomeCommunity />
+      <HomeGetApp />
 
       {/* ── Community Guidelines ── */}
       <section id="community-guidelines" className="hsec">

@@ -8,8 +8,11 @@ and a Case is created automatically (mirroring `verification_service`).
 Guards:
 - Voter cannot be the author.
 - Voter must have verification_level >= 1.
+- Voter who joined without an invite must be ID-verified, or three throwaway
+  accounts could approve their own request.
 - One vote per user per post (DB UNIQUE constraint).
 - Post must be in SUBMITTED status.
+- Requests for a child go to staff verifiers only.
 - Post row is SELECT ... FOR UPDATE locked before threshold transition to
   avoid two concurrent APPROVE votes both performing the side effects.
 """
@@ -23,16 +26,25 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.constants import VerificationLevel
 from app.core.exceptions import (
     ForbiddenException,
     InvalidStateException,
     NotFoundException,
 )
 from app.models.case import Case, CaseStatus
-from app.models.post import Post, PostStatus, PostVerificationVote, VoteDecision
+from app.models.post import OnBehalfOf, Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User
 
 PENDING_STATUS = PostStatus.SUBMITTED.value
+
+
+def ensure_can_vote(user: User) -> None:
+    """Raise unless this member may help decide which requests go live."""
+    if user.verification_level < VerificationLevel.PHONE_EMAIL_VERIFIED:
+        raise ForbiddenException("Only verified members (L1+) can vote on community verification")
+    if user.joined_without_invite and user.verification_level < VerificationLevel.ID_VERIFIED:
+        raise ForbiddenException("You can help check requests once your ID is verified")
 
 
 async def list_pending_for_user(
@@ -42,7 +54,7 @@ async def list_pending_for_user(
     per_page: int = 20,
 ) -> tuple[list[Post], int]:
     """Posts the user can still vote on: SUBMITTED, not authored by them,
-    not already voted on."""
+    not already voted on, not for a child."""
     voted_subq = select(PostVerificationVote.post_id).where(PostVerificationVote.voter_id == voter_id).subquery()
 
     base = (
@@ -51,6 +63,7 @@ async def list_pending_for_user(
             Post.status == PENDING_STATUS,
             Post.deleted_at.is_(None),
             Post.author_id != voter_id,
+            Post.on_behalf_of.is_distinct_from(OnBehalfOf.CHILD.value),
             Post.id.notin_(select(voted_subq.c.post_id)),
         )
         .order_by(Post.updated_at.asc())
@@ -117,8 +130,7 @@ async def cast_vote(
     transaction; this serialises concurrent APPROVE votes so the threshold
     transition (status -> ACTIVE + Case creation) runs at most once.
     """
-    if voter.verification_level < 1:
-        raise ForbiddenException("Only verified members (L1+) can vote on community verification")
+    ensure_can_vote(voter)
 
     # Lock the post row for the rest of this transaction — concurrent voters
     # will queue behind us, so only one of them can cross the threshold.
@@ -129,6 +141,9 @@ async def cast_vote(
 
     if post.author_id == voter.id:
         raise ForbiddenException("You cannot vote on your own post")
+
+    if post.on_behalf_of == OnBehalfOf.CHILD.value:
+        raise ForbiddenException("The HealAll team checks requests for a child")
 
     if post.status != PENDING_STATUS:
         raise InvalidStateException(f"Post is not pending community verification (status={post.status})")

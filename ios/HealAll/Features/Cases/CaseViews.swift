@@ -47,6 +47,7 @@ private struct CaseLine: View {
         HStack {
             Label(status.label, systemImage: status.icon).labelStyle(TightLabelStyle()).foregroundStyle(status.tint)
             Text(Format.plural(item.helperCount, "helper")).foregroundStyle(Theme.muted)
+            if item.isAnyoneWaiting { Text("\(item.waitingCount ?? 0) waiting for you").foregroundStyle(Theme.warning) }
         }
         .font(.footnote)
     }
@@ -85,6 +86,14 @@ struct CaseView: View {
                     Text(item.post.title).font(.headline)
                     CaseLine(item: item)
                     Text(StatusMeta.helpCase(item.status).detail).font(.footnote).foregroundStyle(Theme.muted)
+                }
+            }
+            if item.isAnyoneWaiting {
+                // The app can't answer them yet.
+                Link(destination: AppConfig.caseURL(item.id)) {
+                    Label(
+                        "\(Format.plural(item.waitingCount ?? 0, "person wants", "people want")) to help. Answer on the website",
+                        systemImage: "person.badge.plus")
                 }
             }
             if let owner = item.owner { LabeledContent("Looked after by", value: owner.name) }

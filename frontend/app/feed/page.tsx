@@ -9,6 +9,7 @@ import { useWaiting } from "@/components/feed/use-waiting";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { PageHeader } from "@/components/ui/page-header";
 import { plural } from "@/lib/format";
+import { useSocieties } from "@/lib/hooks/use-societies";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
@@ -40,6 +41,7 @@ interface MemberFeedProps {
 
 function MemberFeed({ token, viewerId, verificationLevel }: MemberFeedProps) {
   const feed = useFeed(token);
+  const { societies } = useSocieties(token, feed.filters.city);
   const { pending, voteCount, status, stats } = useWaiting(token, verificationLevel);
 
   const subtitle = feed.items === null ? "Most urgent first" : `${plural(feed.total, "request")} · most urgent first`;
@@ -53,6 +55,7 @@ function MemberFeed({ token, viewerId, verificationLevel }: MemberFeedProps) {
             filters={feed.filters}
             searchInput={feed.searchInput}
             cities={feed.cities}
+            societies={societies}
             onSearchInput={feed.setSearchInput}
             onSearchSubmit={feed.submitSearch}
             onChange={feed.setFilter}

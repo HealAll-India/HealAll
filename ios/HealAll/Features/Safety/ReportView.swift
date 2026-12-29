@@ -67,7 +67,7 @@ struct ReportView: View {
             Section {
                 Toggle("Also block \(target.member.name.firstWord)", isOn: $alsoBlock)
             } footer: {
-                Text("You won't see each other's requests or comments, and neither of you can message the other.")
+                Text("You won't see each other's requests or comments, and neither of you can message the other. If one of you is on the other's case, that ends too.")
             }
             if error != nil { Section { ErrorNotice(text: error) }.listRowInsets(EdgeInsets()) }
         }
@@ -136,7 +136,7 @@ private struct BlockConfirmation: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("You won't see each other's requests or comments, and neither of you can message the other. You can undo this in Me.")
+                Text("You won't see each other's requests or comments, and neither of you can message the other. If one of you is on the other's case, that ends too. You can undo this in Me.")
             }
             .alert("Couldn't block", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {
             } message: {

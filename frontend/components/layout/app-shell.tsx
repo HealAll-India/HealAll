@@ -134,6 +134,7 @@ export function AppShell({ children }: Props) {
             <Link href="/#community-guidelines">Community guidelines</Link>
             {COMMUNITY_IS_OPEN ? <Link href="/community">Community</Link> : null}
             <Link href="/contributors">Contributors</Link>
+            <Link href="/install">Get the app</Link>
             <Link href="/changelog">Changelog</Link>
             <a href="mailto:hello@healallindia.com">Contact</a>
           </div>

@@ -42,13 +42,19 @@ struct InboxView: View {
         }
     }
 
+    private func subject(of request: IncomingRequest) -> String {
+        guard let title = request.postTitle else { return "Wants to talk with you" }
+        let wants = request.sentByAuthor == true ? "Wants to talk about" : "Wants to help with"
+        return "\(wants) \u{201C}\(title)\u{201D}"
+    }
+
     private func requestRow(_ request: IncomingRequest) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Avatar(name: request.fromMember.name, url: request.fromMember.avatarUrl, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(request.fromMember.name).font(.headline)
-                    Text(request.postTitle.map { "Wants to help with \u{201C}\($0)\u{201D}" } ?? "Wants to talk with you")
+                    Text(subject(of: request))
                         .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                 }

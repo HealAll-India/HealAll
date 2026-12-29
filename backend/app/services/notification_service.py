@@ -71,8 +71,9 @@ class MSG91Provider(NotificationProvider):
     async def send_sms(self, phone: str, message: str) -> bool:
         # MSG91 is only wired for one-time codes (Send OTP API, which renders an
         # approved DLT template). Free-text SMS is not supported here.
-        logger.warning("MSG91Provider.send_sms: free-text SMS is not supported; using console fallback")
-        return await self._console.send_sms(phone, message)
+        # Reported as not sent, and nothing about the member goes to the logs.
+        logger.warning("MSG91Provider.send_sms: free-text SMS is not supported; not sent")
+        return False
 
     async def send_otp(self, phone: str, otp_code: str, message: str) -> bool:
         """Send ``otp_code`` through MSG91's Send OTP API v5.
@@ -176,13 +177,13 @@ class WhatsAppProvider(NotificationProvider):
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 if resp.status_code == 200:
-                    logger.info("WhatsApp message sent to %s", phone)
+                    logger.info("WhatsApp message sent")
                     return True
                 logger.error("WhatsApp API error: status=%s body=%s", resp.status_code, resp.text)
                 return False
         except Exception:
-            logger.exception("WhatsAppProvider.send_sms error; falling back to console")
-            return await self._console.send_sms(phone, message)
+            logger.exception("WhatsAppProvider.send_sms failed")
+            return False
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         logger.info("WhatsAppProvider has no email capability; using console fallback")
@@ -247,15 +248,16 @@ class SMTPProvider(NotificationProvider):
                     password=self._password,
                     start_tls=True,
                 )
-                logger.info("SMTP email sent to %s via aiosmtplib", to)
+                logger.info("SMTP email sent via aiosmtplib")
                 return True
             except ImportError:
                 result: bool = await asyncio.to_thread(self._send_sync, to, subject, body)
-                logger.info("SMTP email sent to %s via smtplib thread", to)
+                logger.info("SMTP email sent via smtplib thread")
                 return result
-        except Exception:
-            logger.exception("SMTPProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+        except Exception as exc:
+            # Not the error itself: when a server refuses the recipient, it quotes their address.
+            logger.error("SMTPProvider.send_email failed: %s", type(exc).__name__)
+            return False
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("SMTPProvider has no SMS capability; using console fallback")
@@ -304,13 +306,13 @@ class ResendProvider(NotificationProvider):
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post("https://api.resend.com/emails", headers=headers, json=payload)
                 if resp.status_code in (200, 201):
-                    logger.info("Resend email sent to %s", to)
+                    logger.info("Resend email sent")
                     return True
                 logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
                 return False
         except Exception:
-            logger.exception("ResendProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+            logger.exception("ResendProvider.send_email failed")
+            return False
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("ResendProvider has no SMS capability; using console fallback")
@@ -455,6 +457,14 @@ async def send_otp_email(email: str, otp_code: str, purpose: str = "verification
 
     subject, html_body = build_otp_email(otp_code, purpose)
     await _provider.send_email(email, subject, html_body)
+
+
+async def send_signup_help_email(email: str) -> bool:
+    """Tell someone who signed up with a phone number already in use what to do next."""
+    from app.services.email_templates import signup_help_email
+
+    subject, html_body = signup_help_email()
+    return await _provider.send_email(email, subject, html_body)
 
 
 async def send_welcome_email(email: str, name: str) -> bool:

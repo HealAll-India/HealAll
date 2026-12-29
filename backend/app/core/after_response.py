@@ -5,6 +5,8 @@ Lambda the execution environment is frozen as soon as the response is
 returned, so a background task stalls until the next request happens to thaw
 it: an OTP could arrive minutes late, or never. There the work runs before the
 response instead, which costs the provider's round trip but always delivers.
+
+``FinishFirstMiddleware`` does the same for FastAPI's own work after a response.
 """
 
 import asyncio
@@ -13,6 +15,7 @@ import os
 from collections.abc import Awaitable, Callable
 
 from fastapi import BackgroundTasks
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -45,3 +48,30 @@ async def after_response[**P](
         await asyncio.wait_for(func(*args, **kwargs), timeout=SEND_DEADLINE_SECONDS)
     except Exception:
         logger.exception("after_response: %s failed", getattr(func, "__name__", func))
+
+
+class FinishFirstMiddleware:
+    """Hold a response until its request is completely done. For Lambda only.
+
+    FastAPI ends the database session after sending the response. Lambda froze
+    the process in between, so the transaction stayed open, locks included,
+    and its commit failed minutes later on a connection that was gone.
+
+    Nothing here streams: every response is small and complete.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        held: list[Message] = []
+
+        async def hold(message: Message) -> None:
+            held.append(message)
+
+        await self.app(scope, receive, hold)
+        for message in held:
+            await send(message)

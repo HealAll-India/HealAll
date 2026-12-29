@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { wwwRedirects } from "./lib/www-redirect";
+
 const configuredMapTileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
 
 function getMapTileImageSource(tileUrl: string | undefined): string | null {
@@ -46,6 +48,11 @@ function getMediaOrigins(raw: string | undefined): string[] {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  // Google sign-in only works on healallindia.com (see lib/www-redirect.ts).
+  async redirects() {
+    return wwwRedirects();
+  },
 
   // Android app links file for the Play Store build, generated from env
   // (see lib/android/asset-links.ts).
@@ -110,8 +117,8 @@ const nextConfig: NextConfig = {
               // bootstrap scripts, and replacing it with per-request nonces
               // needs middleware that forces every page to render dynamically
               // (no static or cached pages). Not worth that cost today.
-              `script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com ${vercelLiveScript.join(" ")};`,
-              `script-src-elem 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com ${vercelLiveScript.join(" ")};`,
+              `script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
+              `script-src-elem 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
               "style-src 'self' 'unsafe-inline' https://accounts.google.com;",
               "style-src-elem 'self' 'unsafe-inline' https://accounts.google.com;",
               // OSM tiles are allowed by default; see map-picker.tsx for the
@@ -120,8 +127,9 @@ const nextConfig: NextConfig = {
               `img-src ${mapImageSources.join(" ")};`,
               // drive.google.com is required so the Community Guidelines PDF
               // iframe on the landing page can render the file/preview URL.
+              // challenges.cloudflare.com runs the bot check on open sign-up.
               // www.youtube-nocookie.com plays the home page film (film-player.tsx).
-              `frame-src 'self' https://accounts.google.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
+              `frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
               `connect-src 'self' ${apiOrigin} ${mediaOrigins.join(" ")} ${vercelLiveConnect.join(" ")};`,
             ].join(' '),
           },

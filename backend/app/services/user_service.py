@@ -2,12 +2,14 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.constants import UserRole
 from app.core.exceptions import DuplicateException, ForbiddenException, NotFoundException
+from app.models.case import Case
 from app.models.post import Post
 from app.models.privacy import UserBlock, UserPrivacySettings
 from app.models.user import OTPAttempt, User, UserSkill
@@ -84,15 +86,12 @@ async def get_or_create_privacy_settings(
     user_id: UUID,
 ) -> UserPrivacySettings:
     """Get or create privacy settings for user."""
-    result = await db.execute(select(UserPrivacySettings).where(UserPrivacySettings.user_id == user_id))
-    settings = result.scalar_one_or_none()
-
-    if not settings:
-        settings = UserPrivacySettings(user_id=user_id)
-        db.add(settings)
-        await db.flush()
-        await db.refresh(settings)
-
+    query = select(UserPrivacySettings).where(UserPrivacySettings.user_id == user_id)
+    settings = await db.scalar(query)
+    if settings is None:
+        # Two requests at once may both get here.
+        await db.execute(insert(UserPrivacySettings).values(user_id=user_id).on_conflict_do_nothing())
+        settings = (await db.scalars(query)).one()
     return settings
 
 
@@ -161,10 +160,12 @@ async def get_blocked_users(db: AsyncSession, user_id: UUID) -> list[UserBlock]:
 async def is_user_blocked(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) -> bool:
     """Check if user is blocked (bidirectional)."""
     result = await db.execute(
-        select(UserBlock).where(
+        select(UserBlock)
+        .where(
             ((UserBlock.blocker_id == blocker_id) & (UserBlock.blocked_id == blocked_id))
             | ((UserBlock.blocker_id == blocked_id) & (UserBlock.blocked_id == blocker_id))
         )
+        .limit(1)  # two rows when both blocked each other
     )
     return result.scalar_one_or_none() is not None
 
@@ -173,6 +174,15 @@ async def is_user_blocked(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) 
 # reference them with ON DELETE CASCADE, so deleting the account would erase
 # the audit trail for every member they acted on. They step down first.
 _STAFF_ROLES = {UserRole.MODERATOR.value, UserRole.ADMIN.value, UserRole.HEAD_ADMIN.value}
+
+
+async def keep_account(db: AsyncSession, user_id: UUID) -> None:
+    """Make deleting this account wait until the transaction ends.
+
+    Call it before locking a post or a case, if the member's id is saved after that: deleting an
+    account takes the member first and their cases later, so the two could wait for each other.
+    """
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
 
 
 async def delete_account(db: AsyncSession, user_id: UUID) -> list[UUID]:
@@ -195,7 +205,17 @@ async def delete_account(db: AsyncSession, user_id: UUID) -> list[UUID]:
             "Ask a head admin to remove your staff role first."
         )
 
-    post_ids = list((await db.execute(select(Post.id).where(Post.author_id == user.id))).scalars().all())
+    # The member, their posts and then the cases, as a block takes them. The DELETE alone would take
+    # the cases in any order, and the two could wait for each other until one fails.
+    await db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    posts = await db.execute(select(Post.id).where(Post.author_id == user.id).order_by(Post.id).with_for_update())
+    post_ids = list(posts.scalars().all())
+    await db.execute(
+        select(Case.id)
+        .where(or_(Case.post_id.in_(post_ids), Case.owner_id == user.id, Case.closure_requested_by == user.id))
+        .order_by(Case.post_id)
+        .with_for_update()
+    )
 
     await db.execute(delete(OTPAttempt).where(OTPAttempt.phone_or_email.in_([user.phone, user.email])))
     await db.execute(delete(User).where(User.id == user.id))

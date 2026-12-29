@@ -1,13 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import { CircleAlert, CircleCheck, CircleX, Clock, MapPin, MessageCircleQuestion } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Clock, MapPin, MessageCircleQuestion, Users } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
-import { relativeTime } from "@/lib/format";
+import { placeLine, relativeTime } from "@/lib/format";
 import type { VerificationQueueItem } from "@/lib/types/api";
+import { onBehalfLabel } from "@/lib/ui/on-behalf-of";
 
 /** The API refuses shorter notes (`VerificationActionRequest.remarks`). */
 export const MIN_NOTE_LENGTH = 5;
@@ -45,13 +46,19 @@ export function QueueCard({ item, note, onNoteChange, onDecide, acting }: Props)
         <div className="meta-row">
           <span className="meta-row__item">
             <MapPin size={15} aria-hidden="true" />
-            {item.city}
+            {placeLine(item)}
           </span>
           <span className="meta-row__item">
             <Clock size={15} aria-hidden="true" />
             <span className="sr-only">Submitted </span>
             {relativeTime(item.submitted_at)}
           </span>
+          {item.on_behalf_of ? (
+            <span className="meta-row__item">
+              <Users size={15} aria-hidden="true" />
+              For: {onBehalfLabel(item.on_behalf_of).toLowerCase()}
+            </span>
+          ) : null}
         </div>
       </header>
 

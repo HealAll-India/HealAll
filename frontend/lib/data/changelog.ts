@@ -22,6 +22,55 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.17.0",
+    date: "2026-12-29",
+    title: "News from the HealAll team",
+    items: [
+      { tag: "feature", text: "A new Announcements page has news from the HealAll team. You can read it without signing in." },
+      { tag: "feature", text: "The megaphone in the top bar takes you there, and shows members how many they haven't read." }
+    ]
+  },
+  {
+    version: "v0.16.1",
+    date: "2026-12-29",
+    title: "Find us on Instagram",
+    items: [
+      { tag: "feature", text: "The home page and the login page now link to HealAll on Instagram and to our WhatsApp community page." }
+    ]
+  },
+  {
+    version: "v0.16.0",
+    date: "2026-12-29",
+    title: "Find requests in your society, and ask for someone else",
+    items: [
+      { tag: "feature", text: "You can add your housing society to a request if you want to. Choose a city in the feed, then a society, to see the requests there." },
+      { tag: "feature", text: "You can ask for help for someone else, with their OK. You stay the contact, and members don't see who it's for." },
+      { tag: "feature", text: "Only signed-in members see your society, and you can take it off a request at any time." }
+    ]
+  },
+  {
+    version: "v0.15.0",
+    date: "2026-12-29",
+    title: "Analytics for admins",
+    items: [
+      { tag: "feature", text: "Admins get an Analytics page: members and usage per month as totals only, with no cookies and nothing about any one member." },
+      { tag: "fix", text: "Sign-in codes are now deleted as soon as you use them." }
+    ]
+  },
+  {
+    version: "v0.14.0",
+    date: "2026-12-28",
+    title: "You choose who comes to help",
+    items: [
+      { tag: "feature", text: "Your exact address now shows only to helpers you accept, your case's coordinator, the verifiers who checked your request and HealAll admins. Everyone else sees the approximate area." },
+      { tag: "feature", text: "Want to help with a request in person? Use Ask to join on its page. If your notifications are on, you'll get one when you're accepted." },
+      { tag: "feature", text: "Redesigned case pages: who is helping, private notes with the newest first, and a clear way to close a case or stop helping." },
+      { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." },
+      { tag: "fix", text: "Sign-up accepts your mobile number however you type it: with 0, 91 or +91 in front, or with spaces." },
+      { tag: "fix", text: "Sign in with Google or email for now, since codes by text message aren't working yet." }
+    ]
+  },
+  {
     version: "v0.13.0",
     date: "2026-12-27",
     title: "Join the community on WhatsApp",

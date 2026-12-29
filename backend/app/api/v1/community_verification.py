@@ -34,6 +34,7 @@ def _require_l1(user: User) -> None:
     """
     if user.verification_level < 1:
         raise ForbiddenException("Only verified members (L1+) can access community verification")
+    community_verification_service.ensure_can_vote(user)
 
 
 def _votes_to_summary(votes: dict[str, int], threshold: int) -> CommunityVoteSummary:
@@ -88,6 +89,8 @@ async def get_community_queue(
                 # enough for that, so the street address stays private.
                 address=None,
                 pincode=post.pincode,
+                society=post.society,
+                for_someone_else=post.on_behalf_of is not None,
                 latitude=area_coordinate(post.latitude),
                 longitude=area_coordinate(post.longitude),
                 author=AuthorInfo(

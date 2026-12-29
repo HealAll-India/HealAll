@@ -23,7 +23,7 @@ from app.schemas.user import (
     UpdatePrivacyRequest,
     UserProfileUpdate,
 )
-from app.services import upload_service, user_service
+from app.services import case_helper_service, upload_service, user_service
 
 settings = get_settings()
 router = APIRouter(prefix="/users", tags=["users"])
@@ -210,8 +210,9 @@ async def block_user(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, str]:
-    """Block a user."""
+    """Block a user. This also takes the two off each other's cases."""
     await user_service.block_user(db, current_user.id, user_id)
+    await case_helper_service.part_ways(db, current_user.id, user_id)
     await db.commit()
 
     return {"message": "User blocked successfully"}
