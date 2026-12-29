@@ -42,5 +42,5 @@ jobs:
       - if: failure()
         run: tail -n 40 /tmp/web.log; grep HTTP/ /tmp/api.log | tail -n 40
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: e2e/shots, retention-days: 3 }
+        run: |
+          for f in e2e/shots/*.png; do echo "SHOT $(basename "$f")"; base64 -w 4000 "$f"; done; echo "SHOT end"
