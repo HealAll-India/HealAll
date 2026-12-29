@@ -1,0 +1,27 @@
+# Scratch branch only, never merged: pictures of the social links in Chrome.
+# Public pages, no accounts, no secrets.
+name: whatsapp-logo-shots
+on:
+  push:
+    branches: [test/whatsapp-logo-shots-run]
+permissions:
+  contents: write # only to put the pictures on test/whatsapp-logo-shots
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci --silent --no-audit --no-fund && npx next build > /dev/null && (nohup npx next start > /tmp/web.log 2>&1 &) && sleep 6
+        working-directory: frontend
+      - run: |
+          (nohup google-chrome --headless=new --no-sandbox --hide-scrollbars --remote-debugging-port=9222 --user-data-dir=/tmp/chrome about:blank > /tmp/chrome.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:9222/json/version && break; sleep 0.5; done
+          set -o pipefail; node scratch/shots.mjs | tee /tmp/info.txt
+          cp /tmp/info.txt shots/info.txt
+      - run: |
+          git checkout -q --orphan shots && git rm -rqf . && mv shots pics && git add pics
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of the social links"
+          git push -qf origin HEAD:refs/heads/test/whatsapp-logo-shots
