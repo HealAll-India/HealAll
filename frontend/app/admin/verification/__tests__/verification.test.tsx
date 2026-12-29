@@ -80,6 +80,34 @@ describe("VerificationAdminPage", () => {
     expect(screen.queryByRole("article", { name: ITEM.title })).toBeNull();
   });
 
+  it("offers only Reject on the reviewer's own request, and says another reviewer has to verify it", async () => {
+    signIn(["admin"]);
+    const mine = { ...ITEM, author: { ...ITEM.author, id: "me", name: "Asha Rao" } };
+    api.getVerificationQueue.mockResolvedValueOnce(queue([mine])).mockResolvedValue(queue([]));
+    api.rejectPost.mockResolvedValue({});
+    render(<VerificationAdminPage />);
+
+    const card = await screen.findByRole("article", { name: ITEM.title });
+    expect(within(card).queryByRole("button", { name: "Verify" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Ask for more info" })).toBeNull();
+    expect(within(card).getByText(/another reviewer has to verify it/)).toBeTruthy();
+
+    fireEvent.change(within(card).getByLabelText("Note for the record"), { target: { value: "Test request" } });
+    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Reject" })));
+    expect(api.rejectPost).toHaveBeenCalledWith("t", "p1", "Test request");
+  });
+
+  it("keeps all three decisions on other members' requests", async () => {
+    signIn(["admin"]);
+    api.getVerificationQueue.mockResolvedValue(queue([ITEM]));
+    render(<VerificationAdminPage />);
+    const card = await screen.findByRole("article", { name: ITEM.title });
+    for (const name of ["Verify", "Ask for more info", "Reject"]) {
+      expect(within(card).getByRole("button", { name })).toBeTruthy();
+    }
+    expect(within(card).queryByText(/another reviewer/)).toBeNull();
+  });
+
   it("counts the whole queue, not just the page on screen", async () => {
     signIn(["case_verifier"]);
     api.getVerificationQueue.mockResolvedValue(queue([ITEM], 42));
