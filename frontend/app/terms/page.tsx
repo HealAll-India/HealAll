@@ -87,6 +87,11 @@ export default function TermsPage() {
           HealAll facilitates connections between users. We do not vet, verify (beyond identity
           verification), guarantee, or endorse any user or the quality of any help offered or received.
         </p>
+        <p>
+          Verifying an ID is optional. An &ldquo;ID verified&rdquo; badge means that a government ID was checked and its
+          name matched the account. It is not a background check or a promise about how someone will behave. Use only
+          your own ID. Using someone else&rsquo;s, or an altered one, leads to removal from HealAll.
+        </p>
         <ul>
           <li>All interactions are between users directly. HealAll is not a party to any agreement between users.</li>
           <li>Exercise your own judgment before sharing personal information or meeting in person.</li>
