@@ -39,6 +39,36 @@ beforeEach(() => {
 });
 
 describe("PostDetailClient", () => {
+  it("tells an accepted helper to verify an ID before the exact address shows", async () => {
+    api.getPost.mockResolvedValue({
+      ...post,
+      pincode: "411001",
+      author: { ...post.author, id_verified: false },
+      case: { ...post.case!, helper_status: "active", needs_id: true },
+    });
+    render(<PostDetailClient />);
+    expect((await screen.findByRole("link", { name: /verify your id/i })).getAttribute("href")).toBe("/verify-id");
+    expect(screen.getByText(/you'll see the exact address once your id is verified/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /open the case/i })).toBeTruthy();
+    expect(screen.queryByText(/you can see the exact address/i)).toBeNull();
+    // What wasn't checked about the author, and that it isn't held against them.
+    fireEvent.click(screen.getByRole("button", { name: "ID not checked" }));
+    expect(screen.getByRole("note").textContent).toContain("Nobody needs one to ask for help");
+  });
+
+  it("lets someone without an ID ask to join, and says nothing about IDs while checks are off", async () => {
+    api.getPost.mockResolvedValue({ ...post, author: { ...post.author, id_verified: true }, case: { ...post.case!, needs_id: true } });
+    const { unmount } = render(<PostDetailClient />);
+    expect(((await screen.findByRole("button", { name: /ask to join/i })) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText(/you can join without an id/i)).toBeTruthy();
+    unmount();
+
+    api.getPost.mockResolvedValue({ ...post, author: { ...post.author, id_verified: null } });
+    render(<PostDetailClient />);
+    await screen.findByRole("button", { name: /ask to join/i });
+    expect(screen.queryByText(/verified\.$|\bID\b/)).toBeNull();
+  });
+
   it("offers to join the case, but never on your own request", async () => {
     const { unmount } = render(<PostDetailClient />);
     expect(await screen.findByRole("button", { name: /ask to join/i })).toBeTruthy();

@@ -1,6 +1,7 @@
 "use client";
 
-import { HandHelping, Users } from "lucide-react";
+import Link from "next/link";
+import { HandHelping, ShieldCheck, Users } from "lucide-react";
 
 import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
@@ -76,6 +77,17 @@ export function CaseTeam({ item, access, busy, onOffer, onTakeBack, onLeave, onE
           </span>
         </li>
       </ul>
+
+      {item.viewer_needs_id && item.status !== "closed" ? (
+        <>
+          <p className="case-section__hint">
+            You see the exact address once your ID is verified, to keep home visits safer. You can help without a visit meanwhile.
+          </p>
+          <Link href="/verify-id" className="btn-secondary case-section__action">
+            <ShieldCheck size={18} aria-hidden="true" /> Verify your ID
+          </Link>
+        </>
+      ) : null}
 
       {access.canOffer ? (
         <button type="button" className="case-section__action" onClick={onOffer} disabled={busy}>

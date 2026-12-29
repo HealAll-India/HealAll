@@ -29,6 +29,7 @@ from app.core.exceptions import (
     ValidationException,
 )
 from app.core.limiter import limiter
+from app.core.no_shared_cache import NoSharedCacheMiddleware
 from app.core.origin_guard import OriginGuardMiddleware
 from app.schemas.common import ErrorInfo, ErrorResponse, HealthResponse
 
@@ -129,6 +130,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.add_middleware(NoSharedCacheMiddleware)
 
     if runs_on_lambda():
         app.add_middleware(FinishFirstMiddleware)

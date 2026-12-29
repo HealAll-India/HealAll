@@ -24,7 +24,7 @@ from app.schemas.post import (
     UpdatePostRequest,
     area_coordinate,
 )
-from app.services import case_helper_service, case_service, post_service
+from app.services import case_helper_service, case_service, identity_service, post_service
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -55,6 +55,7 @@ def _post_to_response(post, author: User, *, exact_location: bool = True, own: b
             id=author.id,
             name=author.name,
             verification_level=author.verification_level,
+            id_verified=identity_service.shown_id_verified(author),
         ),
         created_at=post.created_at,
         updated_at=post.updated_at,
@@ -110,6 +111,7 @@ async def get_post(
             open=case.status in case_helper_service.JOINABLE_STATUSES,
             helper_status=helper.status if helper else None,
             ask_again_at=case_helper_service.can_ask_again_at(helper) if helper else None,
+            needs_id=not exact and identity_service.shown_id_verified(current_user) is False,
         )
     return response
 
@@ -206,6 +208,7 @@ async def get_my_posts(
                     id=current_user.id,
                     name=current_user.name,
                     verification_level=current_user.verification_level,
+                    id_verified=identity_service.shown_id_verified(current_user),
                 ),
                 created_at=post.created_at,
             )

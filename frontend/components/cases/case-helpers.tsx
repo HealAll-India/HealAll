@@ -47,6 +47,9 @@ const WORDS: Record<Answer, { button: string; question: (name: string) => string
   },
 };
 
+/** What accepting shares with someone whose ID isn't verified, while ID checks are on. */
+const ACCEPT_WITHOUT_ID = "They will see this case's notes. They see your exact address only once their ID is verified.";
+
 /** One of someone's buttons. */
 type Pressed = { who: string; answer: Answer };
 
@@ -96,13 +99,14 @@ export function CaseHelpers({ people, coordinatorId, busy, closed, onAccept, onD
   function question(person: CaseHelperDetail, ...answers: Answer[]) {
     if (asking?.who !== person.member.id || !answers.includes(asking.answer)) return null;
     const word = WORDS[asking.answer];
+    const detail = asking.answer === "accept" && person.member.id_verified === false ? ACCEPT_WITHOUT_ID : word.detail;
     // The API ends both, because the coordinator sees the address too.
     const endsCoordinating = asking.answer !== "accept" && person.member.id === coordinatorId;
     const send = { accept: onAccept, decline: onDecline, remove: onRemove }[asking.answer];
     return (
       <Question
         question={word.question(person.member.name)}
-        detail={endsCoordinating ? `They stop coordinating this case too. ${word.detail}` : word.detail}
+        detail={endsCoordinating ? `They stop coordinating this case too. ${detail}` : detail}
         confirm={word.confirm}
         keep={word.keep}
         danger={asking.answer !== "accept"}
@@ -127,7 +131,10 @@ export function CaseHelpers({ people, coordinatorId, busy, closed, onAccept, onD
           <div>
             <h2 id="case-waiting-title" className="case-section__title">Wants to help</h2>
             <p className="case-section__hint">
-              Anyone you accept sees your exact address and this case&apos;s notes. If you&apos;re not sure, ask to chat first.
+              {waiting.some(({ member }) => typeof member.id_verified === "boolean")
+                ? "Anyone you accept sees this case's notes. They see your exact address only if their ID is verified."
+                : "Anyone you accept sees your exact address and this case's notes."}{" "}
+              If you&apos;re not sure, ask to chat first.
             </p>
           </div>
           <ul className="case-team">
@@ -167,7 +174,7 @@ export function CaseHelpers({ people, coordinatorId, busy, closed, onAccept, onD
           <ul className="case-team">
             {helping.map((person) => (
               <li key={person.member.id} className="case-team__row case-team__row--answer">
-                <Person person={person} detail="Can see your exact address" />
+                <Person person={person} detail={person.sees_address === false ? "Can't see your exact address yet" : "Can see your exact address"} />
                 {question(person, "remove") ?? button(person, "remove")}
               </li>
             ))}
@@ -186,7 +193,7 @@ function Person({ person: { member }, detail }: { person: CaseHelperDetail; deta
         <strong>{member.name}</strong>
         <span>{detail}</span>
       </span>
-      <VerifiedBadge level={member.verification_level} />
+      <VerifiedBadge level={member.verification_level} idVerified={member.id_verified} />
     </>
   );
 }

@@ -11,7 +11,7 @@ from app.core.exceptions import ValidationException
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.post import AuthorInfo, FeedResponse, PostSummary, SocietyListResponse, SocietyOption
-from app.services import post_service
+from app.services import identity_service, post_service
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
@@ -71,6 +71,7 @@ async def get_feed(
                         id=author.id,
                         name=author.name,
                         verification_level=author.verification_level,
+                        id_verified=identity_service.shown_id_verified(author),
                     ),
                     created_at=post.created_at,
                 )

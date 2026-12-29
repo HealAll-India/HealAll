@@ -104,6 +104,8 @@ class AuthorInfo(BaseModel):
     id: UUID
     name: str
     verification_level: int
+    # Whether their ID was checked. None while ID checks are off.
+    id_verified: bool | None = None
 
 
 class PostCaseInfo(BaseModel):
@@ -116,6 +118,8 @@ class PostCaseInfo(BaseModel):
     helper_status: Literal["pending", "active", "declined", "withdrawn"] | None = None
     # After a no: when they can ask again. None once they can.
     ask_again_at: datetime | None = None
+    # Being accepted isn't enough: the exact address waits until the member's ID is verified.
+    needs_id: bool = False
 
 
 class PostResponse(BaseModel):
@@ -137,7 +141,8 @@ class PostResponse(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     # "exact" for the author, admins, the verifiers who checked the post, the
-    # case's coordinator and helpers the author accepted; "area" (no street
+    # case's coordinator and helpers the author accepted (with a verified ID,
+    # while ID checks are on); "area" (no street
     # address, pin rounded to about 1 km) for everyone else.
     location_precision: Literal["exact", "area"] = "exact"
     status: str

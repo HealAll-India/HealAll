@@ -54,10 +54,11 @@ def client_network(request: Request) -> str:
 
 
 def member_or_network(request: Request) -> str:
-    """Rate-limit key for signed-in routes: the member, wherever they connect from.
+    """Rate-limit key: the member when signed in, wherever they connect from.
 
-    Phones on one mobile network share an IP, and someone copying data can
-    change theirs. Without a valid token the route refuses the request anyway.
+    Phones on one mobile network share an IP, someone copying data can change
+    theirs, and members' reads arrive through the website, whose servers would
+    otherwise count as one visitor. Without a valid token it is the visitor.
     """
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
@@ -82,7 +83,7 @@ def storage_uri(settings: Settings) -> str | None:
 _STORAGE_URI = storage_uri(get_settings())
 
 limiter = Limiter(
-    key_func=client_ip,
+    key_func=member_or_network,
     default_limits=["200/minute"],
     storage_uri=_STORAGE_URI,
     # If Redis is unreachable, keep limiting per instance instead of failing

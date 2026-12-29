@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 29, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 30, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Privacy Policy</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           HealAll (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your privacy.
@@ -43,18 +43,19 @@ export default function PrivacyPolicyPage() {
           <li><strong>Notifications (optional):</strong> If you turn on notifications, the push address your browser gives us for each device and that device&rsquo;s browser name. Notifications never include message, comment or post text, and turning them off or signing out deletes that device&rsquo;s push address</li>
         </ul>
 
-        <h3>ID verification (optional)</h3>
+        <h3>ID verification</h3>
         <p>
-          You never need an ID to use HealAll. If you choose to verify, you can use Aadhaar or another ID, and we ask
-          for your consent on that page first.
+          You never need an ID to ask for help, or to help without a visit. While ID checks are open, you need a
+          verified ID to see the exact address of someone who accepts your help. You choose which: Aadhaar is never
+          required, and another ID works just as well. We ask for your consent on that page first.
         </p>
         <ul>
           <li><strong>Aadhaar:</strong> your photo or file is read on your own device and is never uploaded. We receive only the signed contents of its QR code: your name, date of birth, gender, address, photo, a scrambled copy of your phone and email, and the last 4 digits of your Aadhaar number. We use them for a moment to check UIDAI&rsquo;s signature, your name and that you are 18 or over. We then keep only the result, the last 4 digits, and when and to what wording you agreed. We never receive or store your full Aadhaar number</li>
           <li><strong>Driving licence, voter ID, passport or PAN:</strong> a picture with the ID number covered. Only HealAll admins can open it, and we record who opened it and when. We delete the picture as soon as an admin decides, and after 30 days at the latest. We keep the kind of ID, the result and when you agreed</li>
         </ul>
         <p>
-          Other members see only a badge saying your ID was verified. We don&rsquo;t share your ID details with anyone or
-          use them for anything else. You can remove your check from the Verify your ID page at any time.
+          Other members see only whether your ID was verified. We use that result for the badge and to decide who can
+          see an exact address. We don&rsquo;t share your ID details with anyone or use them for anything else. You can remove your check from the Verify your ID page at any time.
         </p>
 
         <h3>Information from Google (if you sign in with Google)</h3>
@@ -108,6 +109,12 @@ export default function PrivacyPolicyPage() {
             see that a request is for someone else, but only you and our verifiers see who that is to you. People who
             aren&rsquo;t signed in see neither.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
+          </li>
+          <li>
+            <strong>Your exact address</strong>: the address and map pin on your request are visible only to you, the
+            helpers you accept, your case&rsquo;s coordinator, the verifiers who checked your request and HealAll admins.
+            Helpers you accept while ID checks are open see them only once their ID is verified. Everyone else sees the
+            approximate area.
           </li>
           <li>
             <strong>Members list</strong>: from {MEMBERS_LIST_OPENS}, signed-in members can browse a list of HealAll
@@ -195,7 +202,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and two localStorage entries:
+          We use one essential cookie and three localStorage entries:
         </p>
         <ul>
           <li>
@@ -210,6 +217,10 @@ export default function PrivacyPolicyPage() {
             <strong><code>healall-visit</code> (localStorage)</strong>: the last date this browser was counted in
             our visitor totals, so we count it once a day. It holds only that date and stays until you clear this
             site&rsquo;s data in your browser.
+          </li>
+          <li>
+            <strong><code>healall-id-notice-closed</code> (localStorage)</strong>: when you closed the notice about
+            verifying your ID, so we leave it closed for 14 days. It holds only that time.
           </li>
         </ul>
         <p>
