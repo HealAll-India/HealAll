@@ -13,7 +13,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const api = vi.hoisted(() => ({ getAdminStats: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getAdminStats: vi.fn(),
+  getMembersListEmail: vi.fn(() => Promise.reject(new Error("not live yet"))),
+}));
 vi.mock("@/lib/api/admin", () => api);
 
 import AdminDashboardPage from "@/app/admin/dashboard/page";
