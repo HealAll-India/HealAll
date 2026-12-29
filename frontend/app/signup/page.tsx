@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { ageRanges } from "@/lib/constants";
+import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import type { AgeRange, UserRole } from "@/lib/types/api";
@@ -101,25 +102,13 @@ export default function SignupPage() {
     setError(null);
     setLoading(true);
     try {
-      // Normalise Indian phone numbers to strict E.164 (+91 + 10 digits).
-      // Users commonly type one of:
-      //   "9876543210", "09876543210", "+91 9876543210", "91 9876543210",
-      //   "(0) 98765-43210"
-      // Backend regex is ^\+91\d{10}$ — anything else returns a 422
-      // "Request validation failed" so we MUST collapse the variants
-      // here before POSTing.
-      const digits = phone.trim().replace(/[^\d]/g, "");
-      const local10 = digits.startsWith("91") && digits.length === 12
-        ? digits.slice(2)
-        : digits.startsWith("0") && digits.length === 11
-        ? digits.slice(1)
-        : digits;
-      if (local10.length !== 10) {
-        setError("Enter a 10-digit Indian mobile number.");
+      // The API takes only +91 and 10 digits; this reads the usual forms.
+      const normalizedPhone = toIndianMobile(phone);
+      if (!normalizedPhone) {
+        setError(PHONE_ERROR);
         setLoading(false);
         return;
       }
-      const normalizedPhone = `+91${local10}`;
 
       const res = await googleSignup({
         invite_code: inviteCode,
@@ -140,7 +129,7 @@ export default function SignupPage() {
         setStep("invite");
         refreshNonce();
       }
-      setError(googleErrorText(message, "Signup failed. Please try again."));
+      setError(inviteErrorText(googleErrorText(message, "Signup failed. Please try again.")));
     } finally {
       setLoading(false);
     }
@@ -215,6 +204,7 @@ export default function SignupPage() {
                   autoComplete="tel-national"
                   required
                 />
+                <span className="auth-hint">{PHONE_HINT}</span>
               </label>
               <IndiaLocationPicker value={city} onChange={setCity} required />
 
