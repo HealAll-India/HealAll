@@ -99,10 +99,9 @@ def is_listed(choice: bool | None) -> bool:
     return LISTED_BY_DEFAULT if choice is None else choice
 
 
-def _on_the_list() -> ColumnElement[bool]:
-    """Who the list shows. Needs an outer join to ``UserPrivacySettings``."""
+def in_good_standing() -> ColumnElement[bool]:
+    """Open, confirmed accounts of adults, not suspended or restricted right now."""
     return and_(
-        func.coalesce(UserPrivacySettings.show_in_members, LISTED_BY_DEFAULT),
         User.is_active,
         User.deleted_at.is_(None),
         or_(User.suspended_until.is_(None), User.suspended_until <= datetime.now(UTC)),
@@ -110,6 +109,11 @@ def _on_the_list() -> ColumnElement[bool]:
         User.verification_level >= VerificationLevel.PHONE_EMAIL_VERIFIED.value,
         User.age_range != AgeRange.TEEN.value,
     )
+
+
+def _on_the_list() -> ColumnElement[bool]:
+    """Who the list shows. Needs an outer join to ``UserPrivacySettings``."""
+    return and_(func.coalesce(UserPrivacySettings.show_in_members, LISTED_BY_DEFAULT), in_good_standing())
 
 
 def _city_is_shown() -> ColumnElement[bool]:
