@@ -43,9 +43,8 @@ Parameters:
 
   KeepAliveMinutes:
     Type: Number
-    Default: 9
     MinValue: 2
-    Description: Whole minutes between the calls that keep copies of the API awake.
+    Description: Set in deploy.sh. Whole minutes between the calls that keep copies of the API awake.
 
   # App settings that are not secret. Secrets (APP_SECRET_KEY, JWT_SECRET_KEY,
   # DATABASE_URL, REDIS_URL, RESEND_API_KEY, MSG91_API_KEY, SENTRY_DSN,

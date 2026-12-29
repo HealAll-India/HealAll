@@ -104,6 +104,7 @@ PARAMS=(
   "ApiDomainName=${DOMAIN}"
   "CertificateArn=${CERT_ARN}"
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
+  "KeepAliveMinutes=9"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
   "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
 )
