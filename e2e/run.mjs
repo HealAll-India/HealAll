@@ -21,13 +21,15 @@ async function open(width, height, phone, sharing) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => problems.push(`${width}: ${e.message}`));
-  page.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load/.test(m.text())) problems.push(`${width}: ${m.text().slice(0, 200)}`); });
+  page.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load|speed-insights/.test(m.text())) problems.push(`${width}: ${m.text().slice(0, 200)}`); });
   return page;
 }
 async function shot(page, name) {
   await page.waitForTimeout(500);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 0) problems.push(`${name} scrolls sideways by ${over}`);
+  const out = await page.$$eval('.news-share, .news-share a, .news-share button, .news-share p', (els) => els.filter((e) => e.getBoundingClientRect().right > e.closest('.news-card').getBoundingClientRect().right - 8).map((e) => e.textContent.slice(0, 40)));
+  if (out.length) problems.push(`${name} sticks out: ${out}`);
   await page.screenshot({ path: `shots/${name}.png` });
   console.log("shot", name);
 }
