@@ -89,11 +89,9 @@ def test_the_parameter_wins_over_the_old_secret(monkeypatch):
         return fake
 
     monkeypatch.setattr(boto3, "client", client)
-    config.get_settings.cache_clear()
-    try:
-        settings = config.get_settings()
-    finally:
-        config.get_settings.cache_clear()
+    # Around the cache: emptying it would give the tests after this one a
+    # second settings object that the rest of the app doesn't share.
+    settings = config.get_settings.__wrapped__()
     assert fake.calls == [("/healall-api-prod/app", True)]
     assert (settings.RESEND_API_KEY, settings.JWT_SECRET_KEY) == ("re_123", "from-env")
 
