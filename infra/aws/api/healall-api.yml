@@ -22,10 +22,10 @@ Parameters:
     Description: Issued ACM certificate for ApiDomainName in this region (deploy.sh requests it).
   MemorySize:
     Type: Number
-    Default: 1024
+    Default: 1769
     MinValue: 512
     MaxValue: 3008
-    Description: MB. Lambda's CPU share grows with memory, so 1024 starts noticeably faster than 512.
+    Description: MB. Lambda's CPU share grows with memory, and 1769 is one whole CPU. The app needs about 250 MB; starting it is CPU work.
   ThrottleRate:
     Type: Number
     Default: 25

@@ -22,6 +22,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.1",
+    date: "2026-12-30",
+    title: "Faster pages",
+    items: [
+      { tag: "fix", text: "Requests, announcements, messages and your own posts open faster. HealAll's server asks its database fewer questions, and signed-in pages take a shorter route from India." }
+    ]
+  },
+  {
     version: "v0.21.0",
     date: "2026-12-30",
     title: "Safer home visits",

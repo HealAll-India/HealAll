@@ -94,7 +94,7 @@ fi
 # 4. Stack --------------------------------------------------------------------
 echo "==> Deploying ${STACK_NAME}"
 # `cloudformation deploy` keeps the stack's current value for any parameter
-# left out here, so log retention is always set explicitly (7 days), and the
+# left out here, so log retention (7 days) and memory are always set, and the
 # optional settings are passed only when they have a value. An unset GitHub
 # secret then keeps what the stack already has (for example the Google
 # client id) instead of blanking it.
@@ -105,6 +105,7 @@ PARAMS=(
   "CertificateArn=${CERT_ARN}"
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
   "KeepAliveMinutes=9"
+  "MemorySize=${MEMORY_SIZE:-1769}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
   "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
 )
