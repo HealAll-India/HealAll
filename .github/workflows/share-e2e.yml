@@ -1,0 +1,30 @@
+# Scratch branch only, never merged: drives the share button in Chrome against
+# a stand-in API with made-up announcements. No secrets.
+name: share-e2e
+on:
+  push:
+    branches: [test/share-announcements-e2e]
+permissions:
+  contents: write # only to put the pictures on test/share-announcements-shots
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+      NEXT_PUBLIC_API_ORIGIN: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: (nohup node e2e/api.mjs > /tmp/api.log 2>&1 &)
+      - run: npm ci --silent && npx next build > /tmp/build.log && (nohup npx next start > /tmp/web.log 2>&1 &)
+        working-directory: frontend
+      - run: npm init -y > /dev/null && npm i --silent playwright-core && sleep 3 && node run.mjs
+        working-directory: e2e
+      - if: always()
+        run: |
+          tail -n 20 /tmp/web.log
+          git checkout -q --orphan shots && git rm -rqf --cached . && git add -f e2e/shots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of made-up announcements"
+          git push -qf origin HEAD:refs/heads/test/share-announcements-shots
