@@ -37,7 +37,7 @@ LISTED_BY_DEFAULT = True
 # Closed until members have had time to hide themselves: the switch and the
 # privacy policy go live first. Open it together with MEMBERS_PAGE_OPEN in
 # frontend/lib/data/members.ts.
-LIST_IS_OPEN = False
+LIST_IS_OPEN = True
 
 PAGE_SIZE = 24
 CACHE_SECONDS = 60
