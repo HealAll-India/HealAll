@@ -34,6 +34,7 @@ export default function VerificationAdminPage() {
   const hydrated = useHydrated();
   const token = useAuthStore((s) => s.accessToken);
   const roles = useAuthStore((s) => s.user?.roles) ?? NO_ROLES;
+  const myId = useAuthStore((s) => s.user?.id);
   const allowed = canOpenStaffPage("/admin/verification", roles);
 
   // null while loading; oldest submissions first once loaded.
@@ -163,6 +164,7 @@ export default function VerificationAdminPage() {
                       onNoteChange={(value) => setNotes((prev) => ({ ...prev, [item.post_id]: value }))}
                       onDecide={(decision) => void decide(item.post_id, decision)}
                       acting={actingOn === item.post_id}
+                      mine={Boolean(myId) && item.author.id === myId}
                     />
                   </li>
                 ))}
