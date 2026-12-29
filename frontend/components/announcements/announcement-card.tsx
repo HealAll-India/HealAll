@@ -13,6 +13,8 @@ import { ShareAnnouncement } from "./share-announcement";
 
 interface Props {
   item: Announcement;
+  /** Show the ways to share it straight away. */
+  startSharing?: boolean;
   /** Given only to admins. */
   manage?: { onEdit: () => void; onPin: () => Promise<void>; onDelete: () => Promise<void> };
 }
@@ -21,7 +23,7 @@ function fullDate(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" });
 }
 
-export function AnnouncementCard({ item, manage }: Props) {
+export function AnnouncementCard({ item, startSharing, manage }: Props) {
   const titleId = useId();
   // The server doesn't know the reader's time zone, so times wait for the browser.
   const hydrated = useHydrated();
@@ -59,7 +61,7 @@ export function AnnouncementCard({ item, manage }: Props) {
       <h2 id={titleId} className="news-card__title">{item.title}</h2>
       <p className="news-card__body"><LinkedText text={item.body} /></p>
 
-      {ANNOUNCEMENTS_PUBLIC ? <ShareAnnouncement item={item} /> : null}
+      {ANNOUNCEMENTS_PUBLIC ? <ShareAnnouncement item={item} startOpen={startSharing} /> : null}
 
       {manage ? (
         <footer className="news-card__manage">

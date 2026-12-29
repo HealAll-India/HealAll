@@ -10,7 +10,7 @@ const LEVELS: Record<number, { label: string; detail: string }> = {
   },
   2: {
     label: "ID verified",
-    detail: "Phone, email and a government ID were checked by the HealAll team.",
+    detail: "A government ID was checked, and its name matches this account.",
   },
 };
 

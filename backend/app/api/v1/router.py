@@ -12,6 +12,7 @@ from app.api.v1 import (
     community_verification,
     feed,
     google_auth,
+    identity,
     invites,
     issue_reports,
     messages,
@@ -47,6 +48,8 @@ router.include_router(moderation.router)
 router.include_router(ai_triage.router)
 router.include_router(uploads.router)
 router.include_router(admin.router)
+router.include_router(identity.router)
+router.include_router(identity.admin_router)
 router.include_router(issue_reports.router)
 router.include_router(public.router)
 router.include_router(push.router)

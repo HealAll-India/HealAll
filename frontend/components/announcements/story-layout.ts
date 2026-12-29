@@ -5,16 +5,18 @@ export type Measure = (text: string, size: number) => number;
 export interface StoryLayout {
   titleSize: number;
   title: string[];
+  bodySize: number;
   body: string[];
 }
 
 export const TITLE_LINE = 1.16;
-export const BODY_SIZE = 42;
-export const BODY_LINE = 60;
+export const BODY_LINE = 1.43;
 export const TITLE_GAP = 36;
 /** The largest that keeps the title to TITLE_LINES is used, or else the smallest. */
 const TITLE_SIZES = [84, 76, 68, 60, 54];
 const TITLE_LINES = 5;
+/** The smaller one is for texts that don't fit whole in the larger. Less than this is hard to read on a phone. */
+const BODY_SIZES = [42, 38];
 
 /** Letters as people see them, so an accent, a matra or an emoji is never split. */
 function letters(text: string): string[] {
@@ -59,6 +61,18 @@ export function clamp(lines: string[], max: number, width: number, measure: (tex
   return [...kept.slice(0, -1), `${last.join("").trimEnd()}…`];
 }
 
+/** How tall a line of the text is. An empty one is only a gap between paragraphs. */
+export function bodyLineHeight(line: string, size: number): number {
+  return size * BODY_LINE * (line ? 1 : 0.5);
+}
+
+/** How many of the lines fit in this height. */
+function linesThatFit(lines: string[], size: number, height: number): number {
+  let used = 0;
+  const over = lines.findIndex((line) => (used += bodyLineHeight(line, size)) > height);
+  return over === -1 ? lines.length : over;
+}
+
 /** The whole title, and as much of the text as fits under it. */
 export function layoutStory(
   text: { title: string; body: string },
@@ -72,8 +86,16 @@ export function layoutStory(
     title = wrap(text.title, box.width, (part) => measure.title(part, size));
     if (title.length <= TITLE_LINES) break;
   }
-  const measureBody = (part: string) => measure.body(part, BODY_SIZE);
   const left = box.height - title.length * titleSize * TITLE_LINE - TITLE_GAP;
-  const lines = text.body ? wrap(text.body, box.width, measureBody) : [];
-  return { titleSize, title, body: clamp(lines, Math.floor(left / BODY_LINE), box.width, measureBody) };
+  let bodySize = 0;
+  let body: string[] = [];
+  for (bodySize of BODY_SIZES) {
+    const size = bodySize;
+    const measureBody = (part: string) => measure.body(part, size);
+    const lines = text.body ? wrap(text.body, box.width, measureBody) : [];
+    const fit = linesThatFit(lines, size, left);
+    body = clamp(lines, fit, box.width, measureBody);
+    if (fit === lines.length) break;
+  }
+  return { titleSize, title, bodySize, body };
 }

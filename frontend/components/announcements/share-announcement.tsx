@@ -9,12 +9,24 @@ import type { Announcement } from "@/lib/types/api";
 
 import { STORY_HEIGHT, STORY_WIDTH, drawStory } from "./story-picture";
 
+interface Props {
+  item: Announcement;
+  /** Open from the start and in view: for the admin who has just posted it. */
+  startOpen?: boolean;
+}
+
 /** Share button on an announcement, for everyone. */
-export function ShareAnnouncement({ item }: { item: Announcement }) {
-  const [open, setOpen] = useState(false);
+export function ShareAnnouncement({ item, startOpen = false }: Props) {
+  const [open, setOpen] = useState(startOpen);
   const panelId = useId();
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (startOpen) box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [startOpen]);
+
   return (
-    <div className="news-card__share">
+    <div className="news-card__share" ref={box}>
       <button
         type="button"
         className="secondary"

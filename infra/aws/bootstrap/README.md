@@ -50,6 +50,7 @@ Variables:
 | `API_DEPLOY_ENABLED` | optional; `false` pauses deploys (on by default) |
 | `APP_ALLOWED_ORIGIN_REGEX` | optional, extra CORS origins |
 | `AI_TRIAGE_ENABLED` | optional, `true` or `false` |
+| `ID_VERIFICATION_ENABLED` | optional, `true` or `false`; off by default |
 
 Secrets, all optional: `MSG91_TEMPLATE_ID_OTP`, `GOOGLE_CLIENT_ID` (not
 secret; when unset the stack keeps its current value). `APP_SECRET_KEY`,
