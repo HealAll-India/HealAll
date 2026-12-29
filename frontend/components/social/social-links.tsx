@@ -12,17 +12,11 @@ const LOGO_SIZE = 30;
  * HealAll on Instagram and WhatsApp. WhatsApp leads to the community page, which
  * says that phone numbers are visible in the group, and goes when that page does.
  */
-export function SocialLinks({
-  communityIsOpen = COMMUNITY_IS_OPEN,
-  instagramLogo = INSTAGRAM_LOGO,
-}: {
-  communityIsOpen?: boolean;
-  instagramLogo?: string | null;
-}) {
+export function SocialLinks({ communityIsOpen = COMMUNITY_IS_OPEN }: { communityIsOpen?: boolean }) {
   return (
     <nav className="social-links" aria-label="HealAll on social media">
       <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="social-links__link">
-        {instagramLogo ? <Image src={instagramLogo} alt="" width={LOGO_SIZE} height={LOGO_SIZE} unoptimized /> : null}
+        <Image src={INSTAGRAM_LOGO} alt="" width={LOGO_SIZE} height={LOGO_SIZE} unoptimized />
         Instagram
       </a>
       {communityIsOpen ? (
