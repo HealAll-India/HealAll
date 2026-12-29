@@ -150,3 +150,11 @@ describe("LoginPage while text codes are off", () => {
     expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "new.person@example.com" });
   });
 });
+
+describe("LoginPage social links", () => {
+  it("shows Instagram and WhatsApp under the sign-in form", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "Instagram" }).getAttribute("href")).toBe("https://www.instagram.com/healallindia");
+    expect(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe("/community");
+  });
+});

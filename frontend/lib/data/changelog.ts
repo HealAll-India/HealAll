@@ -22,6 +22,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.16.1",
+    date: "2026-12-29",
+    title: "Find us on Instagram",
+    items: [
+      { tag: "feature", text: "The home page and the login page now link to HealAll on Instagram and to our WhatsApp community page." }
+    ]
+  },
+  {
     version: "v0.16.0",
     date: "2026-12-29",
     title: "Find requests in your society, and ask for someone else",
