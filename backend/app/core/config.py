@@ -121,6 +121,17 @@ class Settings(BaseSettings):
     # Gateway directly. Unset (local dev, Railway): no check.
     ORIGIN_VERIFY_SECRET: str | None = None
 
+    # Accounts a day that can be made without an invite code once a head admin
+    # opens sign-up. Each one costs an email (Resend's free plan sends 100 a
+    # day, sign-in codes included) and may need a moderator.
+    OPEN_SIGNUP_DAILY_LIMIT: int = Field(default=50, ge=0)
+
+    # Cloudflare Turnstile, for sign-ups without an invite code. The site key is
+    # public. The check is off, and production sign-up can't be opened, until
+    # the secret is set.
+    TURNSTILE_SITE_KEY: str = "0x4AAAAAAHEADnfme9wOfkzS"
+    TURNSTILE_SECRET_KEY: str | None = None
+
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)
 

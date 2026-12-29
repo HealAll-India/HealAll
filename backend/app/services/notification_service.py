@@ -428,6 +428,14 @@ async def send_otp_email(email: str, otp_code: str, purpose: str = "verification
     await _provider.send_email(email, subject, html_body)
 
 
+async def send_signup_help_email(email: str) -> bool:
+    """Tell someone who signed up with a phone number already in use what to do next."""
+    from app.services.email_templates import signup_help_email
+
+    subject, html_body = signup_help_email()
+    return await _provider.send_email(email, subject, html_body)
+
+
 async def send_welcome_email(email: str, name: str) -> bool:
     """Send a welcome email after successful signup."""
     from app.services.email_templates import welcome_email as build_welcome_email

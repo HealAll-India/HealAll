@@ -37,12 +37,15 @@ export interface SignupRequest {
   email: string;
   city: string;
   age_range: AgeRange;
-  invite_code: string;
+  /** Left out when sign-up is open and the person has no code. */
+  invite_code?: string;
+  /** From the bot check; only needed without a code. */
+  bot_check_token?: string;
   roles: Extract<UserRole, "help_seeker" | "helper">[];
 }
 
 export interface SignupResponse {
-  id: UUID;
+  id: UUID | null;
   name: string;
   verification_level: number;
   pending_verification: string[];
@@ -532,8 +535,27 @@ export interface InviteCodeResponse {
   is_available: boolean;
 }
 
+export interface PublicSignupMode {
+  invite_required: boolean;
+  /** Cloudflare Turnstile site key, or null when no bot check is needed. */
+  bot_check_site_key?: string | null;
+}
+
+/** The "Who can join" switch, as admins see it. */
+export interface SignupModeResponse {
+  invite_required: boolean;
+  bot_check_on: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
+  joined_last_24h: number;
+  daily_limit: number;
+}
+
 export interface GoogleSignupRequest {
-  invite_code: string;
+  /** Left out when sign-up is open and the person has no code. */
+  invite_code?: string;
+  /** From the bot check; only needed without a code. */
+  bot_check_token?: string;
   id_token: string;
   nonce?: string;
   phone: string;

@@ -34,6 +34,7 @@ def _require_l1(user: User) -> None:
     """
     if user.verification_level < 1:
         raise ForbiddenException("Only verified members (L1+) can access community verification")
+    community_verification_service.ensure_can_vote(user)
 
 
 def _votes_to_summary(votes: dict[str, int], threshold: int) -> CommunityVoteSummary:
