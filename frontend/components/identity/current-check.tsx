@@ -67,7 +67,7 @@ export function CurrentCheck({ token, check, onWithdrawn }: Props) {
       <p className="idv-state__text">
         {waiting
           ? "An admin will check your picture. You can keep using HealAll meanwhile."
-          : "Other members see an ID verified badge next to your name. They never see your ID or its details."}
+          : "Other members see an ID verified badge next to your name, never your ID or its details. When someone accepts your help, you can see their exact address."}
       </p>
       <dl className="idv-facts">
         <div>
@@ -92,7 +92,7 @@ export function CurrentCheck({ token, check, onWithdrawn }: Props) {
           <p>
             {waiting
               ? "This deletes the picture and your request."
-              : "This deletes what we kept and removes your badge. You can verify again later."}
+              : "This deletes what we kept and removes your badge. You may stop seeing the exact address of people you help. You can verify again later."}
           </p>
           <div className="idv-confirm__buttons">
             <button type="button" className="danger" disabled={busy} onClick={() => void withdraw()}>

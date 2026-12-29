@@ -20,6 +20,7 @@ import { useWhatsAppStore } from "@/lib/stores/whatsapp-store";
 import { AccountMenu } from "./account-menu";
 import { AnnouncementNotice } from "./announcement-notice";
 import { AnnouncementsButton } from "./announcements-button";
+import { IdNotice } from "./id-notice";
 import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isNewsNoticeHidden, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
 import { useAnnouncementCount } from "./use-announcement-count";
@@ -134,6 +135,15 @@ export function AppShell({ children }: Props) {
           key={isAuthed ? user?.id : "visitor"}
           token={isAuthed ? accessToken : null}
           unread={newsCount}
+          hidden={isNewsNoticeHidden(pathname)}
+        />
+      ) : null}
+      {isAuthed && user ? (
+        <IdNotice
+          key={`id-${user.id}`}
+          unread={newsCount}
+          verificationLevel={user.verification_level ?? 0}
+          pathname={pathname}
           hidden={isNewsNoticeHidden(pathname)}
         />
       ) : null}

@@ -174,6 +174,8 @@ export interface AuthorInfo {
   id: UUID;
   name: string;
   verification_level: number;
+  /** Null while ID checks are off, missing on an older API. */
+  id_verified?: boolean | null;
 }
 
 export interface PostResponse {
@@ -210,6 +212,8 @@ export interface PostCaseInfo {
   helper_status: "pending" | "active" | "declined" | "withdrawn" | null;
   /** After a no: when you can ask again. Null once you can. */
   ask_again_at: string | null;
+  /** The exact address waits until your ID is verified, even once you're accepted. */
+  needs_id?: boolean;
 }
 
 export interface PostSummary {
@@ -318,6 +322,8 @@ export interface CaseResponse {
   viewer_has_offered?: boolean;
   /** After a no: when you can ask to join again. */
   ask_again_at?: string | null;
+  /** On a single case: you're helping, but the exact address waits until your ID is verified. */
+  viewer_needs_id?: boolean;
   /** Only for the author: how many people are waiting for an answer. */
   waiting_count?: number;
   closure_requested_by: UUID | null;
@@ -348,9 +354,11 @@ export interface CaseHelperResponse {
 
 /** Someone who wants to help, or is helping, as the author sees them. */
 export interface CaseHelperDetail {
-  member: { id: UUID; name: string; verification_level: number };
+  member: { id: UUID; name: string; verification_level: number; id_verified?: boolean | null };
   status: "pending" | "active";
   offered_at: string;
+  /** Missing on an older API, where everyone helping does. */
+  sees_address?: boolean;
 }
 
 export interface CaseNoteResponse {
