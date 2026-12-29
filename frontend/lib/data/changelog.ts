@@ -31,6 +31,15 @@ export const CHANGELOG: ChangelogEntry[] = [
     ]
   },
   {
+    version: "v0.18.1",
+    date: "2026-12-29",
+    title: "Invite links fill in your code",
+    items: [
+      { tag: "feature", text: "Opening an invite link fills in the code on the sign-up page. You can still change it before you join." },
+      { tag: "feature", text: "Admins can copy a sign-up link for each invite code, next to the code itself." }
+    ]
+  },
+  {
     version: "v0.18.0",
     date: "2026-12-29",
     title: "See how many people visit",
