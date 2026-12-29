@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.22.0",
+    date: "2027-01-06",
+    title: "The members list is open",
+    items: [
+      { tag: "feature", text: "See who else is on HealAll: open the account menu and choose Members. You can filter by city and skill." },
+      { tag: "feature", text: "The list shows a member's name, photo, city, skills and tag, never a phone number, an email or who asked for help. To stay out of it, turn off \"Show me in the members list\" on your profile, under Privacy." }
+    ]
+  },
+  {
     version: "v0.21.0",
     date: "2026-12-30",
     title: "Safer home visits",

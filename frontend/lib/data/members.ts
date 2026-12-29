@@ -1,11 +1,11 @@
 /**
  * Whether the members page can be opened.
  *
- * Off, /members is a 404 and nothing links to it, but members can already hide
- * themselves in their privacy settings. Turn it on together with LIST_IS_OPEN
- * in backend/app/services/member_list_service.py, no sooner than the date below.
+ * Off, /members is a 404 and nothing links to it, but members can still hide
+ * themselves in their privacy settings. It goes together with LIST_IS_OPEN in
+ * backend/app/services/member_list_service.py: open that one first.
  */
-export const MEMBERS_PAGE_OPEN: boolean = false;
+export const MEMBERS_PAGE_OPEN: boolean = true;
 
 /** The date the privacy policy, sign-up and the switch give for the list opening. */
 export const MEMBERS_LIST_OPENS = "January 6, 2027";
