@@ -219,6 +219,11 @@
 .hsec__foot-link { color: #059669; font-weight: 600; font-size: 13px; text-decoration: none; }
 .hsec__foot-link:hover { text-decoration: underline; }
 
+.home-about__heading { font-size: 16px; font-weight: 700; margin: 0 0 8px; }
+.home-about__text { font-size: 14px; line-height: 1.6; margin: 0 0 8px; }
+.home-about__list { font-size: 14px; line-height: 1.6; margin: 0; padding-left: 20px; list-style: disc; }
+.home-about__list li + li { margin-top: 6px; }
+
 /* PDF scroll rail */
 .pdf-scroll { margin: 16px 0; }
 .pdf-scroll__rail {
