@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   CircleCheck,
   House,
   LayoutDashboard,
@@ -55,6 +56,7 @@ const ROLE_LINKS: readonly RoleLink[] = [
   { href: "/admin/verification", label: "Verification queue", Icon: UserCheck, roles: ["case_verifier", "admin", "head_admin"] },
   { href: "/invites", label: "Invites", Icon: Ticket, roles: ["admin", "head_admin"] },
   { href: "/admin/dashboard", label: "Dashboard", Icon: LayoutDashboard, roles: ["admin", "head_admin"] },
+  { href: "/admin/analytics", label: "Analytics", Icon: ChartColumn, roles: ["admin", "head_admin"] },
 ];
 
 /** Staff tools the given roles may open (same gating the old nav used). */

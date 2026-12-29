@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.15.0",
+    date: "2026-12-29",
+    title: "Analytics for admins",
+    items: [
+      { tag: "feature", text: "Admins get an Analytics page: members and usage per month as totals only, with no cookies and nothing about any one member." },
+      { tag: "fix", text: "Sign-in codes are now deleted as soon as you use them." }
+    ]
+  },
+  {
     version: "v0.14.0",
     date: "2026-12-28",
     title: "You choose who comes to help",
@@ -29,7 +38,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Your exact address now shows only to helpers you accept, your case's coordinator, the verifiers who checked your request and HealAll admins. Everyone else sees the approximate area." },
       { tag: "feature", text: "Want to help with a request in person? Use Ask to join on its page. If your notifications are on, you'll get one when you're accepted." },
       { tag: "feature", text: "Redesigned case pages: who is helping, private notes with the newest first, and a clear way to close a case or stop helping." },
-      { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." }
+      { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." },
+      { tag: "fix", text: "Sign-up accepts your mobile number however you type it: with 0, 91 or +91 in front, or with spaces." },
+      { tag: "fix", text: "Sign in with Google or email for now, since codes by text message aren't working yet." }
     ]
   },
   {

@@ -24,7 +24,7 @@ describe("nav-config", () => {
     expect(roleLinks(["moderator"]).map((l) => l.label)).toEqual(["Moderation"]);
     expect(roleLinks(["case_verifier"]).map((l) => l.label)).toEqual(["Verification queue"]);
     expect(roleLinks(["admin"]).map((l) => l.label)).toEqual([
-      "Moderation", "Verification queue", "Invites", "Dashboard",
+      "Moderation", "Verification queue", "Invites", "Dashboard", "Analytics",
     ]);
   });
 
