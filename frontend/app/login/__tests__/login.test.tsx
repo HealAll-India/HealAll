@@ -26,7 +26,6 @@ const USER = { id: "u1", name: "Priya Sharma" } as UserInfo;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.unstubAllEnvs();
   auth.getGoogleNonce.mockResolvedValue({ nonce: "n" });
   globalThis.ResizeObserver = class {
     observe() {}
@@ -35,34 +34,30 @@ beforeEach(() => {
 });
 
 function typeIdentifier(value: string) {
-  fireEvent.change(screen.getByLabelText(/mobile number or email/i), { target: { value } });
+  fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: /send code/i }));
 }
 
-describe("LoginPage with text codes on", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_PHONE_CODES", "on");
-  });
-
-  it("asks for the number first, then the code, and signs in", async () => {
+describe("LoginPage", () => {
+  it("asks for the email first, then the code, and signs in", async () => {
     auth.resendOtp.mockResolvedValue({ message: "sent" });
     auth.login.mockResolvedValue({ access_token: "t", token_type: "bearer", expires_in: 900, user: USER });
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
+    typeIdentifier("priya@example.com");
     expect(await screen.findByText(/sent it a 6-digit code/i)).toBeTruthy();
-    expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "98765 43210" });
+    expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "priya@example.com" });
 
     fireEvent.change(screen.getByLabelText(/6-digit code/i), { target: { value: "12 34 56" } });
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
-    expect(auth.login).toHaveBeenCalledWith({ phone_or_email: "98765 43210", otp_code: "123456" });
+    expect(auth.login).toHaveBeenCalledWith({ phone_or_email: "priya@example.com", otp_code: "123456" });
   });
 
   it("checks the identifier before calling the API", () => {
     render(<LoginPage />);
-    typeIdentifier("12345");
-    expect(screen.getByRole("alert").textContent).toMatch(/10-digit mobile number/i);
+    typeIdentifier("priya");
+    expect(screen.getByRole("alert").textContent).toMatch(/enter the email address on your account/i);
     expect(auth.resendOtp).not.toHaveBeenCalled();
   });
 
@@ -81,9 +76,9 @@ describe("LoginPage with text codes on", () => {
     auth.resendOtp.mockRejectedValue(new ApiError(UNREACHABLE_MESSAGE, 0, "NETWORK_ERROR"));
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
+    typeIdentifier("priya@example.com");
     expect((await screen.findByRole("alert")).textContent).toBe(UNREACHABLE_MESSAGE);
-    expect(screen.getByLabelText(/mobile number or email/i)).toBeTruthy();
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
   });
 
   it("clears the old code and refocuses the code field after a resend", async () => {
@@ -92,7 +87,7 @@ describe("LoginPage with text codes on", () => {
       auth.resendOtp.mockResolvedValue({ message: "sent" });
       render(<LoginPage />);
 
-      typeIdentifier("98765 43210");
+      typeIdentifier("priya@example.com");
       const codeField = (await screen.findByLabelText(/6-digit code/i)) as HTMLInputElement;
       fireEvent.change(codeField, { target: { value: "111111" } });
       expect(screen.getByRole("button", { name: /resend code in/i })).toHaveProperty("disabled", true);
@@ -110,18 +105,18 @@ describe("LoginPage with text codes on", () => {
     }
   });
 
-  it("lets the member change the number", async () => {
+  it("lets the member change the email", async () => {
     auth.resendOtp.mockResolvedValue({ message: "sent" });
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
+    typeIdentifier("priya@example.com");
     fireEvent.click(await screen.findByRole("button", { name: /change/i }));
-    expect(screen.getByLabelText(/mobile number or email/i)).toBeTruthy();
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
     expect(screen.queryByLabelText(/6-digit code/i)).toBeNull();
   });
 });
 
-describe("LoginPage while text codes are off", () => {
+describe("LoginPage sends codes by email only", () => {
   function typeEmail(value: string) {
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: /send code/i }));
@@ -137,7 +132,9 @@ describe("LoginPage while text codes are off", () => {
   it("points a phone number to email or Google instead of sending a text", () => {
     render(<LoginPage />);
     typeEmail("+91 98765 43210");
-    expect(screen.getByRole("alert").textContent).toMatch(/text message aren't working yet.*email.*google/i);
+    const alert = screen.getByRole("alert").textContent ?? "";
+    expect(alert).toMatch(/email on your healall account.*google/i);
+    expect(alert).not.toMatch(/yet|text message/i);
     expect(auth.resendOtp).not.toHaveBeenCalled();
   });
 

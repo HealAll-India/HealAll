@@ -37,7 +37,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
-# At INFO it logs whole addresses, and MSG91's holds the phone number, the code and our key.
+# At INFO it logs whole addresses, which can hold a member's details, a code or a key.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 

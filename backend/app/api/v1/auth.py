@@ -33,7 +33,6 @@ from app.services import auth_service, invite_service, notification_service, sig
 
 # Celery tasks available for when worker service is deployed on Railway:
 # from app.worker.tasks import send_otp_email as celery_send_otp_email
-# from app.worker.tasks import send_otp_sms as celery_send_otp_sms
 
 settings = get_settings()
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -145,14 +144,9 @@ async def signup(
         await invite_service.validate_and_use_invite(db, signup_data.invite_code)
     user = await auth_service.create_user(db, signup_data)
 
-    # TEMP: Phone OTP bypassed — SMS/WhatsApp verification coming soon.
-    # Auto-verify phone so users reach PHONE_EMAIL_VERIFIED after email OTP.
-    # To restore: remove this line and uncomment the phone_otp block below.
+    # HealAll doesn't send codes by text message, so the phone number is kept
+    # as a contact detail and counted as checked; the email code verifies.
     user = await auth_service.mark_phone_verified(db, user)
-
-    # # SMS OTP (coming soon — wire back when WhatsApp/MSG91 is configured):
-    # phone_otp, _ = await auth_service.create_otp(db, user.phone, purpose="signup")
-    # celery_send_otp_sms.delay(str(user.phone), phone_otp, "signup")
 
     email_otp, _ = await auth_service.create_otp(db, user.email, purpose="signup")
 
@@ -183,9 +177,9 @@ async def verify_otp(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> VerifyOTPResponse:
     """
-    Verify OTP for phone or email.
+    Verify an emailed code.
 
-    After both phone and email are verified, user reaches verification level 1.
+    Once the email is verified, the member reaches verification level 1.
     """
     # Verify OTP
     await _check_otp(db, verify_data.phone_or_email, verify_data.otp_code)
@@ -193,11 +187,8 @@ async def verify_otp(
     # Get user
     user = await auth_service.get_user_by_phone_or_email(db, verify_data.phone_or_email)
 
-    # Mark as verified
-    if verify_data.phone_or_email.startswith("+"):
-        user = await auth_service.mark_phone_verified(db, user)
-    else:
-        user = await auth_service.mark_email_verified(db, user)
+    # Codes only go by email, so this verifies the email address.
+    user = await auth_service.mark_email_verified(db, user)
 
     # Auto-login: issue tokens when user reaches full verification (level >= 1)
     access_token = None
@@ -210,7 +201,7 @@ async def verify_otp(
     resp = VerifyOTPResponse(
         verified=True,
         verification_level=user.verification_level,
-        message=f"{'Phone' if verify_data.phone_or_email.startswith('+') else 'Email'} verified successfully!",
+        message="Email verified successfully!",
     )
 
     if access_token:
@@ -232,12 +223,10 @@ async def resend_otp(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ResendOTPResponse:
     """
-    Resend OTP to phone or email.
+    Send a sign-in code to an email address.
 
     Rate limited to 5 requests per hour.
     """
-    medium = "phone" if resend_data.phone_or_email.startswith("+") else "email"
-
     # Only send to addresses that belong to an account, so this endpoint
     # can't be used to mail or text strangers. Answer the same either way so
     # it doesn't reveal which addresses have accounts.
@@ -247,13 +236,14 @@ async def resend_otp(
         user = None
 
     if user is not None:
-        code = auth_service.review_code_for(user) if medium == "email" else None
+        code = auth_service.review_code_for(user)
         otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login", code=code)
         await db.commit()
-        sender = notification_service.send_otp_sms if medium == "phone" else notification_service.send_otp_email
-        await after_response(background_tasks, sender, resend_data.phone_or_email, otp, "login")
+        await after_response(
+            background_tasks, notification_service.send_otp_email, resend_data.phone_or_email, otp, "login"
+        )
 
-    return ResendOTPResponse(message=f"OTP sent to {medium}")
+    return ResendOTPResponse(message="OTP sent to email")
 
 
 @router.post("/token", response_model=TokenResponse)
@@ -265,7 +255,7 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TokenResponse:
     """
-    Login with phone/email and OTP.
+    Sign in with an emailed code.
 
     Returns access token and sets refresh token in httpOnly cookie.
     """

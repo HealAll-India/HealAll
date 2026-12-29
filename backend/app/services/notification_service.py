@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import smtplib
 from abc import ABC, abstractmethod
@@ -32,10 +31,6 @@ class NotificationProvider(ABC):
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         """Send an email. Returns True on success."""
 
-    async def send_otp(self, phone: str, otp_code: str, message: str) -> bool:
-        """Send a one-time code by SMS. Providers with an OTP API override this."""
-        return await self.send_sms(phone, message)
-
 
 # ---------------------------------------------------------------------------
 # ConsoleProvider — default for development
@@ -52,69 +47,6 @@ class ConsoleProvider(NotificationProvider):
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         logger.info("[CONSOLE EMAIL] To: %s | Subject: %s | Body: %s", to, subject, body)
         return True
-
-
-# ---------------------------------------------------------------------------
-# MSG91Provider — real SMS via MSG91 HTTP API, console fallback for email
-# ---------------------------------------------------------------------------
-
-
-class MSG91Provider(NotificationProvider):
-    """Sends SMS via MSG91; falls back to console for email."""
-
-    def __init__(self) -> None:
-        self._api_key = settings.MSG91_API_KEY or ""
-        self._sender_id = settings.MSG91_SENDER_ID or "HEALLL"
-        self._template_id = settings.MSG91_TEMPLATE_ID_OTP or ""
-        self._console = ConsoleProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        # MSG91 is only wired for one-time codes (Send OTP API, which renders an
-        # approved DLT template). Free-text SMS is not supported here.
-        # Reported as not sent, and nothing about the member goes to the logs.
-        logger.warning("MSG91Provider.send_sms: free-text SMS is not supported; not sent")
-        return False
-
-    async def send_otp(self, phone: str, otp_code: str, message: str) -> bool:
-        """Send ``otp_code`` through MSG91's Send OTP API v5.
-
-        MSG91 puts the code into the approved template itself, so it must get
-        the bare digits, never a sentence, and a template id is required.
-        """
-        if not self._template_id:
-            logger.error("MSG91 SMS not sent: MSG91_TEMPLATE_ID_OTP is not set")
-            return False
-        if not (otp_code.isdigit() and 4 <= len(otp_code) <= 9):
-            logger.error("MSG91 SMS not sent: the code must be 4 to 9 digits")
-            return False
-        try:
-            import httpx
-
-            url = "https://control.msg91.com/api/v5/otp"
-            params = {
-                "template_id": self._template_id,
-                "mobile": phone.lstrip("+"),
-                "otp": otp_code,
-            }
-            headers = {"Content-Type": "application/json", "authkey": self._api_key}
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, params=params, headers=headers)
-            body: dict[str, object] = {}
-            with contextlib.suppress(ValueError):
-                body = resp.json()
-            # MSG91 can answer 200 with {"type": "error", ...}.
-            if resp.status_code == 200 and body.get("type") != "error":
-                logger.info("MSG91 OTP sent")
-                return True
-            logger.error("MSG91 OTP failed: status=%s type=%s", resp.status_code, body.get("type"))
-            return False
-        except Exception:
-            logger.exception("MSG91Provider.send_otp error")
-            return False
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        logger.info("MSG91Provider has no email capability; using console fallback")
-        return await self._console.send_email(to, subject, body)
 
 
 # ---------------------------------------------------------------------------
@@ -339,50 +271,6 @@ class WhatsAppSMTPProvider(NotificationProvider):
 
 
 # ---------------------------------------------------------------------------
-# CombinedProvider — MSG91 for SMS + SMTP for email
-# ---------------------------------------------------------------------------
-
-
-class CombinedProvider(NotificationProvider):
-    """Delegates SMS to MSG91Provider and email to SMTPProvider."""
-
-    def __init__(self) -> None:
-        self._sms = MSG91Provider()
-        self._email = SMTPProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._sms.send_sms(phone, message)
-
-    async def send_otp(self, phone: str, otp_code: str, message: str) -> bool:
-        return await self._sms.send_otp(phone, otp_code, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
-# MSG91ResendProvider — MSG91 for SMS + Resend for email
-# ---------------------------------------------------------------------------
-
-
-class MSG91ResendProvider(NotificationProvider):
-    """Delegates SMS to MSG91Provider and email to ResendProvider."""
-
-    def __init__(self) -> None:
-        self._sms = MSG91Provider()
-        self._email = ResendProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._sms.send_sms(phone, message)
-
-    async def send_otp(self, phone: str, otp_code: str, message: str) -> bool:
-        return await self._sms.send_otp(phone, otp_code, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
 # Provider selection (at module-load time)
 # ---------------------------------------------------------------------------
 
@@ -390,13 +278,9 @@ class MSG91ResendProvider(NotificationProvider):
 def _select_provider() -> NotificationProvider:
     has_resend = bool(settings.RESEND_API_KEY)
     has_whatsapp = bool(settings.WHATSAPP_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID)
-    has_msg91 = bool(settings.MSG91_API_KEY)
     has_smtp = bool(settings.SMTP_HOST)
 
     # Resend preferred over SMTP (Railway blocks SMTP ports 25/465/587)
-    if has_msg91 and has_resend:
-        logger.info("NotificationProvider: MSG91ResendProvider (MSG91 SMS + Resend email)")
-        return MSG91ResendProvider()
     if has_resend:
         logger.info("NotificationProvider: ResendProvider (Resend email, SMS console)")
         return ResendProvider()
@@ -406,12 +290,6 @@ def _select_provider() -> NotificationProvider:
     if has_whatsapp:
         logger.info("NotificationProvider: WhatsAppProvider (WhatsApp OTP, email console)")
         return WhatsAppProvider()
-    if has_msg91 and has_smtp:
-        logger.info("NotificationProvider: CombinedProvider (MSG91 + SMTP)")
-        return CombinedProvider()
-    if has_msg91:
-        logger.info("NotificationProvider: MSG91Provider (SMS real, email console)")
-        return MSG91Provider()
     if has_smtp:
         logger.info("NotificationProvider: SMTPProvider (email real, SMS console)")
         return SMTPProvider()
@@ -436,16 +314,6 @@ async def send_sms(phone: str, message: str) -> bool:
 async def send_email(to: str, subject: str, body: str) -> bool:
     """Send an email via the configured provider."""
     return await _provider.send_email(to, subject, body)
-
-
-async def send_otp_sms(phone: str, otp_code: str, purpose: str = "verification") -> None:
-    """Send an OTP via SMS.
-
-    Matches the interface expected by auth.py and tasks.py callers.
-    ``purpose`` defaults to 'verification' so existing 2-arg call sites continue to work.
-    """
-    message = f"Your HealAll OTP for {purpose} is: {otp_code}. Valid for 10 minutes. Do not share this code."
-    await _provider.send_otp(phone, otp_code, message)
 
 
 async def send_otp_email(email: str, otp_code: str, purpose: str = "verification") -> None:
