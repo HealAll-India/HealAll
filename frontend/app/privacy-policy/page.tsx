@@ -65,6 +65,19 @@ export default function PrivacyPolicyPage() {
           to send you marketing or transfer your data to third parties.
         </p>
 
+        <h3>Information from WhatsApp (if you choose &ldquo;Continue with WhatsApp&rdquo;)</h3>
+        <p>
+          You send HealAll one ready-written WhatsApp message. WhatsApp is run by Meta, which passes the message to us
+          with your WhatsApp phone number, the ID it gives you for our business, your WhatsApp profile name and your
+          username if you have one. We never message you back on WhatsApp.
+        </p>
+        <ul>
+          <li>We keep your WhatsApp number and that ID on your account, so that WhatsApp can sign you in. If WhatsApp hides your number, we keep only the ID</li>
+          <li>We don&rsquo;t keep the message, your WhatsApp profile name or your username</li>
+          <li>Other members can&rsquo;t see your WhatsApp number, unless it is also your phone number here and you choose to show that on your profile</li>
+          <li>You can stop this from your profile at any time. We then delete the number and the ID</li>
+        </ul>
+
         <h3>Automatically collected information</h3>
         <ul>
           <li>IP address and browser/device type (for security and rate limiting)</li>
@@ -74,7 +87,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="3. How We Use Your Information">
         <ul>
-          <li><strong>Account creation and authentication</strong>: verify identity via OTP or Google OAuth</li>
+          <li><strong>Account creation and authentication</strong>: verify identity via a code by email, Google or WhatsApp</li>
           <li><strong>Platform functionality</strong>: match help seekers with helpers, display your profile and posts</li>
           <li><strong>Communications</strong>: send OTP codes, welcome emails, and important service updates</li>
           <li><strong>Safety and moderation</strong>: detect fraud, prevent abuse, enforce community guidelines</li>
@@ -100,7 +113,7 @@ export default function PrivacyPolicyPage() {
               <li>Upstash (Redis caching)</li>
               <li>Amazon Web Services (S3 object storage for media uploads, ap-south-1 region)</li>
               <li>Resend (transactional email delivery)</li>
-              <li>MSG91 (SMS delivery of one-time codes, once SMS sign-in is switched on; it is not in use today)</li>
+              <li>Meta (WhatsApp), only if you choose &ldquo;Continue with WhatsApp&rdquo;: Meta delivers your message to us, so it knows that you contacted HealAll. Its own privacy policy covers what it does with that</li>
               <li>Google (OAuth authentication; ID-token-only flow)</li>
               <li>Vercel (frontend hosting, CDN, and anonymous page-speed measurements through Vercel Speed Insights)</li>
               <li>Amazon Web Services Lambda (backend API hosting, Mumbai ap-south-1 region)</li>
@@ -134,6 +147,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>Account data is retained while your account is active</li>
           <li>OTP codes expire within 10 minutes and are deleted after use</li>
+          <li>Codes for WhatsApp work once, for 10 minutes. The record of who sent one is deleted when anyone next signs in to HealAll, once it is an hour old. Your number stays on your account only if you let WhatsApp sign you in</li>
           <li>When you delete your account in the app, your account and its data are deleted immediately, and your uploaded photos within 30 days</li>
           <li>If you ask us to delete your account by email, we do it within 30 days</li>
           <li>Encrypted backups expire within 30 days; we keep data longer only where Indian law requires it</li>
@@ -169,7 +183,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and two localStorage entries:
+          We use these cookies and entries saved in your browser:
         </p>
         <ul>
           <li>
@@ -179,6 +193,15 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong><code>healall-auth</code> (localStorage)</strong>: stores your access token and basic
             profile information on your device for session persistence. Cleared on logout.
+          </li>
+          <li>
+            <strong><code>healall_whatsapp</code> and <code>healall_whatsapp_known</code></strong>: httpOnly, secure
+            cookies, set only if you use WhatsApp to sign in. The first ties your message to your browser for up to 40
+            minutes. The second marks a browser you have used before, so we can email you about a new one.
+          </li>
+          <li>
+            <strong><code>healall-whatsapp</code> (sessionStorage)</strong>: the message waiting to be sent, or the number
+            just confirmed. Gone when you close the tab or sign out.
           </li>
           <li>
             <strong><code>healall-visit</code> (localStorage)</strong>: the last date this browser was counted in
