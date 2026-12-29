@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.17.2",
+    date: "2026-12-29",
+    title: "See new announcements as soon as you open HealAll",
+    items: [
+      { tag: "feature", text: "When the HealAll team posts an announcement you haven't seen, a notice at the top of the page shows its title. Tap it to read, or dismiss it." }
+    ]
+  },
+  {
+    version: "v0.17.1",
+    date: "2026-12-29",
+    title: "What HealAll is for, in plain words",
+    items: [
+      { tag: "feature", text: "The home page now says what you can do on HealAll and why we ask for your Google account." }
+    ]
+  },
+  {
     version: "v0.17.0",
     date: "2026-12-29",
     title: "News from the HealAll team",

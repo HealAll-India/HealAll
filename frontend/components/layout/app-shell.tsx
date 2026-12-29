@@ -17,8 +17,9 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import { useWhatsAppStore } from "@/lib/stores/whatsapp-store";
 
 import { AccountMenu } from "./account-menu";
+import { AnnouncementNotice } from "./announcement-notice";
 import { AnnouncementsButton } from "./announcements-button";
-import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isTabBarHidden, type NavBadgeKey } from "./nav-config";
+import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isNewsNoticeHidden, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
 import { useAnnouncementCount } from "./use-announcement-count";
 import { useRequestCount } from "./use-request-count";
@@ -126,6 +127,14 @@ export function AppShell({ children }: Props) {
           </div>
         </div>
       </header>
+      {showNews ? (
+        <AnnouncementNotice
+          key={isAuthed ? user?.id : "visitor"}
+          token={isAuthed ? accessToken : null}
+          unread={newsCount}
+          hidden={isNewsNoticeHidden(pathname)}
+        />
+      ) : null}
 
       <div id="main-content" tabIndex={-1} className={showTabBar ? "app-body app-body--tabbar" : "app-body"}>
         <WhatsAppLinkPrompt />
