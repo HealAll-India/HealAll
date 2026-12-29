@@ -9,6 +9,7 @@ import redis.asyncio as redis
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import cache
 from app.core.config import get_settings
 from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.post import Post, PostCategory, PostStatus, PostUrgency
@@ -22,6 +23,7 @@ async def _flush_public_cache():
 
     Uses its own client: the shared one keeps connections from the previous
     test's event loop, so a flush through it fails and the stale feed stays."""
+    cache._local.clear()  # what this process keeps while Redis can't be used
     client = redis.from_url(get_settings().REDIS_URL)
     try:
         keys = await client.keys("public:*")

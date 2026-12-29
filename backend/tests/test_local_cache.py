@@ -72,3 +72,23 @@ async def test_an_error_is_not_kept(clock: list[float]):
     with pytest.raises(RuntimeError):
         await cache.get_or_load("a", fail)
     assert await cache.get_or_load("a", source.read) == 1
+
+
+async def test_public_reads_use_this_servers_memory_while_redis_is_away(monkeypatch):
+    from app.core import cache
+
+    class Gone:
+        async def get(self, _key):
+            raise ConnectionError("no such host")
+
+    monkeypatch.setattr(cache, "_client", Gone())
+    monkeypatch.setattr(cache, "_local", {})
+    loads = []
+
+    async def load():
+        loads.append(1)
+        return {"helped": len(loads)}
+
+    assert await cache.get_or_set("public:test", 30, load) == {"helped": 1}
+    assert await cache.get_or_set("public:test", 30, load) == {"helped": 1}
+    assert len(loads) == 1
