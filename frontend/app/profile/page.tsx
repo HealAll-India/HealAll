@@ -39,7 +39,7 @@ const ROLE_LABEL: Record<string, string> = {
 const PRIVACY_OPTIONS = [
   { key: "show_email", label: "Show my email address", desc: "Members can see your email on your profile." },
   { key: "show_phone", label: "Show my phone number", desc: "Members can see your phone number on your profile." },
-  { key: "show_full_city", label: "Show my full city", desc: "Otherwise members only see your state." },
+  { key: "show_full_city", label: "Show my full city", desc: "Otherwise members don't see where you live." },
   {
     key: "show_in_members",
     label: "Show me in the members list",
