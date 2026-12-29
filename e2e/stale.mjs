@@ -34,7 +34,7 @@ for (const workers of ["allow", "block"]) {
   await a.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
   await wait(2500);
   say("1 same page, app brought back to the front", await shares(a), a);
-  await a.getByRole("link", { name: "Changelog" }).click(); await a.waitForURL("**/changelog"); await wait(700);
+  await a.getByRole("link", { name: "Changelog", exact: true }).click(); await a.waitForURL("**/changelog"); await wait(700);
   console.log(`RESULT 1b tapped Changelog: loads ${a.loads}, lists Share: ${await a.getByText("Share an announcement").count()}`);
   await news(a).click(); await a.waitForURL("**/announcements");
   say("1c then tapped Announcements", await shares(a), a);
