@@ -10,30 +10,6 @@ from app.worker.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(bind=True, max_retries=3, default_retry_delay=60, name="worker.send_otp_sms")
-def send_otp_sms(self: Task, phone: str, otp_code: str, purpose: str) -> bool:
-    """Send an OTP via SMS in the background.
-
-    Args:
-        phone: Recipient phone number.
-        otp_code: The one-time password to send.
-        purpose: Human-readable purpose label (e.g. "login", "signup").
-
-    Returns:
-        True if the SMS was dispatched successfully.
-    """
-    from app.services import notification_service  # local import avoids circular deps
-
-    try:
-        logger.info("Sending OTP SMS to %s for purpose=%s", phone, purpose)
-        message = f"Your HealAll OTP for {purpose} is: {otp_code}. Valid for 10 minutes. Do not share this code."
-        result: bool = asyncio.run(notification_service.send_sms(phone, message))
-        return result
-    except Exception as exc:
-        logger.exception("send_otp_sms failed for phone=%s: %s", phone, exc)
-        raise self.retry(exc=exc, countdown=60 * (self.request.retries + 1)) from exc
-
-
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=60, name="worker.send_otp_email")
 def send_otp_email(self: Task, email: str, otp_code: str, purpose: str) -> bool:
     """Send an OTP via email in the background.
