@@ -368,9 +368,9 @@ def welcome_email(name: str) -> tuple[str, str]:
         + _step(
             "#faf5ff",
             "#7c3aed",
-            "🪪",
-            "Verify your identity",
-            "Aadhaar verification unlocks all features and builds community trust.",
+            "✅",
+            "Help check requests",
+            "Vote on whether a new request looks genuine, so real ones get help sooner.",
         )
         + "</td></tr>\n"
         "</table>\n"

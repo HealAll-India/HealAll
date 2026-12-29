@@ -95,10 +95,9 @@ class Settings(BaseSettings):
     # Any random string; typed into Meta's webhook form so it can check the address.
     WHATSAPP_VERIFY_TOKEN: str | None = None
 
-    # Aadhaar
-    AADHAAR_PROVIDER: str = "stub"
-    AADHAAR_API_KEY: str = ""
-    AADHAAR_API_URL: str = ""
+    # ID verification (optional for members). Off unless explicitly enabled.
+    # The Aadhaar option also needs UIDAI's certificates in app/certs/uidai.
+    ID_VERIFICATION_ENABLED: bool = False
 
     # Resend
     RESEND_API_KEY: str | None = None

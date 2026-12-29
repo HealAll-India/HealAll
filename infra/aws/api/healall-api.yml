@@ -82,6 +82,10 @@ Parameters:
     Type: String
     Default: "false"
     AllowedValues: ["true", "false"]
+  IdVerificationEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
   # Web push stays off until both VAPID keys are set (the private one is in the secret).
   VapidPublicKey:
     Type: String
@@ -147,6 +151,7 @@ Resources:
           MSG91_TEMPLATE_ID_OTP: !Ref Msg91TemplateIdOtp
           GOOGLE_CLIENT_ID: !Ref GoogleClientId
           AI_TRIAGE_ENABLED: !Ref AiTriageEnabled
+          ID_VERIFICATION_ENABLED: !Ref IdVerificationEnabled
           VAPID_PUBLIC_KEY: !Ref VapidPublicKey
 
   HttpApi:

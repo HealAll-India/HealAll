@@ -117,6 +117,7 @@ PARAMS=(
   "ThrottleRate=${THROTTLE_RATE:-10}"
   "SecretsVersion=${SECRETS_VERSION}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
+  "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
 )
 add_param() {  # add_param <ParameterKey> <value>
   if [ -n "$2" ]; then PARAMS+=("$1=$2"); fi
