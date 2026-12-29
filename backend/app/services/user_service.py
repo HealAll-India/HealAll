@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.constants import UserRole
+from app.core.constants import UserRole, VerificationLevel
 from app.core.exceptions import DuplicateException, ForbiddenException, NotFoundException
 from app.models.case import Case
 from app.models.post import Post
@@ -15,7 +15,7 @@ from app.models.privacy import UserBlock, UserPrivacySettings
 from app.models.user import OTPAttempt, User, UserSkill
 from app.models.whatsapp import WhatsAppCheck
 from app.schemas.user import UpdatePrivacyRequest, UserProfileUpdate
-from app.services import text_filter
+from app.services import identity_service, text_filter
 
 
 async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User:
@@ -42,6 +42,9 @@ async def update_user_profile(
 
     # Update fields
     update_dict = update_data.model_dump(exclude_unset=True)
+    new_name = update_dict.get("name")
+    if user.verification_level >= VerificationLevel.ID_VERIFIED and new_name and new_name.split() != user.name.split():
+        await identity_service.forget_approval(db, user)
     for field, value in update_dict.items():
         if field == "age_range" and value:
             setattr(user, field, value.value)

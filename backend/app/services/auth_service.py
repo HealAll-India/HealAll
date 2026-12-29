@@ -217,7 +217,8 @@ async def mark_phone_verified(db: AsyncSession, user: User) -> User:
     """Mark user's phone as verified."""
     user.phone_verified = True
     if user.email_verified:
-        user.verification_level = VerificationLevel.PHONE_EMAIL_VERIFIED
+        # Never take an ID badge away here.
+        user.verification_level = max(user.verification_level or 0, VerificationLevel.PHONE_EMAIL_VERIFIED.value)
     await db.flush()
     await db.refresh(user)
     return user
@@ -227,7 +228,8 @@ async def mark_email_verified(db: AsyncSession, user: User) -> User:
     """Mark user's email as verified."""
     user.email_verified = True
     if user.phone_verified:
-        user.verification_level = VerificationLevel.PHONE_EMAIL_VERIFIED
+        # Never take an ID badge away here.
+        user.verification_level = max(user.verification_level or 0, VerificationLevel.PHONE_EMAIL_VERIFIED.value)
     await db.flush()
     await db.refresh(user)
     return user

@@ -10,6 +10,7 @@ import {
   Flag,
   FolderOpen,
   HandHeart,
+  IdCard,
   RefreshCw,
   UserCheck,
   UserX,
@@ -25,6 +26,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAdminStats } from "@/lib/api/admin";
 import { ApiError } from "@/lib/api/client";
+import { getIdentityQueue } from "@/lib/api/identity";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { AdminStatsResponse } from "@/lib/types/api";
@@ -116,6 +118,8 @@ export default function AdminDashboardPage() {
   // null while loading; the API's counts once loaded.
   const [stats, setStats] = useState<AdminStatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // null while ID checks are off, or their count didn't load.
+  const [idsWaiting, setIdsWaiting] = useState<number | null>(null);
   const [reloads, setReloads] = useState(0);
   const isHeadAdmin = roles.includes("head_admin");
 
@@ -128,6 +132,13 @@ export default function AdminDashboardPage() {
       })
       .catch((err) => {
         if (current) setError(err instanceof ApiError ? err.message : "We couldn't load the dashboard.");
+      });
+    getIdentityQueue(token)
+      .then((queue) => {
+        if (current) setIdsWaiting(queue.total);
+      })
+      .catch(() => {
+        if (current) setIdsWaiting(null);
       });
     return () => {
       current = false;
@@ -196,6 +207,16 @@ export default function AdminDashboardPage() {
                 many="reports to review"
                 clear="No open reports"
               />
+              {idsWaiting !== null ? (
+                <AttentionTile
+                  href="/admin/identity"
+                  Icon={IdCard}
+                  count={idsWaiting}
+                  one="ID to check"
+                  many="IDs to check"
+                  clear="No IDs waiting"
+                />
+              ) : null}
             </div>
           </section>
 

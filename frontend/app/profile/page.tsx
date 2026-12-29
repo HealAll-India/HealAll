@@ -7,6 +7,7 @@ import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "luci
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
 import { BlockedMembersCard } from "@/components/profile/blocked-members-card";
+import { IdCheckCard } from "@/components/profile/id-check-card";
 import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
@@ -267,6 +268,8 @@ export default function ProfilePage() {
               <Pencil size={16} aria-hidden="true" /> Edit profile
             </a>
           </section>
+
+          <IdCheckCard token={token} />
 
           {profile.age_range === "13-17" && <AgeConfirmCard onUpdated={setProfile} />}
 
