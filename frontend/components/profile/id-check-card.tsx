@@ -30,7 +30,7 @@ export function IdCheckCard({ token }: { token: string }) {
         ? "Your ID is waiting for an admin"
         : status.check
           ? "Your ID wasn't accepted. See why"
-          : "Verify your ID (optional)";
+          : "Verify your ID to help in person";
   return (
     <nav className="card prof-links" aria-label="ID check">
       <Link href="/verify-id">

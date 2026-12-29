@@ -307,7 +307,7 @@ export default function PostDetailClient() {
               <Avatar name={post.author.name} size="md" />
               <div className="feed-card__author">
                 <span className="feed-card__name">{own ? "You" : post.author.name}</span>
-                <VerifiedBadge level={post.author.verification_level} />
+                <VerifiedBadge level={post.author.verification_level} idVerified={post.author.id_verified} />
               </div>
               <ShareButton path={`/posts/${post.id}`} title={post.title} outline />
             </div>
@@ -333,7 +333,12 @@ export default function PostDetailClient() {
               {post.address && <p className="post-loc-address">{post.address}</p>}
               <p className="pd-muted">{post.city}{post.pincode ? ` · ${post.pincode}` : ""}</p>
               {post.location_precision === "area" && (
-                <p className="pd-muted">Approximate area. Helpers see the exact address once {firstName(post.author.name)} accepts them.</p>
+                <p className="pd-muted">
+                  Approximate area.{" "}
+                  {post.case?.needs_id && post.case.helper_status === "active"
+                    ? "You'll see the exact address once your ID is verified."
+                    : `Helpers see the exact address once ${firstName(post.author.name)} accepts them${typeof post.author.id_verified === "boolean" ? " and their ID is verified" : ""}.`}
+                </p>
               )}
               {post.latitude != null && post.longitude != null && (
                 <>

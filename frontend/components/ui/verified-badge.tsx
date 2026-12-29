@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Shield, ShieldCheck } from "lucide-react";
 
 const LEVELS: Record<number, { label: string; detail: string }> = {
   1: {
@@ -14,15 +14,24 @@ const LEVELS: Record<number, { label: string; detail: string }> = {
   },
 };
 
+/** While ID checks are on: says what wasn't checked, not that something is wrong. */
+const ID_NOT_CHECKED = {
+  label: "ID not checked",
+  detail: "They haven't verified an ID on HealAll. Nobody needs one to ask for help.",
+};
+
 /**
  * Trust badge that explains itself: tapping it says exactly what was
- * checked. Renders nothing for unverified (L0) members.
+ * checked. Renders nothing for unverified (L0) members, unless `idVerified`
+ * (from the API, on requests and offers to help) says that ID checks are on.
  */
-export function VerifiedBadge({ level }: { level: number }) {
+export function VerifiedBadge({ level, idVerified }: { level: number; idVerified?: boolean | null }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement | null>(null);
   const popId = useId();
-  const info = LEVELS[Math.min(level, 2)];
+  const plain = idVerified === false;
+  const info = plain ? ID_NOT_CHECKED : LEVELS[Math.min(level, 2)];
+  const Icon = plain ? Shield : ShieldCheck;
 
   useEffect(() => {
     if (!open) return;
@@ -46,7 +55,7 @@ export function VerifiedBadge({ level }: { level: number }) {
     <span className="verified" ref={rootRef}>
       <button
         type="button"
-        className="verified__btn"
+        className={plain ? "verified__btn verified__btn--plain" : "verified__btn"}
         aria-expanded={open}
         aria-controls={popId}
         onClick={(e) => {
@@ -56,7 +65,7 @@ export function VerifiedBadge({ level }: { level: number }) {
           setOpen((v) => !v);
         }}
       >
-        <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+        <Icon size={14} strokeWidth={2} aria-hidden="true" />
         {info.label}
       </button>
       {open ? (

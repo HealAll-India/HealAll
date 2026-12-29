@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, HandHelping } from "lucide-react";
+import { ArrowUpRight, HandHelping, ShieldCheck } from "lucide-react";
 
 import { AskFirst } from "@/components/ui/ask-first";
 import { offerHelp, withdrawHelp } from "@/lib/api/cases";
@@ -60,7 +60,17 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
       <h2 id="pd-join-title" className="pd-section-title">{status === "active" ? "You're helping" : "Help on this case"}</h2>
       {over ? null : status === "active" ? (
         <>
-          <p className="pd-muted">{authorName} accepted you, so you can see the exact address and the case&apos;s notes.</p>
+          {myCase.needs_id ? (
+            <>
+              <p className="pd-muted">
+                {authorName} accepted you, so you can see the case&apos;s notes. The exact address shows here once your ID
+                is verified, to keep home visits safer. You can help without a visit meanwhile.
+              </p>
+              <VerifyLink />
+            </>
+          ) : (
+            <p className="pd-muted">{authorName} accepted you, so you can see the exact address and the case&apos;s notes.</p>
+          )}
           <Link href={`/cases/${myCase.id}`} className="btn-secondary pd-join__action">
             Open the case <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
@@ -68,8 +78,13 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
       ) : status === "pending" ? (
         <>
           <p className="pd-muted">
-            You asked to join. {seesAddress ? `${authorName} decides.` : `The exact address shows here if ${authorName} accepts.`}
+            You asked to join. {seesAddress
+              ? `${authorName} decides.`
+              : myCase.needs_id
+                ? `If ${authorName} accepts, you can help without a visit. The exact address also needs your ID to be verified.`
+                : `The exact address shows here if ${authorName} accepts.`}
           </p>
+          {myCase.needs_id ? <VerifyLink /> : null}
           <AskFirst
             className="pd-join__action"
             question="Take back your request?"
@@ -89,7 +104,12 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
         </p>
       ) : (
         <>
-          <p className="pd-muted">Helpers see the exact address and the case&apos;s notes. {authorName} decides who joins.</p>
+          <p className="pd-muted">
+            {myCase.needs_id
+              ? "Helpers see the case's notes, and the exact address once their ID is verified. You can join without an ID and help without a visit."
+              : "Helpers see the exact address and the case's notes."}{" "}
+            {authorName} decides who joins.
+          </p>
           <button
             type="button"
             className="btn-secondary pd-join__action"
@@ -103,5 +123,13 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
       <p className="sr-only" role="status">{done}</p>
       {error ? <p className="notice notice--error" role="alert">{error}</p> : null}
     </section>
+  );
+}
+
+function VerifyLink() {
+  return (
+    <Link href="/verify-id" className="btn-secondary pd-join__action">
+      <ShieldCheck size={18} aria-hidden="true" /> Verify your ID
+    </Link>
   );
 }

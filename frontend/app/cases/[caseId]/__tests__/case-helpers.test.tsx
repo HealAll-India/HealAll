@@ -62,6 +62,37 @@ beforeEach(() => {
   useAuthStore.getState().clearSession();
 });
 
+describe("While ID checks are on", () => {
+  it("shows the author who is verified, and what accepting shares with someone who isn't", async () => {
+    signIn("author");
+    api.getCase.mockResolvedValue(detail({ helper_count: 1, waiting_count: 2 }));
+    const checked = (row: CaseHelperDetail, id_verified: boolean, sees_address: boolean): CaseHelperDetail => ({
+      ...row, sees_address, member: { ...row.member, id_verified, verification_level: id_verified ? 2 : 1 },
+    });
+    api.listCaseHelpers.mockResolvedValue([
+      checked(person("r", "Ravi Kumar", "pending"), false, false),
+      checked(person("m", "Meera Shah", "pending"), true, false),
+      checked(person("k", "Kabir Das", "active"), false, false),
+    ]);
+    render(<CaseDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Accept Ravi Kumar" }));
+    expect(screen.getByText(/your exact address only once their ID is verified/)).toBeTruthy();
+    click("Not now");
+    click("Accept Meera Shah");
+    expect(screen.getByText("They will see your exact address and this case's notes.")).toBeTruthy();
+    expect(screen.getByText(/can't see your exact address/i)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "ID not checked" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "ID verified" })).toHaveLength(1);
+  });
+
+  it("tells a helper on the case why the address is missing", async () => {
+    signIn("h");
+    api.getCase.mockResolvedValue(detail({ viewer_is_helper: true, viewer_needs_id: true }));
+    render(<CaseDetailPage />);
+    expect((await screen.findByRole("link", { name: /verify your id/i })).getAttribute("href")).toBe("/verify-id");
+  });
+});
+
 describe("Joining a case", () => {
   it("has staff ask to join like anyone else, wait, and take it back", async () => {
     signIn("s", "admin");

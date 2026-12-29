@@ -451,7 +451,7 @@ async def test_the_author_sees_who_is_waiting_and_who_is_helping(
         ("Meera Shah", "pending"),
     ]
     # Enough to decide on; no phone or email.
-    assert set(listed[0]["member"]) == {"id", "name", "verification_level"}
+    assert set(listed[0]["member"]) == {"id", "name", "verification_level", "id_verified"}
 
     assert (await author.case()).json()["waiting_count"] == 1
     mine = await client.get("/v1/cases", headers=author.headers)
@@ -468,7 +468,7 @@ async def test_the_post_tells_each_member_their_own_place(
     stranger = Actor(client, case, await _user(db_session, "0003", "Meera Shah"))
     await helper.offer()
 
-    expected = {"id": str(case.id), "open": True, "ask_again_at": None}
+    expected = {"id": str(case.id), "open": True, "ask_again_at": None, "needs_id": False}
     assert (await helper.post())["case"] == {**expected, "helper_status": "pending"}
     assert (await stranger.post())["case"] == {**expected, "helper_status": None}
     assert (await author.post())["case"] == {**expected, "helper_status": None}
