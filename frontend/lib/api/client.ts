@@ -292,7 +292,9 @@ async function request<T>(
       if (typed.error?.code === "VALIDATION_ERROR" && Array.isArray(typed.error.details)) {
         const first = typed.error.details[0] as { field?: string; message?: string } | undefined;
         if (first?.message) {
-          message = first.field ? `${first.field}: ${first.message}` : first.message;
+          // Our own rules ("Value error, …") are written to be read as they are.
+          const own = first.message.match(/^Value error, (.+)$/s)?.[1];
+          message = own ?? (first.field ? `${first.field}: ${first.message}` : first.message);
         }
       }
       throw new ApiError(message, response.status, typed.error?.code, typed.error?.details);
@@ -312,6 +314,10 @@ export function apiGet<T>(path: string, options: Omit<RequestOptions, "data"> = 
 
 export function apiPost<T>(path: string, options: RequestOptions = {}) {
   return request<T>("POST", path, options);
+}
+
+export function apiPut<T>(path: string, options: RequestOptions = {}) {
+  return request<T>("PUT", path, options);
 }
 
 export function apiPatch<T>(path: string, options: RequestOptions = {}) {

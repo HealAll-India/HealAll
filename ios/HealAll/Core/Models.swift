@@ -221,6 +221,8 @@ struct IncomingRequest: Decodable, Identifiable, Equatable {
     let fromMember: MemberRef
     let postId: UUID?
     let postTitle: String?
+    /// The sender wrote that request: they want to talk about it, not to help with it.
+    let sentByAuthor: Bool?
     let createdAt: Date
 }
 
@@ -343,9 +345,12 @@ struct HelpCase: Decodable, Identifiable, Equatable {
     let owner: Author?
     let status: String
     let helperCount: Int
+    /// For the person who asked for help: how many are waiting for their yes.
+    let waitingCount: Int?
     let updatedAt: Date
 
     var isClosed: Bool { status == "closed" }
+    var isAnyoneWaiting: Bool { (waitingCount ?? 0) > 0 }
 }
 
 struct CasePage: Decodable { let items: [HelpCase] }

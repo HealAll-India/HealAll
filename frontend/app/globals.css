@@ -17,11 +17,13 @@
 @import "./styles/cases.css";
 @import "./styles/auth.css";
 @import "./styles/admin.css";
+@import "./styles/analytics.css";
 @import "./styles/legal.css";
 @import "./styles/install.css";
 @import "./styles/film.css";
 @import "./styles/community.css";
 @import "./styles/announcements.css";
+@import "./styles/social.css";
 
 /* Impact strip */
 .impact-strip {
