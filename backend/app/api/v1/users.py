@@ -69,6 +69,8 @@ async def get_my_profile(
         phone_verified=user.phone_verified,
         email_verified=user.email_verified,
         is_active=user.is_active,
+        whatsapp_linked=user.whatsapp_linked_at is not None,
+        whatsapp_phone=user.whatsapp_phone,
         skills=[skill.skill for skill in user.skills],
         privacy_settings=PrivacySettings(
             show_email=privacy.show_email,
@@ -105,6 +107,8 @@ async def update_my_profile(
         phone_verified=user.phone_verified,
         email_verified=user.email_verified,
         is_active=user.is_active,
+        whatsapp_linked=user.whatsapp_linked_at is not None,
+        whatsapp_phone=user.whatsapp_phone,
         skills=[skill.skill for skill in user.skills],
         privacy_settings=PrivacySettings(
             show_email=privacy.show_email,

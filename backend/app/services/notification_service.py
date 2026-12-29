@@ -50,79 +50,6 @@ class ConsoleProvider(NotificationProvider):
 
 
 # ---------------------------------------------------------------------------
-# WhatsAppProvider — Meta Cloud API (free tier: 1000 conversations/month)
-# ---------------------------------------------------------------------------
-
-
-class WhatsAppProvider(NotificationProvider):
-    """Sends OTP via WhatsApp using Meta Cloud API; console fallback for email."""
-
-    _API_BASE = "https://graph.facebook.com/v20.0"
-
-    def __init__(self) -> None:
-        self._token = settings.WHATSAPP_TOKEN or ""
-        self._phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID or ""
-        self._template_name = settings.WHATSAPP_OTP_TEMPLATE_NAME or ""
-        self._console = ConsoleProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        """Send message via WhatsApp. `phone` is E.164 format (+919876543210)."""
-        try:
-            import re
-
-            import httpx
-
-            url = f"{self._API_BASE}/{self._phone_number_id}/messages"
-            headers = {
-                "Authorization": f"Bearer {self._token}",
-                "Content-Type": "application/json",
-            }
-
-            if self._template_name:
-                # Production: use approved template (required for unsolicited messages)
-                otp_match = re.search(r"\b(\d+)\b", message)
-                otp_value = otp_match.group(1) if otp_match else message
-                payload = {
-                    "messaging_product": "whatsapp",
-                    "to": phone.lstrip("+"),
-                    "type": "template",
-                    "template": {
-                        "name": self._template_name,
-                        "language": {"code": "en"},
-                        "components": [
-                            {
-                                "type": "body",
-                                "parameters": [{"type": "text", "text": otp_value}],
-                            }
-                        ],
-                    },
-                }
-            else:
-                # Sandbox/test: text messages work for manually added test numbers
-                payload = {
-                    "messaging_product": "whatsapp",
-                    "to": phone.lstrip("+"),
-                    "type": "text",
-                    "text": {"body": message},
-                }
-
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, json=payload, headers=headers)
-                if resp.status_code == 200:
-                    logger.info("WhatsApp message sent")
-                    return True
-                logger.error("WhatsApp API error: status=%s body=%s", resp.status_code, resp.text)
-                return False
-        except Exception:
-            logger.exception("WhatsAppProvider.send_sms failed")
-            return False
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        logger.info("WhatsAppProvider has no email capability; using console fallback")
-        return await self._console.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
 # SMTPProvider — real email via SMTP, console fallback for SMS
 # ---------------------------------------------------------------------------
 
@@ -252,44 +179,18 @@ class ResendProvider(NotificationProvider):
 
 
 # ---------------------------------------------------------------------------
-# WhatsAppSMTPProvider — WhatsApp for OTP + SMTP for email
-# ---------------------------------------------------------------------------
-
-
-class WhatsAppSMTPProvider(NotificationProvider):
-    """Delegates SMS/OTP to WhatsAppProvider and email to SMTPProvider."""
-
-    def __init__(self) -> None:
-        self._whatsapp = WhatsAppProvider()
-        self._email = SMTPProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._whatsapp.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
 # Provider selection (at module-load time)
 # ---------------------------------------------------------------------------
 
 
 def _select_provider() -> NotificationProvider:
     has_resend = bool(settings.RESEND_API_KEY)
-    has_whatsapp = bool(settings.WHATSAPP_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID)
     has_smtp = bool(settings.SMTP_HOST)
 
     # Resend preferred over SMTP (Railway blocks SMTP ports 25/465/587)
     if has_resend:
         logger.info("NotificationProvider: ResendProvider (Resend email, SMS console)")
         return ResendProvider()
-    if has_whatsapp and has_smtp:
-        logger.info("NotificationProvider: WhatsAppSMTPProvider (WhatsApp OTP + SMTP email)")
-        return WhatsAppSMTPProvider()
-    if has_whatsapp:
-        logger.info("NotificationProvider: WhatsAppProvider (WhatsApp OTP, email console)")
-        return WhatsAppProvider()
     if has_smtp:
         logger.info("NotificationProvider: SMTPProvider (email real, SMS console)")
         return SMTPProvider()
@@ -340,4 +241,20 @@ async def send_welcome_email(email: str, name: str) -> bool:
     from app.services.email_templates import welcome_email as build_welcome_email
 
     subject, html_body = build_welcome_email(name)
+    return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_sign_in_email(email: str, name: str, device: str, not_me_url: str) -> bool:
+    """Tell a member that WhatsApp signed in a browser we hadn't seen."""
+    from app.services.email_templates import whatsapp_sign_in_email
+
+    subject, html_body = whatsapp_sign_in_email(name, device, not_me_url)
+    return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_linked_email(email: str, name: str, not_me_url: str) -> bool:
+    """Tell a member that a WhatsApp can now sign in to their account."""
+    from app.services.email_templates import whatsapp_linked_email
+
+    subject, html_body = whatsapp_linked_email(name, not_me_url)
     return await _provider.send_email(email, subject, html_body)

@@ -108,6 +108,9 @@ export interface MyUserProfile {
   phone_verified: boolean;
   email_verified: boolean;
   is_active: boolean;
+  /** Missing from an API older than WhatsApp sign-in. */
+  whatsapp_linked?: boolean;
+  whatsapp_phone?: string | null;
   skills: string[];
   privacy_settings: PrivacySettings;
 }

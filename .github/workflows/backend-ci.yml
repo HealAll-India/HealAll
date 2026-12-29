@@ -153,6 +153,7 @@ jobs:
               tests/integration/test_otp_attempt_limit.py
               tests/integration/test_code_deletion.py
               tests/integration/test_review_sign_in.py
+              tests/integration/test_whatsapp_sign_in.py
           - shard: posts-feed
             paths: >-
               tests/integration/test_posts.py
