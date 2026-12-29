@@ -4,13 +4,15 @@ from datetime import UTC, datetime
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
 from app.core.security import create_access_token
+from app.models.case import Case
 from app.models.post import Post, PostCategory, PostStatus, PostUrgency
 from app.models.user import User
-from app.models.verification import VerificationDecision
+from app.models.verification import Verification, VerificationDecision
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -483,3 +485,69 @@ async def test_verifier_cannot_verify_own_post(
         headers=_auth_headers(verifier_user),
     )
     assert response.status_code == 403, response.text
+
+
+def _own_request(verifier_user: User, status: str = PostStatus.SUBMITTED.value) -> Post:
+    return Post(
+        author_id=verifier_user.id,
+        title="My own request for help",
+        description="This is a request written by the verifier themselves.",
+        category=PostCategory.URGENT.value,
+        urgency=PostUrgency.HIGH.value,
+        city="Delhi",
+        status=status,
+    )
+
+
+@pytest.mark.asyncio
+async def test_verifier_cannot_ask_themselves_for_more_info(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    verifier_user: User,
+):
+    """Asking yourself for more details is refused, and the request stays waiting."""
+    own_post = _own_request(verifier_user)
+    db_session.add(own_post)
+    await db_session.commit()
+
+    response = await client.post(
+        f"/v1/verification/{own_post.id}/request-info",
+        json={"remarks": "Asking myself for details."},
+        headers=_auth_headers(verifier_user),
+    )
+    assert response.status_code == 403, response.text
+    assert "Another reviewer" in response.text
+    await db_session.refresh(own_post)
+    assert own_post.status == PostStatus.SUBMITTED.value
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("start", [PostStatus.SUBMITTED.value, PostStatus.NEEDS_INFO.value])
+async def test_verifier_can_reject_own_request(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    verifier_user: User,
+    start: str,
+):
+    """A reviewer can take their own waiting request out of the queue, with the note kept."""
+    own_post = _own_request(verifier_user, start)
+    db_session.add(own_post)
+    await db_session.commit()
+
+    response = await client.post(
+        f"/v1/verification/{own_post.id}/reject",
+        json={"remarks": "Test request, removing it."},
+        headers=_auth_headers(verifier_user),
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["new_status"] == "rejected"
+    assert data["remarks"] == "Test request, removing it."
+    assert data["case_id"] is None
+
+    saved = (await db_session.execute(select(Verification).where(Verification.post_id == own_post.id))).scalars().all()
+    assert [(v.decision, v.verifier_id, v.remarks) for v in saved] == [
+        (VerificationDecision.REJECTED.value, verifier_user.id, "Test request, removing it.")
+    ]
+    cases = (await db_session.execute(select(Case).where(Case.post_id == own_post.id))).scalars().all()
+    assert cases == []

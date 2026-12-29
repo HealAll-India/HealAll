@@ -75,10 +75,14 @@ async def apply_verification_decision(
 ) -> tuple[Post, Verification, Case | None]:
     """Apply a decision, persist verification history, and create case on approval."""
     post = await get_post_for_decision(db, post_id)
-    if post.author_id == verifier.id:
-        # Self-acts are blocked at the service layer: a verifier can't approve
-        # (or reject) their own request.
-        raise ForbiddenException("You cannot verify your own post")
+    if post.author_id == verifier.id and decision != VerificationDecision.REJECTED:
+        # Nobody approves their own request, or asks themselves for more
+        # details. Turning it down is allowed: it only takes their own request
+        # out of the queue, and the decision and note are kept like any other.
+        raise ForbiddenException(
+            "You can't verify your own request or ask yourself for more details. "
+            "Another reviewer has to decide. You can still reject it."
+        )
     # Checking it would open the exact address to them. Admins see that anyway, so someone can always decide.
     if not has_any_role(verifier, ADMIN_ROLES) and await user_service.is_user_blocked(db, post.author_id, verifier.id):
         raise ForbiddenException("You can't check this member's request. Another verifier or an admin can.")

@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
 import { createInvite, listInvites, revokeInvite } from "@/lib/api/invites";
+import { inviteLink } from "@/lib/invite-link";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { InviteCodeResponse } from "@/lib/types/api";
@@ -32,11 +33,11 @@ function inviteState(invite: InviteCodeResponse, now = Date.now()): { label: str
   return { label: "Revoked", tone: "danger" };
 }
 
-function CopyButton({ code }: { code: string }) {
+function CopyButton({ code, link = false }: { code: string; link?: boolean }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(link ? inviteLink(code) : code);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -44,9 +45,14 @@ function CopyButton({ code }: { code: string }) {
     }
   }
   return (
-    <button type="button" className="ghost btn-sm" onClick={() => void copy()} aria-label={`Copy invite code ${code}`}>
+    <button
+      type="button"
+      className="ghost btn-sm"
+      onClick={() => void copy()}
+      aria-label={link ? `Copy sign-up link for ${code}` : `Copy invite code ${code}`}
+    >
       <Copy size={16} aria-hidden="true" />
-      {copied ? "Copied" : "Copy"}
+      {copied ? "Copied" : link ? "Copy link" : "Copy"}
     </button>
   );
 }
@@ -66,6 +72,7 @@ function InviteCard({ invite, onRevoke }: { invite: InviteCodeResponse; onRevoke
       </p>
       <div className="invite-card__actions">
         {invite.is_available ? <CopyButton code={invite.code} /> : null}
+        {invite.is_available ? <CopyButton code={invite.code} link /> : null}
         {invite.is_available && !confirming ? (
           <button type="button" className="ghost btn-sm" onClick={() => setConfirming(true)}>
             Revoke
@@ -196,6 +203,7 @@ export default function InvitesPage() {
                 New code <code className="invite-card__code">{created}</code> is ready to share.
               </p>
               <CopyButton code={created} />
+              <CopyButton code={created} link />
             </div>
           ) : null}
 

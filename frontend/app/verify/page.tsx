@@ -122,7 +122,9 @@ export default function CommunityVerifyPage() {
         setFlash(`"${item.title}" is now live in the feed. Thanks for verifying!`);
       } else {
         setFlash(
-          `Vote recorded: ${decision} (${result.votes.approve}/${result.votes.threshold} approvals).`,
+          decision === "approve"
+            ? `Thanks, your vote is in. "${item.title}" has ${result.votes.approve} of ${result.votes.threshold} approvals.`
+            : "Thanks, your vote is in. The team sees it with the request.",
         );
       }
       // Remove the post the user just voted on from the local list.
@@ -167,11 +169,11 @@ export default function CommunityVerifyPage() {
         )}
         {!canVote && (
           <p className="error verify-subtitle">
-            You need verification level 1+ to vote.{" "}
+            Only verified members can vote.{" "}
             <Link href="/profile" className="feed-pending-banner__link">
-              Verify your profile
+              Confirm your email
             </Link>{" "}
-            to participate. Enter the code we sent to your phone or email to unlock voting.
+            with a one-time code to start voting.
           </p>
         )}
       </section>

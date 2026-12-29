@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { useProvenWhatsApp } from "@/lib/hooks/use-proven-whatsapp";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
+import { inviteFromSearch, signupPath } from "@/lib/invite-link";
 import { ageRanges } from "@/lib/constants";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import type { SignupRequest } from "@/lib/types/api";
@@ -57,6 +58,12 @@ export default function OtpSignupPage() {
   // Confirmed by WhatsApp a moment ago, so it isn't typed again. Sign-up takes Indian numbers.
   const provenPhone = toIndianMobile(useProvenWhatsApp() ?? "");
   const phone = provenPhone ?? formData.phone;
+
+  // An invite link fills in the code. It stays editable, and nothing is sent until they press on.
+  useEffect(() => {
+    const fromLink = inviteFromSearch(window.location.search);
+    if (fromLink) setFormData((prev) => (prev.invite_code ? prev : { ...prev, invite_code: fromLink }));
+  }, []);
 
   // People with a code skip Cloudflare's bot check.
   const [botToken, setBotToken] = useState<string | null>(null);
@@ -107,7 +114,7 @@ export default function OtpSignupPage() {
         </Link>
         <h1 className="auth-title">Join HealAll</h1>
         <p className="auth-subtitle">Sign up with your email. We&apos;ll send you a one-time code.</p>
-        <Link href="/signup" className="auth-switch">
+        <Link href={signupPath("/signup", formData.invite_code ?? "")} className="auth-switch">
           <ChevronLeft size={16} aria-hidden="true" /> Use Google instead, it&apos;s faster
         </Link>
 
