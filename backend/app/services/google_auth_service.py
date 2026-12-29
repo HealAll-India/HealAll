@@ -146,6 +146,7 @@ async def create_google_user(
         email_verified=True,  # Google verifies email
         phone_verified=True,  # Auto-verify per existing policy
         verification_level=VerificationLevel.PHONE_EMAIL_VERIFIED,
+        joined_without_invite=signup_data.invite_code is None,
     )
 
     db.add(user)

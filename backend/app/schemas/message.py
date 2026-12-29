@@ -105,4 +105,6 @@ class IncomingRequestResponse(BaseModel):
     post_id: UUID | None = None
     # Title of the request it is about, when that request is still visible.
     post_title: str | None = None
+    # The sender wrote that request: they want to talk about it, not to help with it.
+    sent_by_author: bool = False
     created_at: datetime

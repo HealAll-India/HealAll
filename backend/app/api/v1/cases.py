@@ -1,10 +1,12 @@
 """Case lifecycle endpoints."""
 
 from dataclasses import asdict
+from datetime import datetime
+from types import EllipsisType
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,22 +14,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.after_response import after_response
 from app.core.exceptions import DuplicateException
+from app.core.limiter import limiter
 from app.db.session import get_db
+from app.models.case import Case, CaseHelper, CaseHelperStatus
+from app.models.post import Post
 from app.models.user import User
 from app.schemas.case import (
     AddCaseNoteRequest,
+    CaseClosureRequestInfo,
     CaseClosureResponse,
+    CaseHelperDetail,
     CaseHelperResponse,
     CaseListResponse,
+    CaseMember,
     CaseNoteAuthor,
     CaseNoteResponse,
     CaseOwnerInfo,
     CasePostInfo,
     CaseResponse,
     CloseCaseRequest,
+    ReopenCaseRequest,
     UpdateCaseRequest,
 )
-from app.services import case_service, push_service
+from app.services import case_helper_service, case_service, push_service
+from app.services.case_helper_service import ViewerOnCase
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 
@@ -45,6 +55,7 @@ def _to_case_response(
     post,
     helper_count: int,
     owner: User | None,
+    viewer: ViewerOnCase,
 ) -> CaseResponse:
     owner_info = None
     if owner:
@@ -67,6 +78,10 @@ def _to_case_response(
         owner=owner_info,
         status=case.status,
         helper_count=helper_count,
+        viewer_is_helper=viewer.helper_status == CaseHelperStatus.ACTIVE.value,
+        viewer_has_offered=viewer.helper_status == CaseHelperStatus.PENDING.value,
+        ask_again_at=viewer.ask_again_at,
+        waiting_count=viewer.waiting,
         closure_requested_by=case.closure_requested_by,
         closure_requested_at=case.closure_requested_at,
         closed_at=case.closed_at,
@@ -75,12 +90,26 @@ def _to_case_response(
     )
 
 
+async def _case_response(db: AsyncSession, case: Case, post: Post, helper_count: int, viewer: User) -> CaseResponse:
+    """The reply for a single case, with what it takes to look up."""
+    owners = await _load_user_map(db, [case.owner_id] if case.owner_id else [])
+    return _to_case_response(
+        case=case,
+        post=post,
+        helper_count=helper_count,
+        owner=owners.get(case.owner_id) if case.owner_id else None,
+        viewer=(await case_helper_service.viewer_on_cases(db, [(case, post)], viewer))[case.id],
+    )
+
+
 @router.get("", response_model=CaseListResponse)
 async def list_my_cases(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=50),
+    # High, so the website can read its whole list in one answer. The order changes with every activity,
+    # so pages read at different times repeat some cases and miss others.
+    per_page: int = Query(20, ge=1, le=500),
 ) -> CaseListResponse:
     """List cases visible to current user."""
     rows, total, helper_counts = await case_service.list_cases_for_user(
@@ -92,6 +121,7 @@ async def list_my_cases(
 
     owner_ids = [case.owner_id for case, _post in rows if case.owner_id is not None]
     owner_map = await _load_user_map(db, owner_ids)
+    viewer_on = await case_helper_service.viewer_on_cases(db, rows, current_user)
 
     items = [
         _to_case_response(
@@ -99,6 +129,7 @@ async def list_my_cases(
             post=post,
             helper_count=helper_counts.get(case.id, 0),
             owner=owner_map.get(case.owner_id) if case.owner_id else None,
+            viewer=viewer_on[case.id],
         )
         for case, post in rows
     ]
@@ -125,17 +156,12 @@ async def get_case(
         current_user=current_user,
     )
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    return _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    response = await _case_response(db, case, post, helper_count, current_user)
+    if request := await case_service.pending_closure_request(db, case, current_user):
+        response.closure_request = CaseClosureRequestInfo(
+            remarks=request.remarks, resolution_type=request.resolution_type
+        )
+    return response
 
 
 @router.patch("/{case_id}", response_model=CaseResponse)
@@ -145,60 +171,27 @@ async def update_case(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseResponse:
-    """Assign or clear case owner (verifier/admin/head_admin)."""
+    """Assign or clear case owner (admins, and verifiers who are on the case)."""
     case, post, helper_count = await case_service.update_case_owner(
         db=db,
         case_id=case_id,
         current_user=current_user,
         owner_id=payload.owner_id,
+        # As for closing: null means they saw no coordinator, left out means the client didn't say.
+        seen_owner_id=payload.seen_owner_id if "seen_owner_id" in payload.model_fields_set else ...,
     )
+    # The whole reply before the commit: once it's saved, a failed lookup mustn't say it wasn't.
+    response = await _case_response(db, case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if case.owner_id:
-        owners = await _load_user_map(db, [case.owner_id])
-        owner = owners.get(case.owner_id)
-
-    return _to_case_response(
-        case=case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    return response
 
 
-@router.post(
-    "/{case_id}/helpers",
-    response_model=CaseHelperResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def offer_help(
-    case_id: UUID,
-    background_tasks: BackgroundTasks,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> CaseHelperResponse:
-    """Offer help on a case."""
-    helper = await case_service.offer_help_on_case(
-        db=db,
-        case_id=case_id,
-        current_user=current_user,
-    )
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise DuplicateException("Resource already exists or constraint violated") from None
-
-    notice = push_service.help_offered(current_user, helper.case_id)
-    team_ids = await push_service.case_team_ids(db, helper.case_id)
-    if user_ids := await push_service.recipients(db, current_user.id, team_ids):
-        await after_response(background_tasks, push_service.notify_users, user_ids, **asdict(notice))
-
+def _to_helper_response(helper: CaseHelper) -> CaseHelperResponse:
     return CaseHelperResponse(
         id=helper.id,
         case_id=helper.case_id,
@@ -207,6 +200,97 @@ async def offer_help(
         offered_at=helper.offered_at,
         withdrawn_at=helper.withdrawn_at,
     )
+
+
+@router.get("/{case_id}/helpers", response_model=list[CaseHelperDetail])
+async def list_helpers(
+    case_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[CaseHelperDetail]:
+    """Who wants to help and who is helping (the post's author only)."""
+    rows = await case_helper_service.list_helpers(db=db, case_id=case_id, current_user=current_user)
+    return [
+        CaseHelperDetail(
+            member=CaseMember(id=user.id, name=user.name, verification_level=user.verification_level),
+            status=helper.status,
+            offered_at=helper.offered_at,
+        )
+        for helper, user in rows
+    ]
+
+
+@router.post(
+    "/{case_id}/helpers",
+    response_model=CaseHelperResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.shared_limit("20/hour", scope="case-offers")  # across cases: a plain limit counts each case's URL apart
+async def offer_help(
+    request: Request,
+    case_id: UUID,
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> CaseHelperResponse:
+    """Ask to help on a case. The post's author accepts or declines."""
+    try:
+        helper = await case_helper_service.offer_help_on_case(
+            db=db,
+            case_id=case_id,
+            current_user=current_user,
+        )
+        # Before the commit, as in update_case.
+        notice = push_service.help_offered(current_user, helper.case_id)
+        author_id = await push_service.case_author_id(db, helper.case_id)
+        user_ids = await push_service.recipients(db, current_user.id, [author_id])
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise DuplicateException("You have already offered help on this case") from None
+
+    if user_ids:
+        await after_response(background_tasks, push_service.notify_users, user_ids, **asdict(notice))
+
+    return _to_helper_response(helper)
+
+
+@router.post("/{case_id}/helpers/{user_id}/accept", response_model=CaseHelperResponse)
+async def accept_helper(
+    case_id: UUID,
+    user_id: UUID,
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> CaseHelperResponse:
+    """Accept an offer to help, which shares the exact address (the post's author only)."""
+    helper = await case_helper_service.answer_offer(
+        db=db, case_id=case_id, helper_user_id=user_id, current_user=current_user, accept=True
+    )
+    # Before the commit, as in update_case.
+    notice = push_service.help_accepted(current_user, helper.case_id)
+    user_ids = await push_service.recipients(db, current_user.id, [helper.user_id])
+    await db.commit()
+
+    for helper_id in user_ids:
+        await after_response(background_tasks, push_service.notify_user, helper_id, **asdict(notice))
+
+    return _to_helper_response(helper)
+
+
+@router.post("/{case_id}/helpers/{user_id}/decline", response_model=CaseHelperResponse)
+async def decline_helper(
+    case_id: UUID,
+    user_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> CaseHelperResponse:
+    """Decline an offer to help (the post's author only). Notifies nobody."""
+    helper = await case_helper_service.answer_offer(
+        db=db, case_id=case_id, helper_user_id=user_id, current_user=current_user, accept=False
+    )
+    await db.commit()
+    return _to_helper_response(helper)
 
 
 @router.delete("/{case_id}/helpers/{user_id}", response_model=CaseHelperResponse)
@@ -216,27 +300,16 @@ async def withdraw_help(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseHelperResponse:
-    """Withdraw helper from a case (self/case-owner/verifier/admin)."""
-    helper = await case_service.withdraw_help_from_case(
+    """Take back an offer or leave (self), turn down an offer (the post's author), or take a
+    helper off the case (the post's author, the case owner, an admin, or a verifier who is on the case)."""
+    helper = await case_helper_service.withdraw_help_from_case(
         db=db,
         case_id=case_id,
         helper_user_id=user_id,
         current_user=current_user,
     )
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise DuplicateException("Resource already exists or constraint violated") from None
-
-    return CaseHelperResponse(
-        id=helper.id,
-        case_id=helper.case_id,
-        user_id=helper.user_id,
-        status=helper.status,
-        offered_at=helper.offered_at,
-        withdrawn_at=helper.withdrawn_at,
-    )
+    await db.commit()
+    return _to_helper_response(helper)
 
 
 @router.post("/{case_id}/notes", response_model=CaseNoteResponse, status_code=status.HTTP_201_CREATED)
@@ -313,6 +386,13 @@ async def list_case_notes(
     ]
 
 
+def _seen_request(payload: CloseCaseRequest | ReopenCaseRequest | None) -> datetime | None | EllipsisType:
+    """The request to close the client says it showed: null means none, left out means it didn't say."""
+    if payload is None or "closure_requested_at" not in payload.model_fields_set:
+        return ...
+    return payload.closure_requested_at
+
+
 @router.post("/{case_id}/close", response_model=CaseClosureResponse)
 async def close_case(
     case_id: UUID,
@@ -320,7 +400,7 @@ async def close_case(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseClosureResponse:
-    """Request closure (owner/help-seeker) or confirm closure (verifier/admin)."""
+    """Request closure (owner/help-seeker) or confirm it (admins, and verifiers who are on the case)."""
     _case, closure = await case_service.close_case(
         db=db,
         case_id=case_id,
@@ -329,6 +409,7 @@ async def close_case(
         closure_remarks=payload.closure_remarks,
         impact_story=payload.impact_story,
         impact_consent=payload.impact_consent,
+        seen_request=_seen_request(payload),
     )
     try:
         await db.commit()
@@ -354,12 +435,14 @@ async def reopen_case(
     case_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    payload: ReopenCaseRequest | None = None,
 ) -> CaseResponse:
-    """Reopen a case (verifier/admin/head_admin only)."""
+    """Reopen a case (admins, and verifiers who are on the case)."""
     case = await case_service.reopen_case(
         db=db,
         case_id=case_id,
         current_user=current_user,
+        seen_request=_seen_request(payload),
     )
 
     detail_case, post, helper_count = await case_service.get_case_detail(
@@ -367,20 +450,12 @@ async def reopen_case(
         case_id=case.id,
         current_user=current_user,
     )
+    # Before the commit, as in update_case.
+    response = await _case_response(db, detail_case, post, helper_count, current_user)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise DuplicateException("Resource already exists or constraint violated") from None
 
-    owner = None
-    if detail_case.owner_id:
-        owners = await _load_user_map(db, [detail_case.owner_id])
-        owner = owners.get(detail_case.owner_id)
-
-    return _to_case_response(
-        case=detail_case,
-        post=post,
-        helper_count=helper_count,
-        owner=owner,
-    )
+    return response

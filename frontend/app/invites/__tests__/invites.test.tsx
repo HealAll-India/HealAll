@@ -14,6 +14,8 @@ vi.mock("next/link", () => ({
 
 const api = vi.hoisted(() => ({ listInvites: vi.fn(), createInvite: vi.fn(), revokeInvite: vi.fn() }));
 vi.mock("@/lib/api/invites", () => api);
+const signup = vi.hoisted(() => ({ getSignupMode: vi.fn(), setInviteRequired: vi.fn(), getPublicSignupMode: vi.fn() }));
+vi.mock("@/lib/api/signup-mode", () => signup);
 
 import InvitesPage from "@/app/invites/page";
 
@@ -29,6 +31,7 @@ function signIn(roles: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  signup.getSignupMode.mockRejectedValue(new Error("not live yet"));
   useAuthStore.getState().clearSession();
 });
 
@@ -72,5 +75,57 @@ describe("InvitesPage", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Create code/ })));
     expect(api.createInvite).toHaveBeenCalledWith("t", 1, 30);
     expect(screen.getByText("HEAL-NEW999")).toBeInTheDocument();
+  });
+});
+
+describe("Who can join", () => {
+  const CLOSED = { invite_required: true, changed_at: null, changed_by: null, joined_last_24h: 0, daily_limit: 50, bot_check_on: true };
+  const OPEN = { ...CLOSED, invite_required: false, changed_at: past, changed_by: "Asha Rao", joined_last_24h: 7 };
+
+  beforeEach(() => api.listInvites.mockResolvedValue([]));
+
+  it("shows nothing until the API has the switch", async () => {
+    signIn(["head_admin"]);
+    await act(async () => render(<InvitesPage />));
+    expect(screen.queryByText("Who can join")).not.toBeInTheDocument();
+  });
+
+  it("asks a head admin before opening sign-up", async () => {
+    signIn(["head_admin"]);
+    signup.getSignupMode.mockResolvedValue(CLOSED);
+    signup.setInviteRequired.mockResolvedValue(OPEN);
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText("Invite code only")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Let people join without a code" }));
+    expect(signup.setInviteRequired).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yes, open sign-up" })));
+    expect(signup.setInviteRequired).toHaveBeenCalledWith("t", false);
+    expect(screen.getByText(/7 joined that way/)).toBeInTheDocument();
+  });
+
+  it("can't open sign-up before the bot check is on", async () => {
+    signIn(["head_admin"]);
+    signup.getSignupMode.mockResolvedValue({ ...CLOSED, bot_check_on: false });
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText(/until the bot check is turned on/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Let people join without a code" })).not.toBeInTheDocument();
+  });
+
+  it("closes in one press", async () => {
+    signIn(["head_admin"]);
+    signup.getSignupMode.mockResolvedValue(OPEN);
+    signup.setInviteRequired.mockResolvedValue(CLOSED);
+    await act(async () => render(<InvitesPage />));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Go back to invite-only" })));
+    expect(signup.setInviteRequired).toHaveBeenCalledWith("t", true);
+    expect(screen.getByText("Invite code only")).toBeInTheDocument();
+  });
+
+  it("lets other admins look but not change it", async () => {
+    signIn(["admin"]);
+    signup.getSignupMode.mockResolvedValue(CLOSED);
+    await act(async () => render(<InvitesPage />));
+    expect(screen.getByText("Only a head admin can change this.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Let people join without a code" })).not.toBeInTheDocument();
   });
 });

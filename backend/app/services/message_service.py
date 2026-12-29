@@ -19,7 +19,7 @@ from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, 
 from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import user_service
+from app.services import text_filter, user_service
 
 DECLINE_COOLDOWN_DAYS = 7
 PREVIEW_CHARS = 140
@@ -72,6 +72,27 @@ async def _get_post_or_404(db: AsyncSession, post_id: UUID) -> Post:
     return post
 
 
+async def _open_chat(db: AsyncSession, one: UUID, other: UUID, post_id: UUID | None) -> Conversation | None:
+    """The chat two members already have about a post, whoever asked for it.
+
+    One is enough, so this also makes anyone else about to start one wait
+    until the transaction ends: there is no row yet to lock.
+    """
+    pair = ":".join(sorted((str(one), str(other))))
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"chat:{pair}:{post_id}", 0))))
+    return await db.scalar(
+        select(Conversation)
+        .join(DMConsentRequest, Conversation.consent_id == DMConsentRequest.id)
+        .where(
+            DMConsentRequest.from_user_id.in_((one, other)),
+            DMConsentRequest.to_user_id.in_((one, other)),
+            DMConsentRequest.post_id == post_id,
+            Conversation.ended_at.is_(None),
+        )
+        .limit(1)
+    )
+
+
 async def request_consent(
     db: AsyncSession,
     current_user: User,
@@ -89,6 +110,23 @@ async def request_consent(
 
     if await user_service.is_user_blocked(db, current_user.id, to_user_id):
         raise ForbiddenException("Blocked users cannot send consent requests")
+
+    # Not DuplicateException (409) here: the iPhone app takes that for "already sent" and tells them to wait.
+    if await _open_chat(db, current_user.id, to_user_id, post_id):
+        raise ForbiddenException("You can already chat with them in Messages")
+
+    asked_by_them = await db.scalar(
+        select(DMConsentRequest.id)
+        .where(
+            DMConsentRequest.from_user_id == to_user_id,
+            DMConsentRequest.to_user_id == current_user.id,
+            DMConsentRequest.post_id == post_id,
+            DMConsentRequest.status == DMConsentStatus.PENDING.value,
+        )
+        .limit(1)
+    )
+    if asked_by_them:
+        raise ForbiddenException("They've already asked to chat with you. Answer them in Messages")
 
     pending_result = await db.execute(
         select(DMConsentRequest).where(
@@ -158,9 +196,8 @@ async def accept_consent(
     consent.status = DMConsentStatus.ACCEPTED.value
     consent.responded_at = datetime.now(UTC)
 
-    existing_result = await db.execute(select(Conversation).where(Conversation.consent_id == consent.id))
-    conversation = existing_result.scalar_one_or_none()
-
+    # They may both have asked, back when that was possible.
+    conversation = await _open_chat(db, consent.from_user_id, consent.to_user_id, consent.post_id)
     if not conversation:
         conversation = Conversation(
             consent_id=consent.id,
@@ -201,6 +238,8 @@ class IncomingRequest:
     consent: DMConsentRequest
     sender: User
     post_title: str | None
+    # Whether the sender wrote that post: then they need the help, and aren't offering any.
+    sent_by_author: bool
 
 
 async def list_incoming_requests(db: AsyncSession, current_user: User) -> list[IncomingRequest]:
@@ -243,6 +282,7 @@ async def list_incoming_requests(db: AsyncSession, current_user: User) -> list[I
             consent=consent,
             sender=user,
             post_title=post.title if post is not None and post.deleted_at is None and post.status in visible else None,
+            sent_by_author=post is not None and post.author_id == user.id,
         )
         for consent, user, post in results
         if consent.from_user_id not in blocked
@@ -346,6 +386,8 @@ async def send_message(
 
     if conversation.ended_at is not None:
         raise InvalidStateException("Conversation has ended")
+
+    text_filter.check(body)
 
     message = Message(
         conversation_id=conversation.id,

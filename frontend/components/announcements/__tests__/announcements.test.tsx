@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ANNOUNCEMENTS_SEEN } from "@/components/layout/use-announcement-count";
+import { ApiError } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { Announcement, AnnouncementList, UserInfo } from "@/lib/types/api";
 
@@ -99,6 +100,13 @@ describe("reading announcements", () => {
     await open();
     expect(screen.getByText("No announcements yet")).toBeInTheDocument();
     expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
+  });
+
+  it("shows none, and no error, while the API doesn't have announcements yet", async () => {
+    api.listAnnouncements.mockRejectedValue(new ApiError("Not Found", 404));
+    await open();
+    expect(screen.getByText("No announcements yet")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("offers another try when loading fails", async () => {
@@ -199,13 +207,15 @@ describe("the switches", () => {
 
   async function shell(live: boolean, isPublic: boolean, signedIn: boolean) {
     vi.resetModules();
-    vi.doMock("@/lib/data/announcements", () => ({ ANNOUNCEMENTS_LIVE: live, ANNOUNCEMENTS_PUBLIC: isPublic }));
+    const data = await vi.importActual<object>("@/lib/data/announcements");
+    vi.doMock("@/lib/data/announcements", () => ({ ...data, ANNOUNCEMENTS_LIVE: live, ANNOUNCEMENTS_PUBLIC: isPublic }));
     vi.doMock("next/navigation", () => ({
       usePathname: () => "/feed",
       useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
       notFound: () => { throw new Error("404"); },
     }));
     api.countUnreadAnnouncements.mockResolvedValue({ unread: 12 });
+    api.listAnnouncements.mockResolvedValue(list([news("a", { is_new: true })]));
     const { useAuthStore: store } = await import("@/lib/stores/auth-store");
     store.getState().clearSession();
     if (signedIn) store.getState().setSession("t", { id: "me", name: "Asha", roles: [], verification_level: 0 } as unknown as UserInfo);
@@ -215,23 +225,27 @@ describe("the switches", () => {
   }
 
   const link = () => screen.queryByRole("link", { name: /^Announcements/ });
+  const notice = () => screen.queryByRole("region", { name: "New announcement" });
 
   it("off: no button, no request and a 404", async () => {
     const page = await shell(false, true, true);
     expect(link()).toBeNull();
+    expect(notice()).toBeNull();
     expect(api.countUnreadAnnouncements).not.toHaveBeenCalled();
     expect(page).toThrow("404");
   });
 
-  it("on: members get the button with their count, visitors don't", async () => {
+  it("on: members get the button with their count, and the notice", async () => {
     const page = await shell(true, false, true);
     expect(link()).toHaveAccessibleName("Announcements, 12 new");
+    expect(notice()).toHaveTextContent("Title a");
     expect(page).not.toThrow();
   });
 
-  it("on for members only: visitors get no button", async () => {
+  it("on for members only: visitors get no button and no notice", async () => {
     await shell(true, false, false);
     expect(link()).toBeNull();
+    expect(notice()).toBeNull();
   });
 
   it.each([[true, true], [true, false], [false, true]])("sitemap with live %s and public %s", async (live, isPublic) => {

@@ -34,30 +34,30 @@ beforeEach(() => {
 });
 
 function typeIdentifier(value: string) {
-  fireEvent.change(screen.getByLabelText(/mobile number or email/i), { target: { value } });
+  fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: /send code/i }));
 }
 
 describe("LoginPage", () => {
-  it("asks for the number first, then the code, and signs in", async () => {
+  it("asks for the email first, then the code, and signs in", async () => {
     auth.resendOtp.mockResolvedValue({ message: "sent" });
     auth.login.mockResolvedValue({ access_token: "t", token_type: "bearer", expires_in: 900, user: USER });
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
-    expect(await screen.findByText(/we sent a 6-digit code to/i)).toBeTruthy();
-    expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "98765 43210" });
+    typeIdentifier("priya@example.com");
+    expect(await screen.findByText(/sent it a 6-digit code/i)).toBeTruthy();
+    expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "priya@example.com" });
 
     fireEvent.change(screen.getByLabelText(/6-digit code/i), { target: { value: "12 34 56" } });
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
-    expect(auth.login).toHaveBeenCalledWith({ phone_or_email: "98765 43210", otp_code: "123456" });
+    expect(auth.login).toHaveBeenCalledWith({ phone_or_email: "priya@example.com", otp_code: "123456" });
   });
 
   it("checks the identifier before calling the API", () => {
     render(<LoginPage />);
-    typeIdentifier("12345");
-    expect(screen.getByRole("alert").textContent).toMatch(/10-digit mobile number/i);
+    typeIdentifier("priya");
+    expect(screen.getByRole("alert").textContent).toMatch(/enter the email address on your account/i);
     expect(auth.resendOtp).not.toHaveBeenCalled();
   });
 
@@ -76,9 +76,9 @@ describe("LoginPage", () => {
     auth.resendOtp.mockRejectedValue(new ApiError(UNREACHABLE_MESSAGE, 0, "NETWORK_ERROR"));
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
+    typeIdentifier("priya@example.com");
     expect((await screen.findByRole("alert")).textContent).toBe(UNREACHABLE_MESSAGE);
-    expect(screen.getByLabelText(/mobile number or email/i)).toBeTruthy();
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
   });
 
   it("clears the old code and refocuses the code field after a resend", async () => {
@@ -87,7 +87,7 @@ describe("LoginPage", () => {
       auth.resendOtp.mockResolvedValue({ message: "sent" });
       render(<LoginPage />);
 
-      typeIdentifier("98765 43210");
+      typeIdentifier("priya@example.com");
       const codeField = (await screen.findByLabelText(/6-digit code/i)) as HTMLInputElement;
       fireEvent.change(codeField, { target: { value: "111111" } });
       expect(screen.getByRole("button", { name: /resend code in/i })).toHaveProperty("disabled", true);
@@ -96,7 +96,7 @@ describe("LoginPage", () => {
       for (let s = 0; s < 30; s++) await act(() => vi.advanceTimersByTimeAsync(1_000));
       fireEvent.click(screen.getByRole("button", { name: /^resend code$/i }));
 
-      expect(await screen.findByText(/we sent a new 6-digit code/i)).toBeTruthy();
+      expect(await screen.findByText(/sent it a new 6-digit code/i)).toBeTruthy();
       expect(auth.resendOtp).toHaveBeenCalledTimes(2);
       expect(codeField.value).toBe("");
       expect(document.activeElement).toBe(codeField);
@@ -105,13 +105,53 @@ describe("LoginPage", () => {
     }
   });
 
-  it("lets the member change the number", async () => {
+  it("lets the member change the email", async () => {
     auth.resendOtp.mockResolvedValue({ message: "sent" });
     render(<LoginPage />);
 
-    typeIdentifier("98765 43210");
+    typeIdentifier("priya@example.com");
     fireEvent.click(await screen.findByRole("button", { name: /change/i }));
-    expect(screen.getByLabelText(/mobile number or email/i)).toBeTruthy();
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
     expect(screen.queryByLabelText(/6-digit code/i)).toBeNull();
+  });
+});
+
+describe("LoginPage sends codes by email only", () => {
+  function typeEmail(value: string) {
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: /send code/i }));
+  }
+
+  it("asks for an email, not a mobile number", () => {
+    render(<LoginPage />);
+    expect(screen.getByLabelText(/^email$/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/mobile number/i)).toBeNull();
+    expect(screen.getByText(/one-time code by email/i)).toBeTruthy();
+  });
+
+  it("points a phone number to email or Google instead of sending a text", () => {
+    render(<LoginPage />);
+    typeEmail("+91 98765 43210");
+    const alert = screen.getByRole("alert").textContent ?? "";
+    expect(alert).toMatch(/email on your healall account.*google/i);
+    expect(alert).not.toMatch(/yet|text message/i);
+    expect(auth.resendOtp).not.toHaveBeenCalled();
+  });
+
+  it("doesn't claim a code went to an address that may have no account", async () => {
+    auth.resendOtp.mockResolvedValue({ message: "sent" });
+    render(<LoginPage />);
+    typeEmail("new.person@example.com");
+    expect(await screen.findByText(/if a healall account uses/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /join healall/i })).toHaveAttribute("href", "/signup");
+    expect(auth.resendOtp).toHaveBeenCalledWith({ phone_or_email: "new.person@example.com" });
+  });
+});
+
+describe("LoginPage social links", () => {
+  it("shows Instagram and WhatsApp under the sign-in form", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("link", { name: "Instagram" }).getAttribute("href")).toBe("https://www.instagram.com/healallindia");
+    expect(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe("/community");
   });
 });

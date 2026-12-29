@@ -6,7 +6,8 @@ Push is off, and every send a no-op, until both VAPID keys are configured
 Privacy: phones are shared and lock screens are public, so a notification
 never carries message, comment or post text. It names the other member by
 first name at most and links to a same-site path; the page behind it still
-checks who is signed in.
+checks who is signed in. An announcement's title is the one text it shows:
+the team wrote it for everyone, and anyone can read it on the site.
 
 Sends run after the response (``app.core.after_response``), so
 ``notify_user`` opens its own database session and never raises.
@@ -17,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
@@ -43,6 +46,12 @@ PUSH_TTL_SECONDS = 24 * 60 * 60
 # Per push-service request. Sends to one member's devices run in parallel, and
 # on Lambda the whole after_response call is capped at 10 s.
 SEND_TIMEOUT_SECONDS = 5.0
+# A send to every device (announcements): how many go out at once, and when to
+# stop, so the 10 s cap leaves time to record what happened. By measurement
+# (3 ms of CPU a send, answers within 100 ms) that is roughly 1,000 devices on
+# the API's Lambda size. Past that, the send has to move to a queue.
+BROADCAST_WORKERS = 20
+BROADCAST_SECONDS = 7.0
 # A member's newest devices; older ones are dropped when another subscribes.
 MAX_SUBSCRIPTIONS_PER_USER = 10
 TITLE_MAX_LENGTH = 60
@@ -151,25 +160,23 @@ async def post_author_id(db: AsyncSession, post_id: UUID) -> UUID | None:
     return result.scalar_one_or_none()
 
 
-async def case_team_ids(db: AsyncSession, case_id: UUID) -> list[UUID | None]:
-    """Who hears about a new help offer: the post's author and the case owner."""
+async def case_author_id(db: AsyncSession, case_id: UUID) -> UUID | None:
+    """Who hears about a new help offer: the post's author, as nobody else may see who is waiting."""
     if not push_enabled():  # skip the query: nobody will be notified
-        return []
-    result = await db.execute(
-        select(Post.author_id, Case.owner_id).join(Post, Case.post_id == Post.id).where(Case.id == case_id)
-    )
-    row = result.one_or_none()
-    return [] if row is None else [row.author_id, row.owner_id]
+        return None
+    result = await db.execute(select(Post.author_id).join(Case, Case.post_id == Post.id).where(Case.id == case_id))
+    return result.scalar_one_or_none()
 
 
 # ---------------------------------------------------------------------------
-# What a notification says. Never message, comment or post text.
+# What a notification says. Never message, comment or post text; of what the
+# team writes, only an announcement's title, which is public.
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Notice:
-    """One notification: short, content-free, linking to a same-site path."""
+    """One notification: short, nothing a member wrote, linking to a same-site path."""
 
     title: str
     body: str
@@ -225,6 +232,24 @@ def help_offered(helper: User, case_id: UUID) -> Notice:
         body=f"{first_name(helper)} offered to help with your case",
         url=f"/cases/{case_id}",
         tag=f"helpers-{case_id}",
+    )
+
+
+def help_accepted(author: User, case_id: UUID) -> Notice:
+    return Notice(
+        title="You're on the case",
+        body=f"{first_name(author)} accepted your offer to help",
+        url=f"/cases/{case_id}",
+        tag=f"helpers-{case_id}",
+    )
+
+
+def new_announcement(announcement_id: UUID, title: str) -> Notice:
+    return Notice(
+        title="News from HealAll",
+        body=title,
+        url="/announcements",
+        tag=f"announcement-{announcement_id}",
     )
 
 
@@ -319,17 +344,72 @@ async def notify_user(user_id: UUID, title: str, body: str, url: str, tag: str) 
             outcomes = await asyncio.gather(
                 *(asyncio.to_thread(_deliver, sub.endpoint, sub.p256dh, sub.auth, payload) for sub in subscriptions)
             )
-            gone = [sub.id for sub, outcome in zip(subscriptions, outcomes, strict=True) if outcome is _Outcome.GONE]
-            delivered = [
-                sub.id for sub, outcome in zip(subscriptions, outcomes, strict=True) if outcome is _Outcome.DELIVERED
-            ]
-            if gone:
-                await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(gone)))
-            if delivered:
-                await db.execute(
-                    update(PushSubscription)
-                    .where(PushSubscription.id.in_(delivered))
-                    .values(last_success_at=datetime.now(UTC))
-                )
+            await _record(db, {sub.id: outcome for sub, outcome in zip(subscriptions, outcomes, strict=True)})
     except Exception as exc:
         logger.warning("push: notifying a member failed (%s)", type(exc).__name__)
+
+
+async def _record(db: AsyncSession, outcomes: dict[UUID, _Outcome]) -> None:
+    """Forget devices the push service says are gone, and note the ones reached."""
+    gone = [sub_id for sub_id, outcome in outcomes.items() if outcome is _Outcome.GONE]
+    delivered = [sub_id for sub_id, outcome in outcomes.items() if outcome is _Outcome.DELIVERED]
+    if gone:
+        await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(gone)))
+    if delivered:
+        await db.execute(
+            update(PushSubscription).where(PushSubscription.id.in_(delivered)).values(last_success_at=datetime.now(UTC))
+        )
+
+
+async def notify_everyone(title: str, body: str, url: str, tag: str) -> None:
+    """Send a notification to every device of every active member.
+
+    For announcements only: it asks nothing about who may see what. One query
+    lists the devices, BROADCAST_WORKERS sends run at a time, and no database
+    connection is held meanwhile. After BROADCAST_SECONDS it stops: devices
+    reached most recently go first, and the log says how many were left out.
+    Never raises.
+    """
+    if not push_enabled():
+        return
+    try:
+        async with async_session_maker() as db:
+            result = await db.execute(
+                select(PushSubscription.id, PushSubscription.endpoint, PushSubscription.p256dh, PushSubscription.auth)
+                .join(User, User.id == PushSubscription.user_id)
+                .where(User.is_active.is_(True), User.deleted_at.is_(None))
+                .order_by(func.coalesce(PushSubscription.last_success_at, PushSubscription.created_at).desc())
+            )
+            subscriptions = result.all()
+        if not subscriptions:
+            return
+        outcomes = await _send_all(subscriptions, _payload(title, body, url, tag))
+        async with async_session_maker.begin() as db:
+            await _record(db, outcomes)
+        delivered = sum(outcome is _Outcome.DELIVERED for outcome in outcomes.values())
+        left_out = len(subscriptions) - len(outcomes)
+        logger.log(
+            logging.WARNING if left_out else logging.INFO,
+            "push: announcement delivered to %d of %d devices, %d not tried or not finished in time",
+            delivered,
+            len(subscriptions),
+            left_out,
+        )
+    except Exception as exc:
+        logger.warning("push: notifying everyone failed (%s)", type(exc).__name__)
+
+
+async def _send_all(subscriptions: Sequence[Any], payload: str) -> dict[UUID, _Outcome]:
+    """Send to these devices a few at a time, and return what came of those that finished in time."""
+    loop = asyncio.get_running_loop()
+    pool = ThreadPoolExecutor(max_workers=BROADCAST_WORKERS, thread_name_prefix="push")
+    try:
+        sends = {
+            loop.run_in_executor(pool, _deliver, sub.endpoint, sub.p256dh, sub.auth, payload): sub.id
+            for sub in subscriptions
+        }
+        done, _ = await asyncio.wait(sends, timeout=BROADCAST_SECONDS)
+        return {sends[send]: send.result() for send in done}
+    finally:
+        # Drops the sends that haven't started, without waiting for the few that have.
+        pool.shutdown(wait=False, cancel_futures=True)

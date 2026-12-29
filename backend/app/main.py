@@ -9,10 +9,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
+from sentry_sdk.integrations.httpx import HttpxIntegration
+from sentry_sdk.types import Event, Hint
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.router import router as v1_router
+from app.core.after_response import FinishFirstMiddleware, runs_on_lambda
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
@@ -34,8 +37,34 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
+# At INFO it logs whole addresses, which can hold a member's details, a code or a key.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def _drop_query(record: logging.LogRecord) -> bool:
+    """Log the path that was asked for, not what follows the "?": that can be a member's search."""
+    if isinstance(record.args, tuple) and len(record.args) == 5:  # client, method, path, version, status
+        client, method, path, *rest = record.args
+        record.args = (client, method, str(path).partition("?")[0], *rest)
+    return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_drop_query)
 
 settings = get_settings()
+
+
+def _drop_member_data(event: Event, _hint: Hint) -> Event:
+    """Send Sentry the error and the route only.
+
+    send_default_pii=False isn't enough: the rest of a request holds what a
+    member wrote and their network address, and the log lines sent along with
+    an error hold emails and phone numbers.
+    """
+    request = event.get("request") or {}
+    event["request"] = {key: request[key] for key in ("method", "url") if key in request}
+    event.pop("breadcrumbs", None)
+    return event
 
 
 def require_metrics_token(request: Request) -> None:
@@ -59,6 +88,11 @@ def create_app() -> FastAPI:
             environment=settings.APP_ENV,
             traces_sample_rate=0.1,
             send_default_pii=False,
+            include_local_variables=False,
+            before_send=_drop_member_data,
+            before_send_transaction=_drop_member_data,
+            # It records the addresses we call: see the httpx logger above.
+            disabled_integrations=[HttpxIntegration()],
         )
 
     app = FastAPI(
@@ -95,6 +129,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    if runs_on_lambda():
+        app.add_middleware(FinishFirstMiddleware)
 
     # Added last, so it runs first: refuse traffic that skipped Cloudflare.
     if settings.ORIGIN_VERIFY_SECRET:

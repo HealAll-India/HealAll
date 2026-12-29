@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   CircleCheck,
   House,
   LayoutDashboard,
@@ -55,6 +56,7 @@ const ROLE_LINKS: readonly RoleLink[] = [
   { href: "/admin/verification", label: "Verification queue", Icon: UserCheck, roles: ["case_verifier", "admin", "head_admin"] },
   { href: "/invites", label: "Invites", Icon: Ticket, roles: ["admin", "head_admin"] },
   { href: "/admin/dashboard", label: "Dashboard", Icon: LayoutDashboard, roles: ["admin", "head_admin"] },
+  { href: "/admin/analytics", label: "Analytics", Icon: ChartColumn, roles: ["admin", "head_admin"] },
 ];
 
 /** Staff tools the given roles may open (same gating the old nav used). */
@@ -79,6 +81,18 @@ export function canOpenStaffPage(href: string, roles: readonly string[]): boolea
  */
 export function isTabBarHidden(pathname: string): boolean {
   return pathname === "/posts/new" || /^\/messages\/[^/]+\/?$/.test(pathname);
+}
+
+/**
+ * Where the notice about a new announcement stays away: the announcements page
+ * itself, full-height screens it would push out of view, and sign-in and
+ * sign-up, whose form would move just as someone goes to tap it.
+ */
+export function isNewsNoticeHidden(pathname: string): boolean {
+  return (
+    isTabBarHidden(pathname) ||
+    ["/announcements", "/login", "/signup", "/verify-otp"].some((href) => isActive(pathname, href))
+  );
 }
 
 /** `/posts/123` is "inside" Feed; `/messages/abc` is inside Messages. */

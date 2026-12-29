@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     admin,
     ai_triage,
+    announcements,
     auth,
     cases,
     comments,
@@ -45,3 +46,4 @@ router.include_router(admin.router)
 router.include_router(issue_reports.router)
 router.include_router(public.router)
 router.include_router(push.router)
+router.include_router(announcements.router)
