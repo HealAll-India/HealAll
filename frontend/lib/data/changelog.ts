@@ -31,6 +31,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     ]
   },
   {
+    version: "v0.17.4",
+    date: "2026-12-29",
+    title: "Instagram's logo on its button",
+    items: [
+      { tag: "feature", text: "The Instagram button on the home page and the login page now shows Instagram's logo." }
+    ]
+  },
+  {
     version: "v0.17.3",
     date: "2026-12-29",
     title: "Sign in with email or Google",
