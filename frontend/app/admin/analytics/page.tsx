@@ -81,8 +81,8 @@ function Visitors({ data }: { data: UsageAnalyticsResponse }) {
       <p className="analytics-note">
         {from ? `Counted from ${longDate(from)}. ` : "Counting starts with the next visitor. "}
         Anyone who scrolls, taps or types counts once a day, members included. Someone who uses two browsers, or clears
-        their browser&apos;s data, counts again, so the real number of people is a little lower. The day starts at
-        midnight in India.
+        their browser&apos;s data, counts again, and people who share a browser count once, so read these as close, not
+        exact. The day starts at midnight in India.
       </p>
     </section>
   );
