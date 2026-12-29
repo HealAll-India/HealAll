@@ -19,6 +19,7 @@ from app.models.report import (
     ReportTargetType,
 )
 from app.models.user import User
+from app.services import account_status
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: UUID) -> User:
@@ -89,6 +90,20 @@ async def apply_moderation_action(
         raise ForbiddenException("Insufficient privileges to act on this user")
 
     expires_at = None
+
+    # A ban is permanent. A later suspension or restriction would give it an end
+    # time, and the account would then come back by itself.
+    if action in (ModerationActionType.SUSPEND, ModerationActionType.RESTRICT) and account_status.is_banned(
+        target_user
+    ):
+        raise InvalidStateException(
+            "This member is banned. A suspension or restriction would lift the ban, so it wasn't applied."
+        )
+    # A restriction on a suspended member would change when the suspension ends.
+    if action == ModerationActionType.RESTRICT and not target_user.is_active:
+        raise InvalidStateException(
+            "This member is suspended. Restrict them after the suspension ends, or suspend them again for longer."
+        )
 
     if action == ModerationActionType.WARN:
         pass
