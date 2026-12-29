@@ -11,7 +11,7 @@
  */
 
 import { newestAnnouncement } from "@/lib/data/announcements";
-import type { AnnouncementList } from "@/lib/types/api";
+import type { Announcement, AnnouncementList } from "@/lib/types/api";
 import type {
   LandingStatsResponse,
   PublicCommentResponse,
@@ -75,6 +75,26 @@ export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null
   const list = await publicGet<AnnouncementList>("/v1/announcements", 300);
   const latest = newestAnnouncement(list?.items ?? []);
   return latest && { id: latest.id, title: latest.title, created_at: latest.created_at };
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * The announcement a shared link points at: "gone" when the API's list
+ * doesn't have it, "unknown" when the API can't say.
+ *
+ * The API only lists announcements, so this looks through the list. It is
+ * never cached: a deleted one must not stay readable at its link.
+ */
+export async function findAnnouncement(id: string): Promise<Announcement | "gone" | "unknown"> {
+  if (!UUID.test(id)) return "gone";
+  for (let page = 1; ; page += 1) {
+    const list = await publicGet<AnnouncementList>(`/v1/announcements?page=${page}&per_page=50`, 0);
+    if (!list) return "unknown";
+    const found = list.items.find((item) => item.id === id.toLowerCase());
+    if (found) return found;
+    if (!list.has_next) return "gone";
+  }
 }
 
 export function getPublicFeed(params: {

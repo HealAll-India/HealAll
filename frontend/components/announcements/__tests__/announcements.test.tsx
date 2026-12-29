@@ -22,6 +22,10 @@ vi.mock("@/lib/data/announcements", () => flags);
 import { AnnouncementsPage } from "../announcements-page";
 import { LinkedText } from "../linked-text";
 
+vi.mock("../story-picture", () => ({
+  drawStory: () => Promise.reject(new Error("no canvas here")), STORY_WIDTH: 1080, STORY_HEIGHT: 1920,
+}));
+
 const LATEST = "2026-12-27T09:00:00.123456Z";
 
 function news(id: string, extra: Partial<Announcement> = {}): Announcement {
@@ -44,6 +48,8 @@ async function open() {
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** What's there besides Share, which everyone gets. */
+const otherButtons = () => screen.queryAllByRole("button").filter((b) => b.textContent?.trim() !== "Share");
 const press = (name: string | RegExp) => act(async () => void fireEvent.click(button(name)));
 
 beforeEach(() => {
@@ -59,7 +65,7 @@ describe("reading announcements", () => {
     expect(screen.getByText("Title a")).toBeInTheDocument();
     expect(api.listAnnouncements).toHaveBeenCalledWith(null);
     expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("asks visitors to sign in when it's for members only", async () => {
@@ -82,7 +88,7 @@ describe("reading announcements", () => {
     expect(within(screen.getByRole("article", { name: "Title b" })).getByText("Pinned")).toBeInTheDocument();
     expect(api.markAnnouncementsSeen).toHaveBeenCalledWith("t", LATEST);
     expect(seen).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("keeps the New label when the session renews and the list loads again", async () => {
@@ -138,7 +144,7 @@ describe("managing announcements", () => {
   it.each([["moderator"], ["case_verifier"]])("shows a %s no admin buttons", async (role) => {
     signIn([role]);
     await open();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(otherButtons()).toEqual([]);
   });
 
   it("posts only once there's a title and a message", async () => {
@@ -155,7 +161,33 @@ describe("managing announcements", () => {
     expect(api.createAnnouncement).toHaveBeenCalledWith("t", { title: "Hello all", body: "First\n\nSecond", pinned: true });
     await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
     expect(api.listAnnouncements).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("status")).toHaveTextContent("Posted.");
+    expect(screen.getByText("Posted. You can share it now.")).toBeInTheDocument();
+  });
+
+  it("lets admins share, next to their own buttons", async () => {
+    signIn(["admin"]);
+    await open();
+    expect(button("Edit")).toBeInTheDocument();
+    await press("Share");
+    expect(screen.getByRole("link", { name: "Send on WhatsApp" })).toBeInTheDocument();
+    expect(button("Save picture")).toBeInTheDocument();
+    expect(button("Delete")).toBeInTheDocument();
+  });
+
+  it("opens the ways to share the one just posted, and only that one", async () => {
+    signIn(["admin"]);
+    api.createAnnouncement.mockResolvedValue(news("n"));
+    await open();
+    await press("New announcement");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello all" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi" } });
+    api.listAnnouncements.mockResolvedValue(list([news("a", { pinned: true }), news("n")]));
+    await press("Post announcement");
+    const share = (id: string) => within(screen.getByRole("article", { name: `Title ${id}` })).getByRole("button", { name: "Share" });
+    expect(share("n")).toHaveAttribute("aria-expanded", "true");
+    expect(share("a")).toHaveAttribute("aria-expanded", "false");
+    await act(async () => void fireEvent.click(share("n")));
+    expect(share("n")).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps what was written when posting fails", async () => {
