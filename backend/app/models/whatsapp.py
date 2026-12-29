@@ -15,7 +15,7 @@ class WhatsAppCheck(Base, TimestampMixin):
 
     Holds no message text and neither secret, only their hashes. The sender's
     number and id are cleared once the check is used, and whole rows go after
-    an hour (see whatsapp_service.delete_old_checks).
+    an hour (see auth_service.delete_old_codes).
     """
 
     __tablename__ = "whatsapp_checks"

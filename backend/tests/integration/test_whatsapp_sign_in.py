@@ -293,6 +293,14 @@ async def test_old_checks_are_deleted(client, db_session):
     assert len((await db_session.scalars(select(WhatsAppCheck))).all()) == 1
 
 
+async def test_any_sign_in_deletes_old_checks(client, db_session):
+    """What the privacy policy promises, even if nobody uses WhatsApp again."""
+    await _deliver(client, _payload(await _start(client)))
+    await db_session.execute(update(WhatsAppCheck).values(created_at=datetime.now(UTC) - timedelta(minutes=61)))
+    await auth_service.create_tokens(db_session, await _member(db_session))
+    assert (await db_session.scalars(select(WhatsAppCheck))).all() == []
+
+
 async def test_no_secret_is_stored(client, db_session):
     text = await _start(client)
     check = await db_session.scalar(select(WhatsAppCheck))

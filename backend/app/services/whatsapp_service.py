@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,24 +84,12 @@ def _keyed(purpose: str, value: str) -> str:
     return hmac.new(settings.APP_SECRET_KEY.encode(), f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
 
 
-async def delete_old_checks(db: AsyncSession) -> None:
-    """Runs when anyone starts a check, as no worker is deployed to do it on a schedule."""
-    old = (
-        select(WhatsAppCheck.id)
-        .where(WhatsAppCheck.created_at < datetime.now(UTC) - timedelta(hours=1))
-        .with_for_update(skip_locked=True)
-    )
-    await db.execute(
-        delete(WhatsAppCheck).where(WhatsAppCheck.id.in_(old)).execution_options(synchronize_session=False)
-    )
-
-
 async def start(db: AsyncSession, user: User | None, user_agent: str) -> Started:
     """A new code for this browser. With ``user``, it can only link that account."""
     require_on()
     if user is not None and not _is_member_only(user):
         raise ForbiddenException(STAFF_ONLY_EMAIL)
-    await delete_old_checks(db)
+    await auth_service.delete_old_codes(db)
 
     code = wording.new_code()
     browser_secret = secrets.token_urlsafe(32)
