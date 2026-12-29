@@ -22,6 +22,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.20.1",
+    date: "2026-12-30",
+    title: "The newest version, without closing the app",
+    items: [
+      { tag: "fix", text: "When you come back to HealAll after an update, in the Android app or a browser tab left open, the page now loads the new version by itself. It waits if you're writing something, have a form open or are sending something." }
+    ]
+  },
+  {
     version: "v0.20.0",
     date: "2026-12-29",
     title: "Choose whether you're in the members list",
