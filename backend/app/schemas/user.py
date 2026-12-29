@@ -37,6 +37,7 @@ class PrivacySettings(BaseModel):
     show_email: bool = False
     show_phone: bool = False
     show_full_city: bool = True  # If false, only show state/region
+    show_in_members: bool  # Whether the member list shows them
 
 
 class UpdatePrivacyRequest(BaseModel):
@@ -45,6 +46,7 @@ class UpdatePrivacyRequest(BaseModel):
     show_email: bool | None = None
     show_phone: bool | None = None
     show_full_city: bool | None = None
+    show_in_members: bool | None = None
 
 
 class PublicUserProfile(BaseModel):

@@ -23,7 +23,7 @@ from app.schemas.user import (
     UpdatePrivacyRequest,
     UserProfileUpdate,
 )
-from app.services import case_helper_service, upload_service, user_service
+from app.services import case_helper_service, member_list_service, upload_service, user_service
 
 settings = get_settings()
 router = APIRouter(prefix="/users", tags=["users"])
@@ -76,6 +76,7 @@ async def get_my_profile(
             show_email=privacy.show_email,
             show_phone=privacy.show_phone,
             show_full_city=privacy.show_full_city,
+            show_in_members=member_list_service.is_listed(privacy.show_in_members),
         ),
     )
 
@@ -90,6 +91,7 @@ async def update_my_profile(
     _check_avatar_url(update_data, current_user)
     user = await user_service.update_user_profile(db, current_user.id, update_data)
     await db.commit()
+    member_list_service.forget()
 
     privacy = await user_service.get_or_create_privacy_settings(db, user.id)
 
@@ -114,6 +116,7 @@ async def update_my_profile(
             show_email=privacy.show_email,
             show_phone=privacy.show_phone,
             show_full_city=privacy.show_full_city,
+            show_in_members=member_list_service.is_listed(privacy.show_in_members),
         ),
     )
 
@@ -129,6 +132,7 @@ async def delete_my_account(
     user_id = str(current_user.id)
     post_ids = await user_service.delete_account(db, current_user.id)
     await db.commit()
+    member_list_service.forget()
     response.delete_cookie(key=REFRESH_COOKIE)
     await after_response(
         background_tasks, upload_service.delete_member_files, user_id, [str(post_id) for post_id in post_ids]
@@ -176,6 +180,7 @@ async def add_skill(
     """Add a skill to current user's profile."""
     skill = await user_service.add_skill(db, current_user.id, skill_data.skill)
     await db.commit()
+    member_list_service.forget()
 
     return SkillResponse(id=skill.id, skill=skill.skill)
 
@@ -189,6 +194,7 @@ async def remove_skill(
     """Remove a skill from current user's profile."""
     await user_service.remove_skill(db, current_user.id, skill_id)
     await db.commit()
+    member_list_service.forget()
 
 
 @router.patch("/me/privacy", response_model=PrivacySettings)
@@ -200,11 +206,13 @@ async def update_privacy_settings(
     """Update privacy settings."""
     settings = await user_service.update_privacy_settings(db, current_user.id, update_data)
     await db.commit()
+    member_list_service.forget()
 
     return PrivacySettings(
         show_email=settings.show_email,
         show_phone=settings.show_phone,
         show_full_city=settings.show_full_city,
+        show_in_members=member_list_service.is_listed(settings.show_in_members),
     )
 
 
@@ -218,6 +226,7 @@ async def block_user(
     await user_service.block_user(db, current_user.id, user_id)
     await case_helper_service.part_ways(db, current_user.id, user_id)
     await db.commit()
+    member_list_service.forget()
 
     return {"message": "User blocked successfully"}
 
@@ -231,6 +240,7 @@ async def unblock_user(
     """Unblock a user."""
     await user_service.unblock_user(db, current_user.id, user_id)
     await db.commit()
+    member_list_service.forget()
 
 
 @router.get("/me/blocked", response_model=list[BlockedUserResponse])
