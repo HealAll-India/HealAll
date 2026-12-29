@@ -8,6 +8,7 @@ import { ArrowUpRight, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Hand
 
 import { CaseCloseForm, type CaseOutcome } from "@/components/cases/case-close-form";
 import { CaseClosure } from "@/components/cases/case-closure";
+import { CaseHelpers } from "@/components/cases/case-helpers";
 import { CaseNotes } from "@/components/cases/case-notes";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseTeam } from "@/components/cases/case-team";
@@ -17,12 +18,25 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
 import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { addCaseNote, closeCase, getCase, listCaseNotes, offerHelp, reopenCase, withdrawHelp } from "@/lib/api/cases";
+import {
+  acceptHelper,
+  addCaseNote,
+  closeCase,
+  declineHelper,
+  getCase,
+  listCaseHelpers,
+  listCaseNotes,
+  offerHelp,
+  reopenCase,
+  updateCaseOwner,
+  withdrawHelp,
+} from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
+import { requestConsent } from "@/lib/api/messages";
 import { dayLabel } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { CaseNoteResponse, CaseResponse, UserInfo } from "@/lib/types/api";
+import type { CaseHelperDetail, CaseNoteResponse, CaseOwnerInfo, CaseResponse, UserInfo } from "@/lib/types/api";
 import { caseAccess } from "@/lib/ui/case-access";
 import { doubleTap } from "@/lib/ui/double-tap";
 
@@ -59,6 +73,8 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
   const [item, setItem] = useState<CaseResponse | null>(null);
   // undefined = still loading, null = failed to load, [] = none yet.
   const [notes, setNotes] = useState<CaseNoteResponse[] | null | undefined>(undefined);
+  // Who is waiting and who is helping, for the author only. null = failed to load.
+  const [people, setPeople] = useState<CaseHelperDetail[] | null>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   // 403 (not on this case) and 404 (gone): trying again can't help.
   const [noAccess, setNoAccess] = useState(false);
@@ -77,10 +93,11 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
   // Count loads, so that a slow old one can't overwrite a newer one.
   const latestDetail = useRef(0);
+  const newestRead = useRef<Promise<void>>(undefined);
   const latestNotes = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
 
-  const loadDetail = useCallback(async () => {
+  const readCase = useCallback(async () => {
     const mine = ++latestDetail.current;
     try {
       const detail = await getCase(token, caseId);
@@ -88,12 +105,30 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
       setLoadError(null);
       setNoAccess(false);
       setItem(detail);
+
+      const { post, waiting_count: waiting, helper_count: helping } = detail;
+      // An API older than waiting_count has no list to ask for.
+      if (post.author_id !== viewer.id || waiting === undefined) return;
+      const helpers = waiting + helping > 0 ? await listCaseHelpers(token, caseId).catch(() => null) : [];
+      if (mine === latestDetail.current) setPeople(helpers);
     } catch (err) {
       if (mine !== latestDetail.current) return;
       if (err instanceof ApiError && [403, 404].includes(err.status)) setNoAccess(true);
       setLoadError(errorText(err, "We couldn't load this case."));
+      // Read again after a change, the people on an old list would still have the buttons just used.
+      setPeople((before) => (before?.length ? null : before));
     }
-  }, [token, caseId]);
+  }, [token, caseId, viewer.id]);
+
+  /** Done once the page shows the newest read, which may be one that started after this. */
+  const loadDetail = useCallback(async () => {
+    newestRead.current = readCase();
+    let read;
+    do {
+      read = newestRead.current;
+      await read;
+    } while (read !== newestRead.current);
+  }, [readCase]);
 
   const loadNotes = useCallback(async () => {
     const mine = ++latestNotes.current;
@@ -165,7 +200,7 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
             title="You can't open this case"
             action={<Link href="/cases" className="btn-secondary">See your cases</Link>}
           >
-            Cases are private. You may have left this one, or the request was removed.
+            Cases are private. You may not be on this one any more, or the request was removed.
           </EmptyState>
         )}
         {/* The forms went with the case, but not what was in them. */}
@@ -214,11 +249,75 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
     act(
       async () => {
         await offerHelp(token, caseId);
-        say("You're on this case now.");
+        say("Sent. You'll be on the case once they accept.");
         setLeft(false);
         await load();
       },
-      "We couldn't add you to this case. Try again.",
+      "We couldn't send your request. Try again.",
+    );
+
+  const takeBack = () =>
+    act(
+      async () => {
+        await withdrawHelp(token, caseId, viewer.id);
+        say("You've taken back your request.");
+        await load();
+        await doubleTap();
+      },
+      "We couldn't take back your request. Try again.",
+    );
+
+  const accept = ({ member }: CaseHelperDetail) =>
+    act(
+      async () => {
+        await acceptHelper(token, caseId, member.id);
+        say(`${member.name} is on your case now.`);
+        await load();
+        await doubleTap();
+      },
+      "We couldn't add them. Try again.",
+    );
+
+  const decline = ({ member }: CaseHelperDetail) =>
+    act(
+      async () => {
+        await declineHelper(token, caseId, member.id);
+        say(`You said no to ${member.name}.`);
+        await load();
+        await doubleTap();
+      },
+      "We couldn't send your answer. Try again.",
+    );
+
+  const remove = ({ member }: CaseHelperDetail) =>
+    act(
+      async () => {
+        await withdrawHelp(token, caseId, member.id);
+        say(`${member.name} is off your case.`);
+        await load();
+        await doubleTap();
+      },
+      "We couldn't take them off your case. Try again.",
+    );
+
+  const endCoordinating = ({ id, name }: CaseOwnerInfo) =>
+    act(
+      async () => {
+        setItem(await updateCaseOwner(token, caseId, null, id));
+        say(`${name} doesn't coordinate your case any more.`);
+        await load();
+        await doubleTap();
+      },
+      "We couldn't change the coordinator. Try again.",
+    );
+
+  const askToChat = ({ member }: CaseHelperDetail) =>
+    act(
+      async () => {
+        await requestConsent(token, member.id, item.post.id);
+        say(`Sent. You can chat in Messages once ${member.name} accepts.`);
+      },
+      "We couldn't send your chat request. Try again.",
     );
 
   const leave = () =>
@@ -311,7 +410,29 @@ function CaseView({ caseId, token, viewer }: { caseId: string; token: string; vi
 
       <CaseClosure item={item} viewerId={viewer.id} access={access} busy={busy} onReopen={reopen} />
 
-      <CaseTeam item={item} access={access} busy={busy} onOffer={offer} onLeave={leave} />
+      {access.part === "author" ? (
+        <CaseHelpers
+          people={people}
+          coordinatorId={item.owner?.id}
+          busy={busy}
+          closed={item.status === "closed"}
+          onAccept={accept}
+          onDecline={decline}
+          onRemove={remove}
+          onAskToChat={askToChat}
+          onRetry={() => void load()}
+        />
+      ) : null}
+
+      <CaseTeam
+        item={item}
+        access={access}
+        busy={busy}
+        onOffer={offer}
+        onTakeBack={takeBack}
+        onLeave={leave}
+        onEndCoordinating={endCoordinating}
+      />
 
       <CaseNotes notes={notes} body={note} onBody={setNote} onAdd={addNote} onRetry={() => void retry()} retrying={retrying} />
 

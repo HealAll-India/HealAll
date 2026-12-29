@@ -270,4 +270,12 @@ describe("CasesPage", () => {
     expect(await screen.findByRole("heading", { name: /no cases yet/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /browse open requests/i }).getAttribute("href")).toBe("/feed");
   });
+
+  it("tells the author on the card that someone is waiting for an answer", async () => {
+    api.listCases.mockResolvedValue(page([item("1", { waiting_count: 1 }), item("2", { waiting_count: 3 }), item("3", { waiting_count: 0 })]));
+    render(<CasesPage />);
+    expect(await screen.findByText("1 person wants to help")).toBeTruthy();
+    expect(screen.getByText("3 people want to help")).toBeTruthy();
+    expect(screen.getAllByText(/wants? to help/)).toHaveLength(2);
+  });
 });

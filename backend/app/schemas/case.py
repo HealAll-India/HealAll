@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -52,6 +53,12 @@ class CaseResponse(BaseModel):
     helper_count: int
     # Whether the member asking is an active helper on this case.
     viewer_is_helper: bool
+    # Whether they offered to help and are waiting for the author's answer.
+    viewer_has_offered: bool = False
+    # After a no: when they can ask again.
+    ask_again_at: datetime | None = None
+    # For the author only (0 for everyone else): how many people are waiting for theirs.
+    waiting_count: int = 0
     closure_requested_by: UUID | None = None
     closure_requested_at: datetime | None = None
     # In a single case only, for verifiers, admins and whoever asked, while it waits. None for them
@@ -76,6 +83,8 @@ class UpdateCaseRequest(BaseModel):
     """Update case metadata."""
 
     owner_id: UUID | None = None
+    # The coordinator the client showed, null for none. If that has changed by now, nothing else does.
+    seen_owner_id: UUID | None = None
 
 
 class CaseHelperResponse(BaseModel):
@@ -87,6 +96,22 @@ class CaseHelperResponse(BaseModel):
     status: str
     offered_at: datetime
     withdrawn_at: datetime | None = None
+
+
+class CaseMember(BaseModel):
+    """What the author sees of someone who offered to help."""
+
+    id: UUID
+    name: str
+    verification_level: int
+
+
+class CaseHelperDetail(BaseModel):
+    """Someone who wants to help ("pending") or is helping ("active")."""
+
+    member: CaseMember
+    status: Literal["pending", "active"]
+    offered_at: datetime
 
 
 class AddCaseNoteRequest(BaseModel):

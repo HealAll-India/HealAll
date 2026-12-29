@@ -11,6 +11,7 @@ function make(overrides: Partial<CaseResponse> = {}): CaseResponse {
     status: "active",
     helper_count: 1,
     viewer_is_helper: false,
+    viewer_has_offered: false,
     closure_requested_by: null,
     closure_requested_at: null,
     closed_at: null,
@@ -35,7 +36,18 @@ describe("caseAccess", () => {
     expect(access).toMatchObject({ part: "helper", canLeave: true, canClose: false, canOffer: false, canReopen: false });
   });
 
-  it("lets staff who aren't on the case join it", () => {
+  it("shows someone who asked to join as waiting, not as a helper", () => {
+    const access = caseAccess(make({ viewer_has_offered: true }), member("s", "admin"));
+    expect(access).toMatchObject({ part: "staff", isWaiting: true, canOffer: false, canLeave: false });
+  });
+
+  it("gives staff who got a no the date they can ask again, not a button", () => {
+    const item = make({ ask_again_at: "2027-01-03T10:45:00Z" });
+    expect(caseAccess(item, member("s", "admin"))).toMatchObject({ canOffer: false, askAgainAt: "2027-01-03T10:45:00Z" });
+    expect(caseAccess({ ...item, status: "closed" }, member("s", "admin")).askAgainAt).toBeNull();
+  });
+
+  it("lets staff who aren't on the case ask to join it", () => {
     for (const role of ["case_verifier", "admin", "head_admin"]) {
       expect(caseAccess(make(), member("s", role))).toMatchObject({ part: "staff", canOffer: true, canClose: true, closesDirectly: true });
     }

@@ -77,7 +77,7 @@ describe("NotificationsCard", () => {
     render(<NotificationsCard />);
 
     expect(await screen.findByText("Off")).toBeTruthy();
-    expect(screen.getByText(/messages you, comments on your post or offers to help/i)).toBeTruthy();
+    expect(screen.getByText(/messages you, comments on your post, offers to help or accepts your offer/i)).toBeTruthy();
     expect(screen.getByText(/never shows what they wrote/i)).toBeTruthy();
     expect(requestPermission).not.toHaveBeenCalled();
     expect(push.enablePush).not.toHaveBeenCalled();

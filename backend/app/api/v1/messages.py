@@ -165,6 +165,7 @@ async def list_incoming_requests(
             ),
             post_id=item.consent.post_id,
             post_title=item.post_title,
+            sent_by_author=item.sent_by_author,
             created_at=item.consent.created_at,
         )
         for item in items

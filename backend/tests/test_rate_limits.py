@@ -24,10 +24,11 @@ def test_limits_sit_below_the_route_decorator():
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             names = [_decorator_name(d) for d in fn.decorator_list]
-            if "limiter.limit" not in names:
+            limit = next((i for i, name in enumerate(names) if name in {"limiter.limit", "limiter.shared_limit"}), None)
+            if limit is None:
                 continue
             route = next((i for i, name in enumerate(names) if name.startswith("router.")), None)
-            if route is None or route > names.index("limiter.limit"):
+            if route is None or route > limit:
                 misplaced.append(f"{path.name}:{fn.lineno} {fn.name}")
     assert misplaced == []
 

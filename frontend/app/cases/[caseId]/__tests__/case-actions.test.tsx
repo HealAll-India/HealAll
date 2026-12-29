@@ -25,6 +25,7 @@ function detail(overrides: Partial<CaseResponse> = {}): CaseResponse {
     status: "active",
     helper_count: 1,
     viewer_is_helper: false,
+    viewer_has_offered: false,
     closure_requested_by: null,
     closure_requested_at: null,
     closed_at: null,

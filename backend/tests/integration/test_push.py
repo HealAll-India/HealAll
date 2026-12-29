@@ -387,14 +387,15 @@ async def test_comment_notifies_the_post_author_but_not_themself(
 
 
 @pytest.mark.asyncio
-async def test_help_offer_notifies_the_author_and_case_owner(
+async def test_help_offer_notifies_the_author_and_nobody_else(
     client: AsyncClient, db_session: AsyncSession, priya: User, arjun: User, meera: User, push_on, sent: list[dict]
 ):
     case = await _case(db_session, priya, owner=meera)
 
     response = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(arjun))
     assert response.status_code == 201
-    assert {call["user_id"] for call in sent} == {priya.id, meera.id}
+    # Not the coordinator: only the author may see who is waiting.
+    assert [call["user_id"] for call in sent] == [priya.id]
     for call in sent:
         assert call["title"] == "Someone offered to help"
         assert call["body"] == "Arjun offered to help with your case"
@@ -431,8 +432,35 @@ async def test_help_offer_across_a_block_notifies_nobody(
         await _block(db_session, arjun, priya)
 
     response = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(arjun))
-    assert response.status_code == 201
+    assert response.status_code == 403
     assert sent == []
+
+
+@pytest.mark.asyncio
+async def test_only_accepting_an_offer_notifies_the_helper(
+    client: AsyncClient, db_session: AsyncSession, priya: User, arjun: User, meera: User, push_on, sent: list[dict]
+):
+    case = await _case(db_session, priya)
+    for helper in (arjun, meera):
+        assert (await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(helper))).status_code == 201
+    sent.clear()
+
+    declined = await client.post(f"/v1/cases/{case.id}/helpers/{meera.id}/decline", headers=_auth(priya))
+    assert declined.status_code == 200
+    assert sent == []
+
+    accepted = await client.post(f"/v1/cases/{case.id}/helpers/{arjun.id}/accept", headers=_auth(priya))
+    assert accepted.status_code == 200
+    assert sent == [
+        {
+            "user_id": arjun.id,
+            "title": "You're on the case",
+            "body": "Priya accepted your offer to help",
+            "url": f"/cases/{case.id}",
+            "tag": f"helpers-{case.id}",
+        }
+    ]
+    _assert_no_content(sent[0])
 
 
 @pytest.mark.asyncio

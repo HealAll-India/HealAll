@@ -20,6 +20,8 @@ enum AppConfig {
 
     static func postURL(_ id: UUID) -> URL { page("posts/\(id.uuidString.lowercased())") }
 
+    static func caseURL(_ id: UUID) -> URL { page("cases/\(id.uuidString.lowercased())") }
+
     static func mailto(subject: String) -> URL {
         var parts = URLComponents()
         parts.scheme = "mailto"

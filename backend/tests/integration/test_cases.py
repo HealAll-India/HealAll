@@ -96,29 +96,6 @@ async def test_get_case_by_id(
 
 
 @pytest.mark.asyncio
-async def test_add_case_helper(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    seeker_headers: dict[str, str],
-    helper_headers: dict[str, str],
-):
-    """POST /v1/cases/{id}/helpers adds the current user as an active helper."""
-    seeker_id = await get_seeker_id(db_session)
-    _post, case = await seed_case(db_session, seeker_id)
-
-    resp = await client.post(f"/v1/cases/{case.id}/helpers", headers=helper_headers)
-    assert resp.status_code == 201
-    data = resp.json()
-    assert data["case_id"] == str(case.id)
-    assert data["status"] == "active"
-
-    # Helper count should now be 1
-    detail = await client.get(f"/v1/cases/{case.id}", headers=helper_headers)
-    assert detail.status_code == 200
-    assert detail.json()["helper_count"] == 1
-
-
-@pytest.mark.asyncio
 async def test_viewer_is_helper_follows_the_viewer(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -143,8 +120,10 @@ async def test_viewer_is_helper_follows_the_viewer(
 
     assert await seen_by(seeker_headers) == (False, False)
 
-    joined = await client.post(f"{url}/helpers", headers=helper_headers)
-    assert joined.status_code == 201
+    offered = await client.post(f"{url}/helpers", headers=helper_headers)
+    assert offered.status_code == 201
+    accepted = await client.post(f"{url}/helpers/{offered.json()['user_id']}/accept", headers=seeker_headers)
+    assert accepted.status_code == 200
     assert await seen_by(helper_headers) == (True, True)
     # Someone else helping doesn't make the author a helper.
     assert await seen_by(seeker_headers) == (False, False)
@@ -273,7 +252,7 @@ async def test_verifier_who_decided_twice_can_open_the_case(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("change", ["coordinator", "reopen", "join"])
+@pytest.mark.parametrize("change", ["coordinator", "reopen", "join", "accept"])
 async def test_nothing_is_saved_when_the_reply_cannot_be_made(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -286,7 +265,7 @@ async def test_nothing_is_saved_when_the_reply_cannot_be_made(
     from sqlalchemy import select
 
     from app.api.v1 import cases as cases_api
-    from app.models.case import CaseHelper
+    from app.models.case import CaseHelper, CaseHelperStatus
     from app.models.user import User as UserModel
     from app.services import push_service
 
@@ -296,6 +275,8 @@ async def test_nothing_is_saved_when_the_reply_cannot_be_made(
     helper_id = helper.id
     if change == "reopen":
         case.status, case.owner_id = CaseStatus.CLOSED.value, helper_id
+    if change == "accept":
+        db_session.add(CaseHelper(case_id=case.id, user_id=helper_id, status=CaseHelperStatus.PENDING.value))
     was, url = (case.status, case.owner_id), f"/v1/cases/{case.id}"
     await db_session.commit()
 
@@ -307,13 +288,16 @@ async def test_nothing_is_saved_when_the_reply_cannot_be_made(
     with pytest.raises(RuntimeError):
         if change == "coordinator":
             await client.patch(url, json={"owner_id": str(helper_id)}, headers=helper_headers)
+        elif change == "accept":
+            await client.post(f"{url}/helpers/{helper_id}/accept", headers=seeker_headers)
         else:
             await client.post(f"{url}/{'reopen' if change == 'reopen' else 'helpers'}", headers=helper_headers)
 
     await db_session.rollback()
     await db_session.refresh(case)
     assert (case.status, case.owner_id) == was
-    assert await db_session.scalar(select(CaseHelper.id).where(CaseHelper.case_id == case.id)) is None
+    offer = await db_session.scalar(select(CaseHelper.status).where(CaseHelper.case_id == case.id))
+    assert offer == (CaseHelperStatus.PENDING.value if change == "accept" else None)
 
 
 @pytest.mark.asyncio
