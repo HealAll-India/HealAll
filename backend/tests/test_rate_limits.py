@@ -7,7 +7,8 @@ import pytest
 from httpx import AsyncClient
 from starlette.requests import Request
 
-from app.core.limiter import client_ip
+from app.core.limiter import client_ip, limiter
+from app.core.security import create_access_token
 
 ROUTES_DIR = Path(__file__).resolve().parents[1] / "app" / "api" / "v1"
 
@@ -57,3 +58,21 @@ def test_client_ip_uses_the_visitor_address_from_the_proxies():
     assert client_ip(_request({"x-real-ip": "203.0.113.8"})) == "203.0.113.8"
     assert client_ip(_request({"x-forwarded-for": "203.0.113.9, 10.0.0.2"})) == "203.0.113.9"
     assert client_ip(_request({})) == "10.0.0.1"
+
+
+def test_members_are_counted_apart_even_from_one_address():
+    """Members' reads all come from the website's servers."""
+    website = {"cf-connecting-ip": "203.0.113.7"}
+    keys = {
+        limiter._key_func(_request({**website, "authorization": f"Bearer {create_access_token(member, [], 0)}"}))
+        for member in ("one", "two")
+    }
+    assert keys == {"member:one", "member:two"}
+    # A made-up token doesn't buy a fresh count.
+    assert limiter._key_func(_request({**website, "authorization": "Bearer made-up"})) == "203.0.113.7"
+
+
+async def test_answers_to_signed_in_requests_are_kept_by_no_cache(client: AsyncClient):
+    signed_in = await client.get("/v1/users/me", headers={"Authorization": "Bearer made-up"})
+    assert signed_in.headers["cache-control"] == "private, no-store"
+    assert "cache-control" not in (await client.get("/health")).headers
