@@ -86,8 +86,8 @@ for (const [label, w, h, phone] of [["phone", 390, 844, true], ["computer", 1366
   await shot(a, `admin-${label}`);
   await first.getByRole("button", { name: "Share" }).click();
   await a.getByRole("button", { name: "New announcement" }).click();
-  await a.getByLabel("Title").fill(`Posted from a ${label} (sample)`);
-  await a.getByLabel("Message").fill("First line.\n\nSecond line, still made up.");
+  await a.getByRole("textbox", { name: "Title" }).fill(`Posted from a ${label} (sample)`);
+  await a.getByRole("textbox", { name: "Message" }).fill("First line.\n\nSecond line, still made up.");
   await a.getByRole("button", { name: "Post announcement" }).click();
   const made = a.getByRole("article", { name: `Posted from a ${label} (sample)` });
   await made.getByRole("link", { name: "Send on WhatsApp" }).waitFor(); await ready(a);
