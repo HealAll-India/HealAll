@@ -534,7 +534,8 @@ async def test_an_address_has_an_hourly_limit(client):
 
 
 async def test_the_webhook_has_no_address_limit(client):
-    assert {await _deliver(client, _payload("hello")) for _ in range(210)} == {200}
+    answers = [await _deliver(client, _payload("hello")) for _ in range(210)]
+    assert set(answers) == {200}
 
 
 async def test_nothing_private_is_logged(client, db_session, caplog, monkeypatch):
