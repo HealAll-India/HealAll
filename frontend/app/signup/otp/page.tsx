@@ -9,6 +9,7 @@ import { ChevronLeft } from "lucide-react";
 import { signup } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
+import { useProvenWhatsApp } from "@/lib/hooks/use-proven-whatsapp";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
@@ -18,6 +19,7 @@ import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { BotCheck } from "@/components/auth/bot-check";
+import { WhatsAppProvenNote } from "@/components/auth/whatsapp-proven-note";
 import { TermsConsent } from "@/components/auth/terms-consent";
 
 export default function OtpSignupPage() {
@@ -53,6 +55,10 @@ export default function OtpSignupPage() {
     }));
   });
 
+  // Confirmed by WhatsApp a moment ago, so it isn't typed again. Sign-up takes Indian numbers.
+  const provenPhone = toIndianMobile(useProvenWhatsApp() ?? "");
+  const phone = provenPhone ?? formData.phone;
+
   // An invite link fills in the code. It stays editable, and nothing is sent until they press on.
   useEffect(() => {
     const fromLink = inviteFromSearch(window.location.search);
@@ -75,7 +81,7 @@ export default function OtpSignupPage() {
     setError(null);
     setMessage(null);
     if (formData.roles.length === 0) { setError("Choose at least one role"); return; }
-    const normalizedPhone = toIndianMobile(formData.phone);
+    const normalizedPhone = toIndianMobile(phone);
     if (!normalizedPhone) { setError(PHONE_ERROR); return; }
     setLoading(true);
     try {
@@ -112,6 +118,8 @@ export default function OtpSignupPage() {
           <ChevronLeft size={16} aria-hidden="true" /> Use Google instead, it&apos;s faster
         </Link>
 
+        <WhatsAppProvenNote joining />
+
         <form ref={formRef} className="auth-form auth-form--roomy" onSubmit={handleSubmit}>
           <label>
             {inviteRequired ? "Invite code" : "Invite code (optional)"}
@@ -135,8 +143,8 @@ export default function OtpSignupPage() {
           </label>
           <label>
             Mobile number
-            <input name="phone" value={formData.phone} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
-            <span className="auth-hint">{PHONE_HINT}</span>
+            <input name="phone" value={phone} readOnly={provenPhone !== null} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
+            <span className="auth-hint">{provenPhone ? "Confirmed by WhatsApp." : PHONE_HINT}</span>
           </label>
           <IndiaLocationPicker
             value={formData.city}

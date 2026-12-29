@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CircleAlert, Clock } from "lucide-react";
 
+import { WhatsAppButton } from "@/components/auth/whatsapp-button";
+import { WhatsAppProvenNote } from "@/components/auth/whatsapp-proven-note";
 import { SocialLinks } from "@/components/social/social-links";
 import { googleLogin, login, resendOtp } from "@/lib/api/auth";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
@@ -179,6 +181,8 @@ export default function LoginPage() {
           </div>
         ) : null}
 
+        <WhatsAppProvenNote joining={false} />
+
         {step === "identify" ? (
           <>
             <div ref={googleBoxRef} className="auth-google">
@@ -197,6 +201,8 @@ export default function LoginPage() {
                 <div className="google-btn-placeholder" />
               )}
             </div>
+
+            <WhatsAppButton />
 
             <p className="auth-divider">or get a one-time code by email</p>
 

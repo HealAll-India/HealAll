@@ -1,4 +1,4 @@
-"""Usage totals for the admin analytics page. Totals only, never who."""
+"""Usage totals for the admin analytics page and the home page. Totals only, never who."""
 
 from datetime import date
 
@@ -24,3 +24,17 @@ class DailyCodeEmails(Base):
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     sent: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DailyVisitors(Base):
+    """How many different browsers visited on a day in India, and how many never had before.
+
+    Each browser remembers for itself that it was counted, so nothing about a
+    visitor reaches this table. All-time visitors are the sum of ``new_visitors``.
+    """
+
+    __tablename__ = "daily_visitors"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    visitors: Mapped[int] = mapped_column(Integer, nullable=False)
+    new_visitors: Mapped[int] = mapped_column(Integer, nullable=False)

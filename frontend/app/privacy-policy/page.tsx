@@ -169,7 +169,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and one localStorage entry:
+          We use one essential cookie and two localStorage entries:
         </p>
         <ul>
           <li>
@@ -180,7 +180,17 @@ export default function PrivacyPolicyPage() {
             <strong><code>healall-auth</code> (localStorage)</strong>: stores your access token and basic
             profile information on your device for session persistence. Cleared on logout.
           </li>
+          <li>
+            <strong><code>healall-visit</code> (localStorage)</strong>: the last date this browser was counted in
+            our visitor totals, so we count it once a day. It holds only that date and stays until you clear this
+            site&rsquo;s data in your browser.
+          </li>
         </ul>
+        <p>
+          The visitor totals show how many people use HealAll. Your browser tells us only whether it has been counted
+          before, and we store only totals for each day: not who visited, and not which pages they opened. We use your IP
+          address for up to an hour to stop repeated counting, and don&rsquo;t store it with the totals.
+        </p>
         <p>We do not use tracking, analytics, or advertising cookies.</p>
       </Section>
 

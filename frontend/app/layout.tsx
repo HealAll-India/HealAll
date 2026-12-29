@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
+import { CountVisit } from "@/components/visitors/count-visit";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 // Self-hosted at build time (CSP-safe: no request to Google at runtime).
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </GoogleAuthProvider>
         <SpeedInsights />
         <PwaSetup />
+        <CountVisit />
       </body>
     </html>
   );

@@ -79,6 +79,9 @@ class MyUserProfile(BaseModel):
     phone_verified: bool
     email_verified: bool
     is_active: bool
+    # Whether a WhatsApp signs in to this account, and its number if we were given one.
+    whatsapp_linked: bool = False
+    whatsapp_phone: str | None = None
     skills: list[str] = Field(default_factory=list)
     privacy_settings: PrivacySettings
 

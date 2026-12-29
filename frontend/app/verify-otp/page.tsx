@@ -79,9 +79,9 @@ export default function VerifyOtpPage() {
           <img src="/logo.jpeg" alt="HealAll" width={38} height={38} style={{ borderRadius: "10px" }} />
           <span className="logo-text" style={{ fontSize: "22px" }}>HealAll</span>
         </div>
-        <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 6px" }}>Verify your number</h1>
+        <h1 style={{ fontSize: "22px", fontWeight: 800, textAlign: "center", margin: "0 0 6px" }}>Check your email</h1>
         <p className="muted" style={{ textAlign: "center", fontSize: "13px", marginBottom: "28px" }}>
-          Enter the 6-digit code sent to {phoneOrEmail || "your phone"}
+          Enter the 6-digit code sent to {phoneOrEmail || "your email"}
         </p>
         <form ref={formRef} onSubmit={handleSubmit}>
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "24px" }}>
@@ -114,7 +114,7 @@ export default function VerifyOtpPage() {
         {message ? <p className="success">{message}</p> : null}
         {error   ? <p className="error">{error}</p>     : null}
         <p style={{ textAlign: "center", fontSize: "12px", color: "#9ca3af", marginTop: "20px" }}>
-          Wrong number?{" "}<a href="/signup" style={{ color: "#16a34a", fontWeight: 600 }}>Go back</a>
+          Wrong address?{" "}<a href="/signup" style={{ color: "#16a34a", fontWeight: 600 }}>Go back</a>
         </p>
       </div>
     </main>
