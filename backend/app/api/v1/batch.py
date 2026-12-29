@@ -7,12 +7,15 @@ six seconds to start. Here one copy answers them all, side by side.
 
 import asyncio
 import json
+import logging
 from typing import Annotated, Any
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 from starlette.types import Message, Scope
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/batch", tags=["batch"])
 
@@ -85,4 +88,12 @@ async def read_several(
             return await _read(request, target)
 
     answers = await asyncio.gather(*map(in_turn, read))
+    # The access log has one line for the whole call. Never the query: it can hold what a member typed.
+    logger.info(
+        "bundled: %s",
+        ", ".join(
+            f"{target.partition('?')[0]!r} {answer and answer['status']}"
+            for target, answer in zip(read, answers, strict=True)
+        ),
+    )
     return Response(json.dumps(answers, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
