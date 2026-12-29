@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import { ageRanges } from "@/lib/constants";
+import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import type { SignupRequest } from "@/lib/types/api";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { BotCheck } from "@/components/auth/bot-check";
@@ -50,10 +51,10 @@ export default function OtpSignupPage() {
     setError(null);
     setMessage(null);
     if (formData.roles.length === 0) { setError("Choose at least one role"); return; }
+    const normalizedPhone = toIndianMobile(formData.phone);
+    if (!normalizedPhone) { setError(PHONE_ERROR); return; }
     setLoading(true);
     try {
-      const rawPhone = formData.phone.trim().replace(/[\s\-().]/g, "");
-      const normalizedPhone = rawPhone.startsWith("+91") ? rawPhone : `+91${rawPhone.replace(/^\+/, "")}`;
       const response = await signup({
         ...formData,
         phone: normalizedPhone,
@@ -64,7 +65,7 @@ export default function OtpSignupPage() {
       router.push(`/verify-otp?phone_or_email=${encodeURIComponent(formData.email)}`);
     } catch (err) {
       const text = err instanceof ApiError ? err.message : "Signup failed";
-      setError(text);
+      setError(err instanceof ApiError ? inviteErrorText(text) : text);
       if (/invite/i.test(text)) recheckInvite();
       // The check's token works once.
       setBotToken(null);
@@ -110,6 +111,7 @@ export default function OtpSignupPage() {
           <label>
             Mobile number
             <input value={formData.phone} onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="98765 43210" inputMode="tel" autoComplete="tel-national" required />
+            <span className="auth-hint">{PHONE_HINT}</span>
           </label>
           <IndiaLocationPicker
             value={formData.city}

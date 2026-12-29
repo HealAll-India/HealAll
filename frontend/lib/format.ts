@@ -37,6 +37,13 @@ export function clockTime(iso: string): string {
   return d.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" });
 }
 
+/** A coming day and time: "3 Jan, 4:15 pm". */
+export function dayAndTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
 /** Day heading for a chat thread: "Today", "Yesterday", then "12 Nov" (with the year if not this year). */
 export function dayLabel(iso: string, now: number = Date.now()): string {
   const then = new Date(iso);

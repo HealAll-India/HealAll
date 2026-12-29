@@ -29,7 +29,7 @@ from app.schemas.auth import (
     VerifyOTPRequest,
     VerifyOTPResponse,
 )
-from app.services import auth_service, invite_service, notification_service, signup_service
+from app.services import auth_service, invite_service, notification_service, signup_service, usage_service
 
 # Celery tasks available for when worker service is deployed on Railway:
 # from app.worker.tasks import send_otp_email as celery_send_otp_email
@@ -306,6 +306,8 @@ async def refresh(
         raise UnauthenticatedException("Your session has ended. Please sign in again.")
     stored = await auth_service.verify_refresh_token(db, healall_refresh)
     user = await auth_service.get_active_user(db, stored.user_id)
+    if await usage_service.record_active(db, user):
+        await db.commit()
 
     return TokenResponse(
         access_token=create_access_token(

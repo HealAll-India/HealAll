@@ -150,6 +150,7 @@ jobs:
               tests/integration/test_open_signup.py
               tests/integration/test_session_refresh.py
               tests/integration/test_otp_attempt_limit.py
+              tests/integration/test_code_deletion.py
           - shard: posts-feed
             paths: >-
               tests/integration/test_posts.py
@@ -162,7 +163,11 @@ jobs:
             paths: >-
               tests/test_health.py
               tests/integration/test_cases.py
+              tests/integration/test_case_closing.py
+              tests/integration/test_case_helpers.py
+              tests/integration/test_address_access.py
               tests/integration/test_messages.py
+              tests/integration/test_one_chat.py
               tests/integration/test_conversation_views.py
               tests/integration/test_schema_drift.py
               tests/test_database_url.py
@@ -174,6 +179,7 @@ jobs:
               tests/integration/test_verification.py
               tests/integration/test_ai_triage.py
               tests/test_triage_unit.py
+              tests/integration/test_analytics.py
 
     services:
       postgres:

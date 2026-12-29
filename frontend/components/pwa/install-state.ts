@@ -6,7 +6,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-export type InstallPlatform = "ios" | "other";
+export type InstallPlatform = "ios" | "android" | "other";
 export type InstallOutcome = "accepted" | "dismissed" | "unavailable";
 
 let offer: BeforeInstallPromptEvent | null = null;
@@ -56,7 +56,8 @@ function isStandalone(): boolean {
 function detectPlatform(): InstallPlatform {
   // iPadOS reports itself as a Mac; touch support gives it away.
   const iPadOs = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || iPadOs ? "ios" : "other";
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || iPadOs) return "ios";
+  return /Android/.test(navigator.userAgent) ? "android" : "other";
 }
 
 function noSubscription() {

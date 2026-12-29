@@ -161,8 +161,20 @@ export interface PostResponse {
   location_precision?: "exact" | "area";
   status: string;
   author: AuthorInfo;
+  /** The case behind this post, on a single post that has one. */
+  case?: PostCaseInfo | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface PostCaseInfo {
+  id: UUID;
+  /** People can ask to join right now. */
+  open: boolean;
+  /** Your own request to join. Only "active" is on the case. */
+  helper_status: "pending" | "active" | "declined" | "withdrawn" | null;
+  /** After a no: when you can ask again. Null once you can. */
+  ask_again_at: string | null;
 }
 
 export interface PostSummary {
@@ -248,8 +260,18 @@ export interface CaseResponse {
   owner: CaseOwnerInfo | null;
   status: string;
   helper_count: number;
+  /** Whether you are an active helper here. Missing from an API older than this field. */
+  viewer_is_helper?: boolean;
+  /** You asked to join and the author hasn't answered yet. */
+  viewer_has_offered?: boolean;
+  /** After a no: when you can ask to join again. */
+  ask_again_at?: string | null;
+  /** Only for the author: how many people are waiting for an answer. */
+  waiting_count?: number;
   closure_requested_by: UUID | null;
   closure_requested_at: string | null;
+  /** Why someone asked to close, while it waits. Only for who decides and who asked. */
+  closure_request?: { remarks: string; resolution_type: string } | null;
   closed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -270,6 +292,13 @@ export interface CaseHelperResponse {
   status: string;
   offered_at: string;
   withdrawn_at: string | null;
+}
+
+/** Someone who wants to help, or is helping, as the author sees them. */
+export interface CaseHelperDetail {
+  member: { id: UUID; name: string; verification_level: number };
+  status: "pending" | "active";
+  offered_at: string;
 }
 
 export interface CaseNoteResponse {
@@ -313,6 +342,8 @@ export interface IncomingRequest {
   post_id: UUID | null;
   /** Title of the request it is about, while that request is live. */
   post_title: string | null;
+  /** They wrote that request: they want to talk about it, not to help with it. Missing on an older API. */
+  sent_by_author?: boolean;
   created_at: string;
 }
 
@@ -538,6 +569,30 @@ export interface AdminStatsResponse {
   pending_reports: number;
 }
 
+/** One month's totals; `month` is its first day ("2026-12-01"). */
+export interface MonthlyUsage {
+  month: string;
+  new_members: number;
+  total_members: number;
+  /** Null for months before active members were counted. */
+  active_members: number | null;
+  requests: number;
+  offers: number;
+  comments: number;
+  messages: number;
+  resolved: number;
+  code_emails: number;
+  code_emails_busiest_day: number;
+}
+
+/** Oldest month first; the last one is the current month, so it is partial. */
+export interface UsageAnalyticsResponse {
+  months: MonthlyUsage[];
+  active_counted_from: string | null;
+  database_bytes: number;
+  photo_bytes: number;
+}
+
 /** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */
 export interface Under18SummaryResponse {
   total: number;
@@ -556,4 +611,25 @@ export interface Under18WarnResponse {
 
 export interface Under18CloseResponse {
   closed: number;
+}
+
+/** News from the HealAll team. */
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  created_at: string;
+  edited_at: string | null;
+  is_new: boolean;
+}
+
+export interface AnnouncementList {
+  items: Announcement[];
+  page: number;
+  per_page: number;
+  total: number;
+  has_next: boolean;
+  /** When the newest one was posted, or null with none. */
+  latest_at: string | null;
 }

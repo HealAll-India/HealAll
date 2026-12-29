@@ -1,14 +1,11 @@
 """Add signup_mode_changes and users.joined_without_invite.
 
 Revision ID: 017
-Revises: 012
+Revises: 016
 Create Date: 2026-12-27
 
 Sign-up stays invite-only until a head admin opens it: with no rows in
 ``signup_mode_changes`` a code is required.
-
-Open pull requests also build on 012 (013 to 015). Whichever merges second
-must point its down_revision at the one before it.
 """
 
 from __future__ import annotations
@@ -19,7 +16,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = "017"
-down_revision = "012"
+down_revision = "016"
 branch_labels = None
 depends_on = None
 

@@ -207,7 +207,11 @@ export default function NewPostPage() {
                   <summary><ShieldCheck size={16} aria-hidden="true" /> Stay safe when you share a location</summary>
                   <ul>
                     <li>Drop the pin at a nearby landmark, like a hospital, metro station or crossing. Not your home, a child&apos;s school or your workplace.</li>
-                    <li>Everyone who can see your request can see the pin. Once shared, assume it can&apos;t be taken back.</li>
+                    <li>
+                      Other members see only the rough area. Helpers you accept, your case&apos;s coordinator, the verifiers who
+                      checked your request and HealAll admins see the exact pin and landmark. Once shared, assume it can&apos;t
+                      be taken back.
+                    </li>
                     <li>Never add door numbers, gate codes or floor details to the landmark.</li>
                     <li>If you&apos;re unsure, leave the pin out. City and pincode are enough for most requests.</li>
                   </ul>

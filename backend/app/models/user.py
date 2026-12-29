@@ -1,10 +1,10 @@
 """User model and related tables."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ARRAY, Boolean, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, text
+from sqlalchemy import ARRAY, Boolean, Date, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -46,6 +46,9 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     joined_without_invite: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # First day of the last month this member was counted as active (see
+    # usage_service). Overwritten each month, so it is not a history.
+    last_active_month: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # Relationships
     skills: Mapped[list["UserSkill"]] = relationship("UserSkill", back_populates="user", cascade="all, delete-orphan")

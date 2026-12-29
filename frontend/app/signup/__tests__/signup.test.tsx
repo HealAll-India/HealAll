@@ -51,7 +51,7 @@ beforeEach(() => {
 const google = () => fireEvent.click(screen.getByRole("button", { name: "Google" }));
 
 async function finishGoogleForm() {
-  fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98765 43210" } });
+  fireEvent.change(screen.getByLabelText(/^Mobile number/), { target: { value: "98765 43210" } });
   fireEvent.change(screen.getByLabelText("City"), { target: { value: "Pune" } });
   await act(async () => fireEvent.submit(screen.getByRole("button", { name: "Join HealAll" }).closest("form")!));
 }
@@ -123,6 +123,7 @@ describe("Bot check", () => {
     expect(create()).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Bot check" }));
     expect(create()).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/^Mobile number/), { target: { value: "98765 43210" } });
     await act(async () => fireEvent.submit(create().closest("form")!));
     expect(auth.signup.mock.calls[0][0].bot_check_token).toBe("person");
     expect(create()).toBeDisabled();

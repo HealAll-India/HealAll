@@ -95,8 +95,8 @@ export function NotificationsCard() {
         />
       </div>
       <p className="muted notif-card__hint">
-        Get a notification when someone messages you, comments on your post or offers to help. It never shows what
-        they wrote.
+        Get a notification when someone messages you, comments on your post, offers to help or accepts your offer. It
+        never shows what they wrote.
       </p>
       {status === "blocked" && (
         <p className="muted notif-card__hint">
