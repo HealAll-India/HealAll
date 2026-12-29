@@ -25,7 +25,6 @@ from app.services import notification_service as notify
 
 ADDRESS = "12 Lotus Lane, Kothrud"
 EMAIL = "asha@example.com"
-PHONE = "+919811100001"
 CODE = "482913"
 
 
@@ -96,7 +95,7 @@ async def test_sentry_gets_the_error_and_the_route_but_nothing_private(
     async def fails(body: dict[str, str]) -> None:
         address = body["address"]
         logging.getLogger("app").info("Email sent to %s", EMAIL)
-        await notify.WhatsAppProvider().send_sms(PHONE, CODE)
+        await notify.ResendProvider().send_email(EMAIL, "Your code", CODE)
         raise RuntimeError(f"broke after {len(address)} letters")
 
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
@@ -113,11 +112,11 @@ async def test_sentry_gets_the_error_and_the_route_but_nothing_private(
     assert "broke after 22 letters" in sent
     assert "http://test/fails" in sent
     assert '"type":"transaction"' in sent
-    for private in ("Lotus", EMAIL, PHONE.lstrip("+"), CODE, "origin-secret", "203.0.113.9"):
+    for private in ("Lotus", EMAIL, CODE, "origin-secret", "203.0.113.9"):
         assert private not in sent
 
 
-@pytest.mark.parametrize("provider", [notify.WhatsAppProvider, notify.ResendProvider, notify.SMTPProvider])
+@pytest.mark.parametrize("provider", [notify.ResendProvider, notify.SMTPProvider])
 async def test_a_message_that_could_not_be_sent_is_not_logged_or_called_sent(
     provider: type[notify.NotificationProvider], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -129,20 +128,16 @@ async def test_a_message_that_could_not_be_sent_is_not_logged_or_called_sent(
     monkeypatch.setattr(notify.settings, "SMTP_PORT", 1)  # nothing listens there
     caplog.set_level(logging.INFO)
 
-    if provider is notify.WhatsAppProvider:
-        sent = await provider().send_sms(PHONE, CODE)
-    else:
-        sent = await provider().send_email(EMAIL, "Your code", CODE)
+    sent = await provider().send_email(EMAIL, "Your code", CODE)
 
     assert sent is False
     assert provider.__name__ in caplog.text
-    for private in (PHONE, EMAIL, CODE):
+    for private in (EMAIL, CODE):
         assert private not in caplog.text
 
 
-@pytest.mark.parametrize("provider", [notify.WhatsAppProvider, notify.ResendProvider])
 async def test_a_sent_message_is_logged_without_its_recipient(
-    provider: type[notify.NotificationProvider], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     async def accept(*_: object) -> httpx.Response:
         return httpx.Response(200, text="{}")
@@ -150,14 +145,9 @@ async def test_a_sent_message_is_logged_without_its_recipient(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", accept)
     caplog.set_level(logging.INFO)
 
-    if provider is notify.ResendProvider:
-        sent = await provider().send_email(EMAIL, "Your code", CODE)
-    else:
-        sent = await provider().send_sms(PHONE, CODE)
-
-    assert sent is True
+    assert await notify.ResendProvider().send_email(EMAIL, "Your code", CODE) is True
     assert "sent" in caplog.text
-    for private in (PHONE.lstrip("+"), EMAIL, CODE):
+    for private in (EMAIL, CODE):
         assert private not in caplog.text
 
 
