@@ -94,8 +94,10 @@ fi
 # 4. Stack --------------------------------------------------------------------
 echo "==> Deploying ${STACK_NAME}"
 # `cloudformation deploy` keeps the stack's current value for any parameter
-# left out here, so log retention is always set explicitly (7 days), and the
-# optional settings are passed only when they have a value. An unset GitHub
+# left out here, so log retention (7 days) and the request limit (10 a second)
+# are always set explicitly: a new default in the template alone would never
+# reach the live stack. The optional settings are passed only when they have a
+# value. An unset GitHub
 # secret then keeps what the stack already has (for example the Google
 # client id) instead of blanking it.
 PARAMS=(
@@ -104,6 +106,7 @@ PARAMS=(
   "ApiDomainName=${DOMAIN}"
   "CertificateArn=${CERT_ARN}"
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
+  "ThrottleRate=${THROTTLE_RATE:-10}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
 )
 add_param() {  # add_param <ParameterKey> <value>

@@ -73,10 +73,13 @@ The old secret `healall-api-prod/app` costs $0.40 a month. With an admin login:
    entry.
 2. In the AWS console, create the Parameter Store entry `/healall-api-prod/app`
    (tier Standard, type SecureString, the default key) with the old secret's
-   JSON as its value. Or fill `.env.prod` and run `put-secrets.sh`.
+   current JSON as its value. Or fill `.env.prod` and run `put-secrets.sh`.
+   Do this right before step 3: a secret changed in the old place after the
+   copy, such as a new database password, would be lost.
 3. Merge and let `api-deploy` run. It stops before touching the function if it
    can't read the new entry.
-4. Once the API is healthy on the new entry, remove the old secret.
+4. From then on, change secrets only in the new entry.
+5. Once the API is healthy on it, remove the old secret.
 
 ## Things that differ from a long-running server
 
