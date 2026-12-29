@@ -172,6 +172,7 @@ jobs:
               tests/integration/test_text_filter.py
           - shard: cases-messages
             paths: >-
+              tests/integration/test_removed_verifier.py
               tests/test_health.py
               tests/integration/test_cases.py
               tests/integration/test_case_closing.py
