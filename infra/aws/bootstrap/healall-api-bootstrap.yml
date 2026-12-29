@@ -125,12 +125,14 @@ Resources:
 
   # Where the API's secrets used to live. Unused once the API reads
   # /healall-api-<env>/app from Parameter Store, which is free; remove it, and
-  # the two statements that read it, after that.
+  # the two statements that read it, after that. Until then don't edit its
+  # properties, not even the description: an update of this resource could put
+  # the "{}" placeholder back over the real secrets.
   AppSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
       Name: !Sub healall-api-${Environment}/app
-      Description: HealAll API settings (APP_SECRET_KEY, DATABASE_URL, ...). Moved to Parameter Store.
+      Description: HealAll API settings (APP_SECRET_KEY, DATABASE_URL, ...). Set with infra/aws/api/put-secrets.sh.
       SecretString: "{}"
 
   # Everything the running API may do in AWS. Replaces the long-lived

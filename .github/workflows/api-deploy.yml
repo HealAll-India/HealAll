@@ -58,8 +58,9 @@ jobs:
           aws-region: ap-south-1
 
       # Masked in the log. Any of the three set as a GitHub secret wins, for a
-      # one-off override; the rest come from the app's secrets, which are only read
-      # when they are needed. Python, because $(...) in bash drops trailing newlines.
+      # one-off override. The entry is read even then: the new function has no other
+      # copy of its secrets, so a deploy without it would take the API down.
+      # Python, because $(...) in bash drops trailing newlines.
       - name: Read migration settings from the app's secrets
         env:
           GH_APP_SECRET_KEY: ${{ secrets.APP_SECRET_KEY }}
@@ -71,20 +72,21 @@ jobs:
 
           parameter = f"/healall-api-{os.environ['ENVIRONMENT']}/app"
           names = ("APP_SECRET_KEY", "JWT_SECRET_KEY", "DATABASE_URL")
-          values = {name: os.environ.get(f"GH_{name}", "") for name in names}
 
-          if not all(values.values()):
-              read = ["aws", "ssm", "get-parameter", "--with-decryption", "--name", parameter,
-                      "--query", "Parameter.Value", "--output", "text"]
-              result = subprocess.run(read, stdout=subprocess.PIPE, text=True)
-              if result.returncode != 0:
-                  sys.exit(f"::error::Could not read {parameter} in Parameter Store.")
-              app_secret = json.loads(result.stdout)
-              values = {name: value or app_secret.get(name) or "" for name, value in values.items()}
+          read = ["aws", "ssm", "get-parameter", "--with-decryption", "--name", parameter,
+                  "--query", "Parameter.Value", "--output", "text"]
+          result = subprocess.run(read, stdout=subprocess.PIPE, text=True)
+          if result.returncode != 0:
+              sys.exit(f"::error::Could not read {parameter} in Parameter Store.")
+          app_secret = json.loads(result.stdout)
 
-          for name, value in values.items():
-              if not value:
+          # Without RESEND_API_KEY the API starts, but sign-in codes are never sent.
+          for name in (*names, "RESEND_API_KEY"):
+              if not app_secret.get(name):
                   sys.exit(f"::error::{name} is not in {parameter}. Fill it with infra/aws/api/put-secrets.sh, then re-run.")
+
+          for name in names:
+              value = os.environ.get(f"GH_{name}") or app_secret[name]
               # The runner decodes these three in commands, so encode them first or
               # it masks a different string. It masks each line of a value too.
               mask = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")

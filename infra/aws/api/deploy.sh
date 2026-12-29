@@ -43,6 +43,14 @@ done
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "==> AWS account ${ACCOUNT}, region ${REGION}, stack ${STACK_NAME}"
 
+# The function reads its secrets from this entry at start-up and has no other
+# copy, so stop before changing anything if it can't be read. This only asks for
+# the version number, which section 4 passes to the stack.
+PARAMETER="/healall-api-${ENVIRONMENT}/app"
+SECRETS_VERSION="$(aws ssm get-parameter --region "${REGION}" --name "${PARAMETER}" \
+  --with-decryption --query Parameter.Version --output text)" \
+  || { echo "Could not read ${PARAMETER} in Parameter Store. Fill it with put-secrets.sh first." >&2; exit 1; }
+
 # 1. Image -------------------------------------------------------------------
 REGISTRY="${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com"
 if ! aws ecr describe-repositories --region "${REGION}" --repository-names "${REPO_NAME}" >/dev/null 2>&1; then
@@ -107,6 +115,7 @@ PARAMS=(
   "CertificateArn=${CERT_ARN}"
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
   "ThrottleRate=${THROTTLE_RATE:-10}"
+  "SecretsVersion=${SECRETS_VERSION}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
 )
 add_param() {  # add_param <ParameterKey> <value>

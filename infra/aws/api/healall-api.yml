@@ -41,6 +41,14 @@ Parameters:
       bills is ingestion past the 5 GB a month free tier, which this API stays
       far below (INFO level, one access line per request, no bodies).
 
+  SecretsVersion:
+    Type: String
+    Default: ""
+    Description: >
+      Version number of the secrets entry. The app doesn't use it: a new number
+      makes CloudFormation replace the running instances, which read the secrets
+      only when they start.
+
   # App settings that are not secret. Secrets (APP_SECRET_KEY, JWT_SECRET_KEY,
   # DATABASE_URL, REDIS_URL, RESEND_API_KEY, MSG91_API_KEY, SENTRY_DSN,
   # GROQ_API_KEY, GEMINI_API_KEY, VAPID_PRIVATE_KEY, METRICS_TOKEN,
@@ -120,6 +128,7 @@ Resources:
           APP_ENV: production
           APP_DEBUG: "false"
           APP_SECRETS_PARAMETER: !Sub /healall-api-${Environment}/app
+          APP_SECRETS_VERSION: !Ref SecretsVersion
           # Only for the version before this one, which may still start while a
           # deploy replaces it. Remove together with the old secret.
           APP_SECRETS_ARN: !Sub healall-api-${Environment}/app

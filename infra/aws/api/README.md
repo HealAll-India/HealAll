@@ -69,17 +69,25 @@ live function runs on.
 
 The old secret `healall-api-prod/app` costs $0.40 a month. With an admin login:
 
-1. Run `bootstrap.sh` again: it lets the function and the deploy read the new
-   entry.
+1. Run `bootstrap.sh` again **from this change's branch**, not from `main`: it
+   lets the function and the deploy read the new entry. From `main` it changes
+   nothing and still says "Done".
 2. In the AWS console, create the Parameter Store entry `/healall-api-prod/app`
    (tier Standard, type SecureString, the default key) with the old secret's
    current JSON as its value. Or fill `.env.prod` and run `put-secrets.sh`.
    Do this right before step 3: a secret changed in the old place after the
    copy, such as a new database password, would be lost.
 3. Merge and let `api-deploy` run. It stops before touching the function if it
-   can't read the new entry.
-4. From then on, change secrets only in the new entry.
-5. Once the API is healthy on it, remove the old secret.
+   can't read the new entry. Then check `/health` and sign in once with an
+   emailed code.
+4. From then on, change secrets only in the new entry, and re-run `api-deploy`
+   so running instances pick them up.
+5. Once the API is healthy on it for a few days, remove the old secret.
+
+To go back before step 5, first copy the new entry's current JSON into the old
+secret, then revert the change. After step 5, fix it forward instead. A revert
+leaves the request limit at 10 a second, because the stack keeps its last
+value: raise `ThrottleRate` in the CloudFormation console if you need more.
 
 ## Things that differ from a long-running server
 
