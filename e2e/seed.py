@@ -20,7 +20,7 @@ async def main():
             db.add(u); await db.flush()
             for s in r.sample(skills, r.randrange(6)): db.add(UserSkill(user_id=u.id, skill=s))
             if i % 7 == 6: db.add(UserPrivacySettings(user_id=u.id, show_full_city=False))
-            if i < 2:
+            if i < 6:
                 out[key] = {"token": create_access_token(str(u.id), u.roles, 1, session_id="x"), "user": {"id": str(u.id), "name": name, "email": u.email,
                     "phone": u.phone, "city": u.city, "age_range": u.age_range, "roles": u.roles, "verification_level": 1, "avatar_url": None}}
         await db.commit()

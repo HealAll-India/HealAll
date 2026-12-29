@@ -26,7 +26,7 @@ async function shot(page, name) {
 
 const cards = (p) => p.locator("li.member");
 for (const [label, w, h, phone] of [["phone", 390, 844, true], ["small", 320, 640, true], ["desktop", 1366, 850, false]]) {
-  const p = await as("ravi", w, h, phone);
+  const p = await as({ phone: "m2", small: "m3", desktop: "m4" }[label], w, h, phone);
   await p.goto(`${SITE}/members`);
   await cards(p).first().waitFor();
   assert.equal(await cards(p).count(), 24);
@@ -38,11 +38,11 @@ for (const [label, w, h, phone] of [["phone", 390, 844, true], ["small", 320, 64
   assert.equal(await p.getByRole("button", { name: "Show more members" }).count(), 0);
   await p.getByLabel("City").selectOption("Pune, Maharashtra");
   await p.waitForFunction(() => { const c = [...document.querySelectorAll("li.member")]; return c.length && c.length < 24 && c.every((e) => e.textContent.includes("Pune")); });
-  await p.getByLabel("Skill").selectOption("Driving");
+  await p.locator(".members__filters select").nth(1).selectOption("Driving");
   await p.waitForFunction(() => { const c = [...document.querySelectorAll("li.member")]; return document.querySelector("ul.members__list")?.ariaBusy === "false" && c.every((e) => e.textContent.includes("Pune")) ; });
   await shot(p, `${label}-filtered`);
   const calls = []; p.on("request", (r) => { if (r.url().includes("/v1/members")) calls.push(r.url()); });
-  await p.getByLabel("Skill").selectOption("");
+  await p.locator(".members__filters select").nth(1).selectOption("");
   await p.waitForTimeout(500);
   assert.deepEqual(calls, [], "a filter just used is kept in the browser");
 }
