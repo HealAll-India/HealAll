@@ -1,0 +1,17 @@
+/* ─────────────────────────────────────────────
+   Social links: Instagram and WhatsApp, on the home and login pages
+   Owned by components/social.
+   ───────────────────────────────────────────── */
+
+.social-links { display: flex; flex-wrap: wrap; gap: 10px; }
+/* The gap leaves half a logo of clear space, as Meta's brand rules ask. */
+.social-links__link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 15px;
+  min-height: 48px; padding: 6px 18px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  background: #fff; color: var(--text); font-size: 15px; font-weight: 600;
+}
+.social-links__link:hover { background: var(--surface-sunken); }
+.land .social-links { margin-top: 18px; }
+/* Login card: two equal halves, or two full rows on the narrowest phones. */
+.auth-card .social-links__link { flex: 1 1 142px; padding-inline: 10px; }

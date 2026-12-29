@@ -8,6 +8,7 @@ import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
+import { SocialLinks } from "@/components/social/social-links";
 
 const SITE_URL = "https://healallindia.com";
 
@@ -97,6 +98,8 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="land__lock"><span aria-hidden="true">🔒</span><span>Invite-only · need a code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
+
+            <SocialLinks />
 
             <LiveStats />
 
