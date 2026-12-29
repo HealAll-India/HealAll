@@ -44,10 +44,37 @@ def create_engine(url: str, connect_args: dict[str, str] | None = None) -> Async
         max_overflow=2 if _ON_LAMBDA else 10,
         connect_args=connect_args or {},
     )
+    _ask_less_at_first(new_engine)
     event.listen(new_engine.sync_engine, "handle_error", _drop_detail)
     event.listen(new_engine.sync_engine, "checkin", _note_use)
     event.listen(new_engine.sync_engine, "checkout", _check_if_idle)
     return new_engine
+
+
+def _ask_less_at_first(new_engine: AsyncEngine) -> None:
+    """Save ten exchanges with the database on an instance's first connection.
+
+    SQLAlchemy asks PostgreSQL four things about itself, over half a second at
+    this distance and paid by whoever arrives when no instance is awake. The
+    server sent two of them while connecting. The other two are PostgreSQL's
+    defaults, which this database keeps.
+    """
+    dialect: Any = new_engine.sync_engine.dialect
+
+    def sent_on_connect(connection: Any) -> Any:
+        return connection.connection.driver_connection
+
+    def note_escapes(connection: Any) -> None:
+        dialect._backslash_escapes = sent_on_connect(connection).get_settings().standard_conforming_strings == "off"
+
+    def version(connection: Any) -> tuple[int, int]:
+        sent = sent_on_connect(connection).get_server_version()
+        return sent.major, sent.micro  # asyncpg calls 16.4 "16.0.4"
+
+    dialect._get_server_version_info = version
+    dialect._set_backslash_escapes = note_escapes
+    dialect._get_default_schema_name = lambda _connection: "public"
+    dialect.get_default_isolation_level = lambda _connection: "READ COMMITTED"
 
 
 def _note_use(_connection: Any, record: Any) -> None:

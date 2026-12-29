@@ -4,6 +4,7 @@ import time
 
 import pytest
 from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import session as db_session_module
 from app.db.session import create_engine
@@ -73,3 +74,20 @@ async def test_a_get_runs_without_a_transaction_and_other_methods_with_one(monke
     assert await same_transaction("GET") is False
     assert await same_transaction("POST") is True
     await engine.dispose()
+
+
+async def test_what_we_tell_sqlalchemy_is_what_the_database_answers(pooled):
+    asked = create_async_engine(TEST_DATABASE_URL)
+    statements = []
+    event.listen(pooled.sync_engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+    for engine in (asked, pooled):
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    await asked.dispose()
+
+    ours, theirs = pooled.dialect, asked.dialect
+    assert ours.server_version_info[:2] == theirs.server_version_info[:2]
+    assert ours.default_schema_name == theirs.default_schema_name
+    assert ours.default_isolation_level == theirs.default_isolation_level
+    assert ours._backslash_escapes == theirs._backslash_escapes
+    assert statements == ["SELECT 1"]
