@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { wwwRedirects } from "./lib/www-redirect";
+
 const configuredMapTileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
 
 function getMapTileImageSource(tileUrl: string | undefined): string | null {
@@ -46,6 +48,11 @@ function getMediaOrigins(raw: string | undefined): string[] {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  // Google sign-in only works on healallindia.com (see lib/www-redirect.ts).
+  async redirects() {
+    return wwwRedirects();
+  },
 
   // Android app links file for the Play Store build, generated from env
   // (see lib/android/asset-links.ts).
