@@ -32,16 +32,18 @@ export function VisitorTotals({
   return (
     <p className="visitor-totals">
       <Users size={16} aria-hidden="true" />
-      {showToday ? (
-        <span>
-          <strong>{exact(today)}</strong> {today === 1 ? "visitor" : "visitors"} today
-        </span>
-      ) : null}
-      {showAllTime && since ? (
-        <span>
-          <strong>{exact(allTime)}</strong> {allTime === 1 ? "visitor" : "visitors"} since {longDate(since)}
-        </span>
-      ) : null}
+      <span className="visitor-totals__numbers">
+        {showToday ? (
+          <span>
+            <strong>{exact(today)}</strong> {today === 1 ? "visitor" : "visitors"} today
+          </span>
+        ) : null}
+        {showAllTime && since ? (
+          <span>
+            <strong>{exact(allTime)}</strong> {allTime === 1 ? "visitor" : "visitors"} since {longDate(since)}
+          </span>
+        ) : null}
+      </span>
     </p>
   );
 }
