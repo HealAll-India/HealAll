@@ -3,7 +3,10 @@ name: Vercel Deploy
 # Fallback deploy with the Vercel CLI, run by hand from the Actions tab.
 #
 # Day to day, Vercel's Git integration deploys this project: every push to
-# main goes to production and every PR gets a preview. Running this on every
+# main goes to production. Other branches and PRs get no preview, to stay
+# under Vercel's 100 deployments a day (frontend/vercel.json). For a preview,
+# push a branch whose name starts with preview/ (for example preview/new-feed).
+# Running this on every
 # push as well would deploy main twice, so it only runs on demand, for when
 # the Git integration is unavailable (for example a private org repo on the
 # Hobby plan, which the integration can't deploy).
