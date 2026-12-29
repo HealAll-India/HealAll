@@ -78,3 +78,26 @@ class SignupModeResponse(BaseModel):
     joined_last_24h: int
     daily_limit: int
     bot_check_on: bool
+
+
+class MembersListEmailSummary(BaseModel):
+    """The email about the member list as it will read, and how many get it. No member details."""
+
+    subject: str
+    body: str
+    to_send: int
+    sent: int
+    unsure: int
+    left_today: int
+    daily_limit: int
+    out_of_date: bool
+
+
+class MembersListEmailResult(BaseModel):
+    """How one batch went. ``unclear`` ones may have arrived."""
+
+    sent: int
+    refused: int
+    unclear: int
+    to_send: int
+    left_today: int
