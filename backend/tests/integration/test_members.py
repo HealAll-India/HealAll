@@ -175,6 +175,7 @@ async def test_shows_only_the_agreed_fields(client: AsyncClient, db_session: Asy
                 "city": "Mumbai, Maharashtra",
                 "skills": ["Driving", "Hindi"],
                 "verification_level": 2,
+                "member_tag": None,
                 "is_you": True,
             }
         ],
@@ -255,6 +256,23 @@ async def test_a_broken_cursor_is_a_clear_error(client: AsyncClient, db_session:
     viewer = await add(db_session, "Viewer")
     response = await client.get(URL, headers=signed_in(viewer), params={"cursor": cursor})
     assert response.status_code == 422
+
+
+async def test_members_pick_their_own_tag_from_the_list_only(client: AsyncClient, db_session: AsyncSession):
+    member = await add(db_session, "Asha")
+    headers = signed_in(member)
+
+    async def tag_after(value: str | None) -> tuple[int, str | None]:
+        saved = await client.patch("/v1/users/me", headers=headers, json={"member_tag": value})
+        return saved.status_code, (await client.get(URL, headers=headers)).json()["items"][0]["member_tag"]
+
+    assert await tag_after("student") == (200, "student")
+    for posing in ("admin", "HealAll team", "doctor", "verifier", "Student ✓", ""):
+        assert await tag_after(posing) == (422, "student")
+    # Saving something else leaves the tag alone; null takes it off.
+    await client.patch("/v1/users/me", headers=headers, json={"bio": "Hello"})
+    assert (await client.get("/v1/users/me", headers=headers)).json()["member_tag"] == "student"
+    assert await tag_after(None) == (200, None)
 
 
 # --- The cache ------------------------------------------------------------------------

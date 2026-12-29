@@ -1,4 +1,4 @@
-"""Add the member list: each member's choice, and an index to read it by name.
+"""Add the member list: each member's choice, their own tag, and an index to read it by name.
 
 ``show_in_members`` stays NULL until a member chooses, so everyone's default is
 one constant in ``member_list_service`` and no row needs filling in here.
@@ -22,6 +22,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("user_privacy_settings", sa.Column("show_in_members", sa.Boolean(), nullable=True))
+    op.add_column("users", sa.Column("member_tag", sa.String(length=30), nullable=True))
     op.create_index(
         "ix_users_member_list",
         "users",
@@ -32,4 +33,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_users_member_list", table_name="users")
+    op.drop_column("users", "member_tag")
     op.drop_column("user_privacy_settings", "show_in_members")

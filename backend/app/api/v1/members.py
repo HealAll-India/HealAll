@@ -45,6 +45,7 @@ async def list_members(
                 city=member.city,
                 skills=list(member.skills),
                 verification_level=member.verification_level,
+                member_tag=member.member_tag,
                 is_you=member.id == viewer.id,
             )
             for member in page.members

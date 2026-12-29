@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from app.core.constants import AgeRange, reject_under_18
+from app.core.constants import AgeRange, MemberTag, reject_under_18
 
 
 class UserProfileUpdate(BaseModel):
@@ -16,6 +16,7 @@ class UserProfileUpdate(BaseModel):
     age_range: Annotated[AgeRange | None, AfterValidator(reject_under_18)] = None
     bio: str | None = Field(None, max_length=1000)
     avatar_url: str | None = Field(None, max_length=500)
+    member_tag: MemberTag | None = None  # null takes the tag off
 
 
 class AddSkillRequest(BaseModel):
@@ -81,6 +82,7 @@ class MyUserProfile(BaseModel):
     phone_verified: bool
     email_verified: bool
     is_active: bool
+    member_tag: str | None = None
     # Whether a WhatsApp signs in to this account, and its number if we were given one.
     whatsapp_linked: bool = False
     whatsapp_phone: str | None = None

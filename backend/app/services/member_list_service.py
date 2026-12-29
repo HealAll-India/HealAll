@@ -67,6 +67,7 @@ class ListedMember:
     city: str | None
     skills: tuple[str, ...]
     verification_level: int
+    member_tag: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +192,7 @@ async def _load_page(
             _city_is_shown().label("city_is_shown"),
             skills.label("skills"),
             User.verification_level,
+            User.member_tag,
         )
         .outerjoin(UserPrivacySettings, UserPrivacySettings.user_id == User.id)
         .where(_on_the_list())
@@ -216,6 +218,7 @@ async def _load_page(
                 city=row.city if row.city_is_shown else None,
                 skills=tuple(row.skills or ()),
                 verification_level=row.verification_level,
+                member_tag=row.member_tag,
             )
             for row in shown
         ),

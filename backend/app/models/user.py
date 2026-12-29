@@ -39,6 +39,8 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     age_range: Mapped[str] = mapped_column(String(10), nullable=False)
     bio: Mapped[str | None] = mapped_column(String, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Chosen by the member from constants.MemberTag, and checked by nobody.
+    member_tag: Mapped[str | None] = mapped_column(String(30), nullable=True)
     roles: Mapped[list[str]] = mapped_column(
         ARRAY(String(30)),
         nullable=False,

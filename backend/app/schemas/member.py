@@ -16,6 +16,7 @@ class MemberCard(BaseModel):
     city: str | None = None  # None when the member hides it
     skills: list[str] = Field(default_factory=list)
     verification_level: int
+    member_tag: str | None = None  # The member's own word; nobody checked it
     is_you: bool = False
 
 
