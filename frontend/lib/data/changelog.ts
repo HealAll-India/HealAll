@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.19.0",
+    date: "2026-12-29",
+    title: "Share an announcement",
+    items: [
+      { tag: "feature", text: "Every announcement has a Share button, with or without an account. Send it on WhatsApp, or get a ready-made picture for your Instagram or WhatsApp story. You choose where it goes and post it yourself." },
+      { tag: "feature", text: "Each announcement has its own link, with a preview when you send it to someone." },
+      { tag: "feature", text: "Admins see the ways to share as soon as they post an announcement." }
+    ]
+  },
+  {
     version: "v0.18.4",
     date: "2026-12-29",
     title: "Announcements can reach your phone",

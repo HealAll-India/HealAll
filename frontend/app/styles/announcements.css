@@ -50,6 +50,16 @@ main.news-page { width: 100%; max-width: 720px; gap: 20px; }
 }
 .news-card__body { margin: 0; color: var(--text-2); line-height: var(--lh-relaxed); white-space: pre-line; overflow-wrap: anywhere; }
 .news-card__body a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.news-card__share { display: grid; gap: 12px; justify-items: start; }
+.news-share {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: start; gap: 16px;
+  width: 100%; padding: 16px; border-radius: var(--radius-md); background: var(--surface-sunken);
+}
+.news-share__picture { width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: var(--radius-sm); background: var(--border); }
+.news-share__actions { display: grid; gap: 8px; }
+.news-share__hint, .news-share__status { margin: 0; font-size: var(--fs-small); line-height: var(--lh-normal); color: var(--text-2); }
+.news-share__status { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.news-share__status:empty { display: none; }
 .news-card__manage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--divider); }
 .news-card__ask { flex-basis: 100%; font-size: var(--fs-small); font-weight: var(--fw-semibold); }
 
@@ -68,6 +78,12 @@ main.news-page { width: 100%; max-width: 720px; gap: 20px; }
   .news-page .page-header__actions, .news-page .page-header__actions button { width: 100%; }
   .news-card, .news-form { padding: 16px; }
   .news-card__title { font-size: 20px; }
+  .news-share { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 12px; }
+}
+/* No room beside the buttons on small phones. The picture is still drawn, ready to share. */
+@media (max-width: 379px) {
+  .news-share { grid-template-columns: minmax(0, 1fr); }
+  .news-share__picture { display: none; }
 }
 /* Small phones, signed out: both icons, Sign in and Join fit next to the logo. */
 @media (max-width: 399px) {
