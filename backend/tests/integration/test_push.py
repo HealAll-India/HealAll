@@ -697,6 +697,8 @@ def test_deliver_signs_with_vapid_and_reports_network_errors(monkeypatch, push_o
     assert seen["vapid_private_key"] == "test-private-key"
     assert seen["vapid_claims"] == {"sub": "mailto:hello@healallindia.com"}
     assert seen["subscription_info"] == {"endpoint": f"{FCM}x", "keys": {"p256dh": P256DH, "auth": AUTH}}
+    # Anything less may wait on an idle phone, where Chrome drops the pushes behind it.
+    assert seen["headers"] == {"Urgency": "high"}
 
     def offline(**kwargs):
         raise ConnectionError("no route")

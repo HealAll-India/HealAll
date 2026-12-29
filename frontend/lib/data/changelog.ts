@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.18.4",
+    date: "2026-12-29",
+    title: "Announcements can reach your phone",
+    items: [
+      { tag: "feature", text: "Turn on notifications in your profile to get an alert on your phone or computer when the HealAll team posts an announcement, someone messages you, or someone offers to help." },
+      { tag: "fix", text: "Alerts are now sent as urgent, so an idle phone shows them sooner and is less likely to miss one." }
+    ]
+  },
+  {
     version: "v0.18.3",
     date: "2026-12-29",
     title: "Clearer words on Verify and Report issue",
