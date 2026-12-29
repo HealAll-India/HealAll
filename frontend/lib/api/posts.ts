@@ -3,6 +3,7 @@ import type {
   CreatePostPayload,
   FeedResponse,
   PostResponse,
+  SocietyListResponse,
   UpdatePostPayload,
   UUID
 } from "@/lib/types/api";
@@ -40,10 +41,21 @@ export function getFeed(
     page?: number;
     per_page?: number;
     city?: string;
+    society?: string;
     category?: string;
     urgency?: string;
     search?: string;
   }
 ) {
   return apiGet<FeedResponse>("/v1/feed", { token, query });
+}
+
+/** Societies on open requests in a city. An empty city returns none. */
+export function getSocieties(token: string, city: string) {
+  return apiGet<SocietyListResponse>("/v1/feed/societies", { token, query: city ? { city } : undefined });
+}
+
+/** Take the society off your own request, also once it's live. */
+export function removeSociety(token: string, postId: UUID) {
+  return apiDelete<PostResponse>(`/v1/posts/${postId}/society`, { token });
 }

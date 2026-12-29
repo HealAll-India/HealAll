@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from sqlalchemy import delete, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -82,15 +83,12 @@ async def get_or_create_privacy_settings(
     user_id: UUID,
 ) -> UserPrivacySettings:
     """Get or create privacy settings for user."""
-    result = await db.execute(select(UserPrivacySettings).where(UserPrivacySettings.user_id == user_id))
-    settings = result.scalar_one_or_none()
-
-    if not settings:
-        settings = UserPrivacySettings(user_id=user_id)
-        db.add(settings)
-        await db.flush()
-        await db.refresh(settings)
-
+    query = select(UserPrivacySettings).where(UserPrivacySettings.user_id == user_id)
+    settings = await db.scalar(query)
+    if settings is None:
+        # Two requests at once may both get here.
+        await db.execute(insert(UserPrivacySettings).values(user_id=user_id).on_conflict_do_nothing())
+        settings = (await db.scalars(query)).one()
     return settings
 
 

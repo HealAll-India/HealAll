@@ -79,13 +79,13 @@ class MSG91Provider(NotificationProvider):
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, params=params, headers=headers)
                 if resp.status_code == 200:
-                    logger.info("MSG91 SMS sent to %s", phone)
+                    logger.info("MSG91 SMS sent")
                     return True
                 logger.error("MSG91 SMS failed: status=%s body=%s", resp.status_code, resp.text)
                 return False
         except Exception:
-            logger.exception("MSG91Provider.send_sms error; falling back to console")
-            return await self._console.send_sms(phone, message)
+            logger.exception("MSG91Provider.send_sms failed")
+            return False
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         logger.info("MSG91Provider has no email capability; using console fallback")
@@ -152,13 +152,13 @@ class WhatsAppProvider(NotificationProvider):
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 if resp.status_code == 200:
-                    logger.info("WhatsApp message sent to %s", phone)
+                    logger.info("WhatsApp message sent")
                     return True
                 logger.error("WhatsApp API error: status=%s body=%s", resp.status_code, resp.text)
                 return False
         except Exception:
-            logger.exception("WhatsAppProvider.send_sms error; falling back to console")
-            return await self._console.send_sms(phone, message)
+            logger.exception("WhatsAppProvider.send_sms failed")
+            return False
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         logger.info("WhatsAppProvider has no email capability; using console fallback")
@@ -223,15 +223,16 @@ class SMTPProvider(NotificationProvider):
                     password=self._password,
                     start_tls=True,
                 )
-                logger.info("SMTP email sent to %s via aiosmtplib", to)
+                logger.info("SMTP email sent via aiosmtplib")
                 return True
             except ImportError:
                 result: bool = await asyncio.to_thread(self._send_sync, to, subject, body)
-                logger.info("SMTP email sent to %s via smtplib thread", to)
+                logger.info("SMTP email sent via smtplib thread")
                 return result
-        except Exception:
-            logger.exception("SMTPProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+        except Exception as exc:
+            # Not the error itself: when a server refuses the recipient, it quotes their address.
+            logger.error("SMTPProvider.send_email failed: %s", type(exc).__name__)
+            return False
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("SMTPProvider has no SMS capability; using console fallback")
@@ -280,13 +281,13 @@ class ResendProvider(NotificationProvider):
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post("https://api.resend.com/emails", headers=headers, json=payload)
                 if resp.status_code in (200, 201):
-                    logger.info("Resend email sent to %s", to)
+                    logger.info("Resend email sent")
                     return True
                 logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
                 return False
         except Exception:
-            logger.exception("ResendProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+            logger.exception("ResendProvider.send_email failed")
+            return False
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("ResendProvider has no SMS capability; using console fallback")

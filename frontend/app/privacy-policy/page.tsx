@@ -9,7 +9,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: November 27, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 29, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Privacy Policy</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           HealAll (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your privacy.
@@ -35,6 +35,8 @@ export default function PrivacyPolicyPage() {
           <li><strong>Profile information:</strong> Bio, skills, avatar image (optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
           <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>
+          <li><strong>Your society (optional):</strong> The housing society you add to a help request. Leave out the tower and flat</li>
+          <li><strong>Asking for someone else (optional):</strong> That a request is for a relative, a friend, a child in your care or another person. Please leave out their name, phone number and medical details</li>
           <li><strong>Photos (optional):</strong> Images you attach to posts</li>
           <li><strong>Notifications (optional):</strong> If you turn on notifications, the push address your browser gives us for each device and that device&rsquo;s browser name. Notifications never include message, comment or post text, and turning them off or signing out deletes that device&rsquo;s push address</li>
         </ul>
@@ -86,6 +88,9 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Other users</strong>: your name, city, roles, and posts are visible to other HealAll members.
+            If you add your society to a request, signed-in members see it next to your name until you remove it. They
+            see that a request is for someone else, but only you and our verifiers see who that is to you. People who
+            aren&rsquo;t signed in see neither.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
           </li>
           <li>

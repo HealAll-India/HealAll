@@ -89,6 +89,8 @@ async def get_community_queue(
                 # enough for that, so the street address stays private.
                 address=None,
                 pincode=post.pincode,
+                society=post.society,
+                for_someone_else=post.on_behalf_of is not None,
                 latitude=area_coordinate(post.latitude),
                 longitude=area_coordinate(post.longitude),
                 author=AuthorInfo(

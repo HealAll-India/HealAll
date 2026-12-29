@@ -52,6 +52,16 @@ async def get_current_user(
     return user
 
 
+async def get_optional_user(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> User | None:
+    """The signed-in user, or None with no Authorization header. A bad token is still refused."""
+    if not authorization:
+        return None
+    return await get_current_user(db, await get_current_user_id(authorization))
+
+
 def require_role(required_role: UserRole):
     """Dependency to require a specific role."""
 

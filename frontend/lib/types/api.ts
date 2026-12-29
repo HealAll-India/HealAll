@@ -155,6 +155,11 @@ export interface PostResponse {
   city: string;
   address?: string | null;
   pincode?: string | null;
+  /** Housing society, for signed-in members only. Missing on an older API. */
+  society?: string | null;
+  for_someone_else?: boolean;
+  /** Who it's for. Sent to the author only. */
+  on_behalf_of?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   /** "area": no street address and the pin is rounded to about 1 km. */
@@ -185,9 +190,20 @@ export interface PostSummary {
   urgency: string;
   city: string;
   pincode?: string | null;
+  society?: string | null;
+  for_someone_else?: boolean;
   status: string;
   author: AuthorInfo;
   created_at: string;
+}
+
+export interface SocietyOption {
+  name: string;
+  count: number;
+}
+
+export interface SocietyListResponse {
+  items: SocietyOption[];
 }
 
 export interface FeedResponse {
@@ -197,6 +213,8 @@ export interface FeedResponse {
   total: number;
   has_next: boolean;
 }
+
+export type OnBehalfOf = "family" | "friend" | "child" | "other";
 
 export interface CreatePostPayload {
   title: string;
@@ -212,9 +230,13 @@ export interface CreatePostPayload {
   city: string;
   address: string;
   pincode: string;
+  society?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   contact_prefs?: Record<string, boolean>;
+  /** Null when asking for yourself. Otherwise the consent must be true. */
+  on_behalf_of?: OnBehalfOf | null;
+  on_behalf_consent?: boolean;
 }
 
 export interface UpdatePostPayload {
@@ -399,6 +421,8 @@ export interface VerificationQueueItem {
   category: string;
   urgency: string;
   city: string;
+  society?: string | null;
+  on_behalf_of?: string | null;
   author: AuthorInfo;
   submitted_at: string;
 }
@@ -554,6 +578,8 @@ export type GoogleAuthResponse = TokenResponse;
 
 export interface FeedFilters {
   city: string;
+  /** Only ever set together with a city. */
+  society: string;
   category: string;
   urgency: string;
   search: string;
