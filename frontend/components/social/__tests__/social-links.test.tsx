@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { INSTAGRAM_LOGO, INSTAGRAM_URL } from "@/lib/data/social";
+import { INSTAGRAM_URL } from "@/lib/data/social";
 import { SocialLinks } from "../social-links";
 
 describe("SocialLinks", () => {
@@ -25,12 +25,13 @@ describe("SocialLinks", () => {
     expect(screen.getByRole("link", { name: "Instagram" })).toBeInTheDocument();
   });
 
-  it("shows Instagram's logo only when we have the official file, and never without the name", () => {
-    const { container, rerender } = render(<SocialLinks communityIsOpen={false} instagramLogo={null} />);
-    expect(container.querySelector("img")).toBeNull();
-    rerender(<SocialLinks communityIsOpen={false} instagramLogo="/instagram.svg" />);
-    expect(container.querySelector("img")).toHaveAttribute("src", "/instagram.svg");
-    expect(screen.getByRole("link", { name: "Instagram" })).toBeInTheDocument();
-    expect(INSTAGRAM_LOGO === null || INSTAGRAM_LOGO.startsWith("/")).toBe(true);
+  it("shows both logos at the same size, next to the names", () => {
+    const { container } = render(<SocialLinks communityIsOpen />);
+    const logos = [...container.querySelectorAll("img")];
+    expect(logos.map((logo) => logo.getAttribute("src"))).toEqual(["/instagram.png", "/whatsapp.svg"]);
+    for (const logo of logos) {
+      expect(logo).toHaveAttribute("width", "30");
+      expect(logo).toHaveAttribute("alt", "");
+    }
   });
 });

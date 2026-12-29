@@ -2,8 +2,7 @@
 export const INSTAGRAM_URL = "https://www.instagram.com/healallindia";
 
 /**
- * Instagram's own logo file in `public/`, or null while we don't have it.
- * Meta's brand rules allow only the file from its brand site, so don't use an
- * icon set's copy or a drawing here: until the file is in, the link is words.
+ * Instagram's own colour logo, only made smaller: 120 px, so it stays sharp at 30 px.
+ * Meta's brand rules don't allow recolouring, reshaping or redrawing it.
  */
-export const INSTAGRAM_LOGO: string | null = null;
+export const INSTAGRAM_LOGO = "/instagram.png";
