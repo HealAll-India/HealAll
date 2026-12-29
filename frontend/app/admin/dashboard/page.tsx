@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { MembersListEmailCard } from "@/components/admin/members-list-email-card";
 import { StaffOnly } from "@/components/admin/staff-only";
 import { Under18Card } from "@/components/admin/under-18-card";
 import { canOpenStaffPage } from "@/components/layout/nav-config";
@@ -240,6 +241,8 @@ export default function AdminDashboardPage() {
               <StatTile Icon={FolderOpen} label="Open cases" value={stats.open_cases} />
             </dl>
           </section>
+
+          <MembersListEmailCard />
 
           {isHeadAdmin && <Under18Card />}
         </div>

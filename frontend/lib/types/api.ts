@@ -673,6 +673,28 @@ export interface Under18CloseResponse {
   closed: number;
 }
 
+/** The email about the member list, before it's sent. Counts only, no addresses. */
+export interface MembersListEmailSummary {
+  subject: string;
+  body: string;
+  to_send: number;
+  sent: number;
+  /** Tried, but we can't tell if it arrived. Not tried again, so nobody gets it twice. */
+  unsure: number;
+  left_today: number;
+  daily_limit: number;
+  out_of_date: boolean;
+}
+
+/** How one batch went. */
+export interface MembersListEmailResult {
+  sent: number;
+  refused: number;
+  unclear: number;
+  to_send: number;
+  left_today: number;
+}
+
 /** News from the HealAll team. */
 export interface Announcement {
   id: string;
