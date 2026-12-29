@@ -10,6 +10,9 @@ final class SessionStore {
     private(set) var blocked: Set<UUID> = []
     private(set) var voteCount = 0
     var requestCount = 0
+    /// Announcements not seen yet. Nil until the server answers, which also
+    /// hides the button while a server doesn't have announcements.
+    var newsCount: Int?
     /// Shown on the signed-out screen: "session ended", "account deleted".
     var farewell: String?
 
@@ -48,6 +51,7 @@ final class SessionStore {
         blocked = []
         voteCount = 0
         requestCount = 0
+        newsCount = nil
         self.farewell = farewell
         Router.shared.reset()
         UNUserNotificationCenter.current().setBadgeCount(0)
@@ -59,9 +63,11 @@ final class SessionStore {
         async let blocks = try? API.blockedMembers()
         async let requests = try? API.messageRequests()
         async let queue = try? API.voteQueue()
+        async let news = try? API.unreadAnnouncements()
         if let blocks = await blocks { blocked = Set(blocks.map(\.blockedUserId)) }
         if let requests = await requests { requestCount = requests.count }
         if let queue = await queue { voteCount = queue.total }
+        if let news = await news { newsCount = news }
     }
 
     func voted() { voteCount = max(0, voteCount - 1) }

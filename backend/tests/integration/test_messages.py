@@ -46,22 +46,16 @@ async def _create_authenticated_user(
     assert resp.status_code == 201, resp.text
     user_id = resp.json()["id"]
 
-    phone_otp, _ = await create_otp(db_session, phone, "signup")
-    await client.post(
-        "/v1/auth/verify-otp",
-        json={"phone_or_email": phone, "otp_code": phone_otp},
-    )
-
     email_otp, _ = await create_otp(db_session, email, "signup")
     await client.post(
         "/v1/auth/verify-otp",
         json={"phone_or_email": email, "otp_code": email_otp},
     )
 
-    login_otp, _ = await create_otp(db_session, phone, "login")
+    login_otp, _ = await create_otp(db_session, email, "login")
     resp = await client.post(
         "/v1/auth/token",
-        json={"phone_or_email": phone, "otp_code": login_otp},
+        json={"phone_or_email": email, "otp_code": login_otp},
     )
     assert resp.status_code == 200, resp.text
     token = resp.json()["access_token"]

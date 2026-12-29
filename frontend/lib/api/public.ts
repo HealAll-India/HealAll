@@ -10,6 +10,8 @@
  *     component can de-dupe between requests within the 30-second window.
  */
 
+import { newestAnnouncement } from "@/lib/data/announcements";
+import type { AnnouncementList } from "@/lib/types/api";
 import type {
   LandingStatsResponse,
   PublicCommentResponse,
@@ -23,11 +25,11 @@ const PUBLIC_API_BASE = (
 
 const REVALIDATE_SECONDS = 30;
 
-async function publicGet<T>(path: string): Promise<T | null> {
+async function publicGet<T>(path: string, revalidate = REVALIDATE_SECONDS): Promise<T | null> {
   try {
     const res = await fetch(`${PUBLIC_API_BASE}${path}`, {
       headers: { Accept: "application/json" },
-      next: { revalidate: REVALIDATE_SECONDS }
+      next: { revalidate }
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -60,6 +62,19 @@ export async function countVisit(first: boolean): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export interface LatestAnnouncement {
+  id: string;
+  title: string;
+  created_at: string;
+}
+
+/** The newest announcement, whatever is pinned above it. Null when there is none, or the API can't say. */
+export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null> {
+  const list = await publicGet<AnnouncementList>("/v1/announcements", 300);
+  const latest = newestAnnouncement(list?.items ?? []);
+  return latest && { id: latest.id, title: latest.title, created_at: latest.created_at };
 }
 
 export function getPublicFeed(params: {

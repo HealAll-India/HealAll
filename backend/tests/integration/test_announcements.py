@@ -13,7 +13,7 @@ from app.core.exceptions import ForbiddenException
 from app.core.security import create_access_token
 from app.models.announcement import Announcement, AnnouncementRead
 from app.models.user import User
-from app.services import announcement_service
+from app.services import announcement_service, push_service
 
 URL = "/v1/announcements"
 NOW = datetime.now(UTC)
@@ -217,3 +217,30 @@ async def test_bad_announcements_are_refused(client: AsyncClient, admin: User, b
 async def test_an_empty_edit_is_refused(client: AsyncClient, db_session: AsyncSession, admin: User):
     item = await _news(db_session, "Hello", 1)
     assert (await client.patch(f"{URL}/{item.id}", json={}, headers=_auth(admin))).status_code == 422
+
+
+# --- Phone alerts ---
+
+
+async def test_posting_alerts_members_once_and_editing_does_not(client: AsyncClient, admin: User, monkeypatch):
+    alerts: list[dict] = []
+
+    async def record(**notice):
+        alerts.append(notice)
+
+    monkeypatch.setattr(push_service, "notify_everyone", record)
+    item = (await client.post(URL, json={"title": "Hello all", "body": "Body text"}, headers=_auth(admin))).json()
+    expected = {
+        "title": "News from HealAll",
+        "body": "Hello all",
+        "url": "/announcements",
+        "tag": f"announcement-{item['id']}",
+    }
+    assert alerts == [expected]
+
+    for change in ({"title": "Hello again"}, {"body": "New text"}, {"pinned": True}):
+        assert (await client.patch(f"{URL}/{item['id']}", json=change, headers=_auth(admin))).status_code == 200
+    await client.delete(f"{URL}/{item['id']}", headers=_auth(admin))
+    refused = await client.post(URL, json={"title": "x", "body": "Too short a title"}, headers=_auth(admin))
+    assert refused.status_code == 422
+    assert alerts == [expected]

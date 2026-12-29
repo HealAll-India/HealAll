@@ -40,9 +40,9 @@ export function useAnnouncements(token: string | null) {
       if (mine !== run.current) return;
       nextPage.current = 2;
       setState({ items: withLabels(list.items), hasMore: list.has_next, error: null });
-      if (!token || !list.latest_at) return;
+      if (!list.latest_at) return;
       // The badge can wait: a failure here only means it shows again next time.
-      await markAnnouncementsSeen(token, list.latest_at).catch(() => undefined);
+      if (token) await markAnnouncementsSeen(token, list.latest_at).catch(() => undefined);
       window.dispatchEvent(new Event(ANNOUNCEMENTS_SEEN));
     } catch (err) {
       if (mine !== run.current) return;

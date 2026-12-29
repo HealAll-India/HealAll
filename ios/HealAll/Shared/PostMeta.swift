@@ -33,6 +33,29 @@ struct CategoryMeta: Identifiable {
     }
 }
 
+/// Who a request is for, when it isn't for the person asking.
+struct OnBehalfMeta: Identifiable {
+    let value: String
+    let label: String
+    /// What the person asking confirms before sending.
+    let consent: String
+
+    var id: String { value }
+
+    private static let adultConsent =
+        "They know I'm asking for them and they're OK with it, or they're too unwell to be asked right now."
+
+    static let all = [
+        OnBehalfMeta(value: "family", label: "A parent or relative", consent: adultConsent),
+        OnBehalfMeta(value: "friend", label: "A friend or neighbour", consent: adultConsent),
+        OnBehalfMeta(value: "child", label: "A child in my care",
+                     consent: "I'm this child's parent or guardian, and I'll be there for any help."),
+        OnBehalfMeta(value: "other", label: "Someone else", consent: adultConsent),
+    ]
+
+    static func of(_ value: String) -> OnBehalfMeta { all.first { $0.value == value } ?? all[3] }
+}
+
 struct UrgencyMeta: Identifiable {
     let value: String
     let label: String

@@ -78,7 +78,7 @@ describe("NotificationsCard", () => {
 
     expect(await screen.findByText("Off")).toBeTruthy();
     expect(screen.getByText(/messages you, comments on your post, offers to help or accepts your offer/i)).toBeTruthy();
-    expect(screen.getByText(/never shows what they wrote/i)).toBeTruthy();
+    expect(screen.getByText(/HealAll team posts an announcement. It never shows what members wrote/i)).toBeTruthy();
     expect(requestPermission).not.toHaveBeenCalled();
     expect(push.enablePush).not.toHaveBeenCalled();
   });

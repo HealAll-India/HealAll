@@ -14,7 +14,6 @@ import { ApiError } from "@/lib/api/client";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import { phoneCodesEnabled } from "@/lib/phone";
 
 /** Seconds before "Resend code" unlocks; the API allows 5 codes an hour. */
 const RESEND_COOLDOWN_S = 30;
@@ -23,20 +22,15 @@ function apiMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 
-/** Cheap client check; the API normalises "98765 43210", "+91…", "0…" and emails. */
-function identifierProblem(value: string, phoneOn: boolean): string | null {
+/** Cheap client check. Sign-in codes go by email only. */
+function identifierProblem(value: string): string | null {
   const v = value.trim();
-  if (!phoneOn) {
-    if (!v) return "Enter your email address.";
-    if (!v.includes("@")) {
-      return /^[\d\s+()-]+$/.test(v)
-        ? "Codes by text message aren't working yet. Use the email address on your account, or sign in with Google."
-        : "Enter the email address on your account.";
-    }
-    return null;
+  if (!v) return "Enter your email address.";
+  if (!v.includes("@")) {
+    return /^[\d\s+()-]+$/.test(v)
+      ? "Sign in with the email on your HealAll account, or with Google."
+      : "Enter the email address on your account.";
   }
-  if (!v) return "Enter your mobile number or email.";
-  if (!v.includes("@") && v.replace(/\D/g, "").length < 10) return "Enter a 10-digit mobile number or an email address.";
   return null;
 }
 
@@ -45,7 +39,6 @@ export default function LoginPage() {
   const setSession = useAuthStore((s) => s.setSession);
   const hydrated = useHydrated();
   useAuthRedirect();
-  const phoneOn = phoneCodesEnabled();
   const expired = hydrated && new URLSearchParams(window.location.search).get("reason") === "expired";
 
   const [step, setStep] = useState<"identify" | "code">("identify");
@@ -95,7 +88,7 @@ export default function LoginPage() {
   }, [step]);
 
   async function sendCode() {
-    const problem = identifierProblem(identifier, phoneOn);
+    const problem = identifierProblem(identifier);
     if (problem) {
       setError(problem);
       idRef.current?.focus();
@@ -133,7 +126,7 @@ export default function LoginPage() {
       setSession(res.access_token, res.user);
       router.push("/feed");
     } catch (err) {
-      // The code was right but no member uses this number/email.
+      // The code was right but no member uses this email.
       const noAccount = err instanceof ApiError && err.status === 404 && err.message === "User not found";
       setError(
         noAccount
@@ -204,7 +197,7 @@ export default function LoginPage() {
               )}
             </div>
 
-            <p className="auth-divider">{phoneOn ? "or get a one-time code" : "or get a one-time code by email"}</p>
+            <p className="auth-divider">or get a one-time code by email</p>
 
             <form
               className="auth-form"
@@ -214,25 +207,23 @@ export default function LoginPage() {
                 void sendCode();
               }}
             >
-              <label htmlFor="login-id">{phoneOn ? "Mobile number or email" : "Email"}</label>
+              <label htmlFor="login-id">Email</label>
               <input
                 id="login-id"
                 ref={idRef}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={phoneOn ? "98765 43210 or you@example.com" : "you@example.com"}
-                type={phoneOn ? "text" : "email"}
-                inputMode={phoneOn ? "text" : "email"}
+                placeholder="you@example.com"
+                type="email"
+                inputMode="email"
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
                 aria-describedby="login-id-hint"
-                aria-invalid={error !== null && identifierProblem(identifier, phoneOn) !== null}
+                aria-invalid={error !== null && identifierProblem(identifier) !== null}
               />
               <p id="login-id-hint" className="auth-hint">
-                {phoneOn
-                  ? "Indian numbers work with or without +91."
-                  : "Use the email on your HealAll account. Joined with Google? Use the Google button."}
+                Use the email on your HealAll account. Joined with Google? Use the Google button.
               </p>
               <button type="submit" disabled={busy}>
                 {busy ? "Sending code…" : "Send code"}
