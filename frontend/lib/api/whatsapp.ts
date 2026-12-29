@@ -17,9 +17,9 @@ export type WhatsAppSignIn =
   | { result: "no_account"; phone: string }
   | { result: "number_hidden" };
 
-/** Whether the team has WhatsApp sign-in switched on. */
+/** `trial`: on, but shown only in browsers that opened /whatsapp-test. */
 export function getWhatsAppConfig() {
-  return apiGet<{ enabled: boolean }>("/v1/auth/whatsapp/config");
+  return apiGet<{ enabled: boolean; trial?: boolean }>("/v1/auth/whatsapp/config");
 }
 
 /** Signed in (with `token`), the message links that account; signed out, it signs in. */

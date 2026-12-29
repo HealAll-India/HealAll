@@ -26,6 +26,7 @@ vi.mock("@/lib/api/whatsapp", () => api);
 import { WhatsAppButton } from "@/components/auth/whatsapp-button";
 import { WhatsAppFlow } from "@/components/auth/whatsapp-flow";
 import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
+import { WhatsAppTest } from "@/components/auth/whatsapp-test";
 import { WhatsAppNotMe } from "@/components/auth/whatsapp-not-me";
 import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   pathname = "/feed";
   sessionStorage.clear();
+  localStorage.clear();
   useWhatsAppStore.setState({ message: null, proven: null });
   useAuthStore.setState({ accessToken: null, user: null });
   api.getWhatsAppConfig.mockResolvedValue({ enabled: true });
@@ -62,6 +64,38 @@ describe("WhatsAppButton", () => {
     const { container } = render(<WhatsAppButton />);
     await act(async () => {});
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("the team's test", () => {
+  beforeEach(() => api.getWhatsAppConfig.mockResolvedValue({ enabled: false, trial: true }));
+
+  it("offers nothing to other browsers", async () => {
+    const { container } = render(<WhatsAppButton />);
+    await act(async () => {});
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("shows the button in a browser that joined, until it leaves or the test ends", async () => {
+    const page = render(<WhatsAppTest />);
+    fireEvent.click(screen.getByRole("button", { name: "Show the button here" }));
+    expect(screen.getByRole("link", { name: "Go to sign in" })).toBeTruthy();
+    const button = render(<WhatsAppButton />);
+    expect(await screen.findByRole("link", { name: /continue with whatsapp/i })).toBeTruthy();
+    button.unmount();
+
+    api.getWhatsAppConfig.mockResolvedValue({ enabled: false, trial: false });
+    const ended = render(<WhatsAppButton />);
+    await act(async () => {});
+    expect(ended.container.innerHTML).toBe("");
+    ended.unmount();
+
+    api.getWhatsAppConfig.mockResolvedValue({ enabled: false, trial: true });
+    fireEvent.click(screen.getByRole("button", { name: "Hide it here" }));
+    page.unmount();
+    const left = render(<WhatsAppButton />);
+    await act(async () => {});
+    expect(left.container.innerHTML).toBe("");
   });
 });
 

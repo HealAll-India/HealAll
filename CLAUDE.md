@@ -153,7 +153,7 @@ Set in `infra/aws/api/.env.prod` (gitignored; template `.env.example`); `infra/a
 | `GROQ_MODEL` | optional, default `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` | optional, aistudio.google.com key (fallback provider via OpenAI-compatible endpoint) |
 | `GEMINI_MODEL` | optional, default `gemini-3.5-flash-lite` |
-| `WHATSAPP_SIGN_IN_ENABLED`, `WHATSAPP_NUMBER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | sign-in by WhatsApp; off until all five are set, in the app secret. See `infra/aws/api/.env.example` |
+| `WHATSAPP_SIGN_IN_ENABLED`, `WHATSAPP_NUMBER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | sign-in by WhatsApp; off until all five are set, in the app secret. Then a trial (only browsers that opened `/whatsapp-test` show it) until `WHATSAPP_SIGN_IN_PUBLIC` is `true`. See `infra/aws/api/.env.example` |
 | `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | web push key pair; push is off until both are set. CI deploy reads repo variable `VAPID_PUBLIC_KEY` and secret `VAPID_PRIVATE_KEY` |
 
 GitHub repo Variables (Settings → Secrets and variables → Actions → Variables):

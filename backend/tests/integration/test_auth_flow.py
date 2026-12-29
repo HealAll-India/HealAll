@@ -83,12 +83,12 @@ async def test_complete_auth_flow(
     # Step 5: Login
     login_otp_plain, _ = await create_otp(
         db_session,
-        signup_data["phone"],
+        signup_data["email"],
         "login",
     )
 
     login_data = {
-        "phone_or_email": signup_data["phone"],
+        "phone_or_email": signup_data["email"],
         "otp_code": login_otp_plain,
     }
 

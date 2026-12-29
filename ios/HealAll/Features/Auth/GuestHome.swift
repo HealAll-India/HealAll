@@ -28,13 +28,19 @@ struct GuestHome: View {
             .background(Theme.background)
             .navigationTitle("HealAll")
             .navigationDestination(for: PostSummary.ID.self) { GuestPostView(id: $0) { sheet = .signIn } }
+            .navigationDestination(for: Route.self) { $0.screen }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { AnnouncementsButton() }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { AboutView() } label: { Label("About", systemImage: "info.circle") }
                 }
             }
             .refreshable { await load() }
             .task(id: category) { await load() }
+            .task {
+                // Shows the button once the server has announcements for visitors.
+                if (try? await API.announcements(signedIn: false)) != nil, !session.isSignedIn { session.newsCount = 0 }
+            }
             .safeAreaInset(edge: .bottom) { actions }
         }
         .sheet(item: $sheet) { sheet in
@@ -116,7 +122,7 @@ struct GuestPostView: View {
                 VStack(spacing: 14) {
                     PostHeader(
                         title: post.title, text: post.description, category: post.category, urgency: post.urgency,
-                        city: post.city, author: post.author, date: post.createdAt)
+                        place: post.place, author: post.author, date: post.createdAt)
                     if !comments.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Comments").font(.headline)

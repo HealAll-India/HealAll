@@ -16,7 +16,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.constants import UserRole
 from app.core.security import create_access_token
 from app.main import app
@@ -37,6 +37,7 @@ BASE = "/v1/auth/whatsapp"
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "WHATSAPP_SIGN_IN_ENABLED", True)
+    monkeypatch.setattr(settings, "WHATSAPP_SIGN_IN_PUBLIC", True)
     monkeypatch.setattr(settings, "WHATSAPP_NUMBER", "+91 90000 99999")
     monkeypatch.setattr(settings, "WHATSAPP_PHONE_NUMBER_ID", OUR_ID)
     monkeypatch.setattr(settings, "WHATSAPP_APP_SECRET", APP_SECRET)
@@ -151,11 +152,23 @@ async def _state(client: AsyncClient) -> str:
     ],
 )
 async def test_off_until_the_switch_and_every_setting_are_there(client, monkeypatch, missing):
-    assert (await client.get(f"{BASE}/config")).json() == {"enabled": True}
+    assert (await client.get(f"{BASE}/config")).json() == {"enabled": True, "trial": False}
     monkeypatch.setattr(get_settings(), missing, False if missing.endswith("ENABLED") else None)
-    assert (await client.get(f"{BASE}/config")).json() == {"enabled": False}
+    assert (await client.get(f"{BASE}/config")).json() == {"enabled": False, "trial": False}
     assert (await client.post(f"{BASE}/start")).status_code == 404
     assert (await client.post(f"{BASE}/sign-in")).status_code == 404
+
+
+async def test_a_trial_works_but_is_not_offered_to_everyone(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "WHATSAPP_SIGN_IN_PUBLIC", False)
+    assert (await client.get(f"{BASE}/config")).json() == {"enabled": False, "trial": True}
+    assert await _deliver(client, _payload(await _start(client))) == 200
+    assert await _state(client) == "proven"
+
+
+def test_switching_it_on_alone_only_starts_a_trial():
+    assert Settings.model_fields["WHATSAPP_SIGN_IN_ENABLED"].default is False
+    assert Settings.model_fields["WHATSAPP_SIGN_IN_PUBLIC"].default is False
 
 
 async def test_nothing_happens_to_messages_while_off(client, db_session, monkeypatch):

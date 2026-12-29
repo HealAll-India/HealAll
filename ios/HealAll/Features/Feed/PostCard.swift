@@ -18,6 +18,7 @@ struct PostCard: View {
                 .foregroundStyle(Theme.muted)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
+            if post.forSomeoneElse == true { ForSomeoneElse() }
             // Side by side, or stacked when the text is too large for that.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -45,7 +46,18 @@ struct PostCard: View {
     }
 
     private var city: some View {
-        Label(post.city, systemImage: "mappin.and.ellipse")
+        Label(post.place, systemImage: "mappin.and.ellipse")
+            .labelStyle(TightLabelStyle())
+            .font(.footnote)
+            .foregroundStyle(Theme.muted)
+    }
+}
+
+struct ForSomeoneElse: View {
+    var who: String?
+
+    var body: some View {
+        Label("For someone else" + (who.map { " (\($0.lowercased()))" } ?? ""), systemImage: "person.2.fill")
             .labelStyle(TightLabelStyle())
             .font(.footnote)
             .foregroundStyle(Theme.muted)
@@ -58,7 +70,10 @@ struct PostHeader: View {
     let text: String
     let category: String
     let urgency: String
-    let city: String
+    let place: String
+    var forSomeoneElse = false
+    /// Who it's for, known to the author only.
+    var who: String?
     let author: Author
     let date: Date
 
@@ -72,7 +87,15 @@ struct PostHeader: View {
             }
             Text(title).font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
             Text(text).font(.body).textSelection(.enabled)
-            Label(city, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(Theme.muted)
+            Label(place, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(Theme.muted)
+            if forSomeoneElse {
+                ForSomeoneElse(who: who)
+                if who == nil {
+                    Text("\(author.name.firstWord) is asking for someone else and is your contact. Agree the details with \(author.name.firstWord) before you meet anyone.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
             Divider()
             HStack(spacing: 10) {
                 Avatar(name: author.name)

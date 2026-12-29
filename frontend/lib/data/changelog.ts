@@ -22,6 +22,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.17.3",
+    date: "2026-12-29",
+    title: "Sign in with email or Google",
+    items: [
+      { tag: "fix", text: "Sign-in codes come by email only. HealAll doesn't send codes by text message, so sign in with your email or with Google." }
+    ]
+  },
+  {
     version: "v0.17.2",
     date: "2026-12-29",
     title: "See new announcements as soon as you open HealAll",
@@ -83,7 +91,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { tag: "feature", text: "Redesigned case pages: who is helping, private notes with the newest first, and a clear way to close a case or stop helping." },
       { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." },
       { tag: "fix", text: "Sign-up accepts your mobile number however you type it: with 0, 91 or +91 in front, or with spaces." },
-      { tag: "fix", text: "Sign in with Google or email for now, since codes by text message aren't working yet." }
+      { tag: "fix", text: "Sign in with Google or with a code sent to your email." }
     ]
   },
   {

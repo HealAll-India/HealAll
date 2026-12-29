@@ -8,7 +8,10 @@ from app.schemas.auth import TokenResponse
 
 
 class WhatsAppConfig(BaseModel):
+    """``trial``: on, but only for browsers that opened the test page."""
+
     enabled: bool
+    trial: bool
 
 
 class WhatsAppStarted(BaseModel):

@@ -49,12 +49,11 @@ async def _token(client: AsyncClient, db: AsyncSession, code: str, phone: str, e
         },
     )
     assert resp.status_code == 201, resp.text
-    for ident in (phone, email):
-        otp, _ = await create_otp(db, ident, "signup")
-        resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": ident, "otp_code": otp})
-        assert resp.status_code == 200, resp.text
-    otp, _ = await create_otp(db, phone, "login")
-    resp = await client.post("/v1/auth/token", json={"phone_or_email": phone, "otp_code": otp})
+    otp, _ = await create_otp(db, email, "signup")
+    resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": email, "otp_code": otp})
+    assert resp.status_code == 200, resp.text
+    otp, _ = await create_otp(db, email, "login")
+    resp = await client.post("/v1/auth/token", json={"phone_or_email": email, "otp_code": otp})
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]
 

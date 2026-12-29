@@ -66,7 +66,8 @@ def _remember_browser(response: Response, user: User) -> None:
 @limiter.limit("120/minute")
 async def whatsapp_config(request: Request) -> WhatsAppConfig:
     """Whether to show the WhatsApp button."""
-    return WhatsAppConfig(enabled=settings.whatsapp_sign_in_active)
+    on, public = settings.whatsapp_sign_in_active, settings.WHATSAPP_SIGN_IN_PUBLIC
+    return WhatsAppConfig(enabled=on and public, trial=on and not public)
 
 
 @router.post("/start", response_model=WhatsAppStarted, status_code=status.HTTP_201_CREATED)
