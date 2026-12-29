@@ -13,4 +13,5 @@
 }
 .social-links__link:hover { background: var(--surface-sunken); }
 .land .social-links { margin-top: 18px; }
-.auth-card .social-links { justify-content: center; }
+/* Login card: two equal halves, or two full rows on the narrowest phones. */
+.auth-card .social-links__link { flex: 1 1 142px; padding-inline: 10px; }
