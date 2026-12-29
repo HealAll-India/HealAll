@@ -108,7 +108,9 @@ export function useFeed(token: string | null) {
   const setFilter = useCallback((partial: Partial<Omit<FeedFilters, "search">>) => {
     setFilters((f) => {
       const next = { ...f, ...partial };
-      return next.city === f.city && next.category === f.category && next.urgency === f.urgency ? f : next;
+      // A society belongs to its city.
+      if (next.city !== f.city) next.society = "";
+      return next.city === f.city && next.society === f.society && next.category === f.category && next.urgency === f.urgency ? f : next;
     });
   }, []);
 

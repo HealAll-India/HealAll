@@ -1,10 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { Gauge, MapPin, Search } from "lucide-react";
+import { Building2, Gauge, MapPin, Search } from "lucide-react";
 
 import { CATEGORIES, URGENCIES } from "@/lib/ui/post-meta";
-import type { FeedFilters } from "@/lib/types/api";
+import type { FeedFilters, SocietyOption } from "@/lib/types/api";
 
 import { unionCities } from "./feed-query";
 
@@ -14,13 +14,15 @@ interface Props {
   filters: FeedFilters;
   searchInput: string;
   cities: readonly string[];
+  /** Societies in the chosen city. The filter hides when there are none. */
+  societies?: readonly SocietyOption[];
   onSearchInput: (value: string) => void;
   onSearchSubmit: () => void;
   onChange: (partial: Partial<Omit<FeedFilters, "search">>) => void;
 }
 
-/** Search, city, urgency and category filters — always above the list. */
-export function FeedControls({ filters, searchInput, cities, onSearchInput, onSearchSubmit, onChange }: Props) {
+/** Search, city, society, urgency and category filters — always above the list. */
+export function FeedControls({ filters, searchInput, cities, societies = [], onSearchInput, onSearchSubmit, onChange }: Props) {
   const searchId = useId();
   const cityOptions = unionCities(cities, [], filters.city);
 
@@ -75,6 +77,24 @@ export function FeedControls({ filters, searchInput, cities, onSearchInput, onSe
             ))}
           </select>
         </label>
+
+        {filters.city && (societies.length > 0 || filters.society) ? (
+          <label className="feed-field feed-field--society">
+            <span className="sr-only">Society</span>
+            <Building2 size={18} className="feed-field__icon" aria-hidden="true" />
+            <select value={filters.society} onChange={(e) => onChange({ society: e.target.value })}>
+              <option value="">All societies in {filters.city.split(",")[0]}</option>
+              {filters.society && !societies.some((s) => s.name === filters.society) ? (
+                <option value={filters.society}>{filters.society}</option>
+              ) : null}
+              {societies.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name} ({s.count})
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
       <div className="chip-rail feed-chips" role="group" aria-label="Category">

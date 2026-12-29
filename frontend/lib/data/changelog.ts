@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.16.0",
+    date: "2026-12-29",
+    title: "Find requests in your society, and ask for someone else",
+    items: [
+      { tag: "feature", text: "You can add your housing society to a request if you want to. Choose a city in the feed, then a society, to see the requests there." },
+      { tag: "feature", text: "You can ask for help for someone else, with their OK. You stay the contact, and members don't see who it's for." },
+      { tag: "feature", text: "Only signed-in members see your society, and you can take it off a request at any time." }
+    ]
+  },
+  {
     version: "v0.15.0",
     date: "2026-12-29",
     title: "Analytics for admins",

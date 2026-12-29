@@ -1,18 +1,28 @@
 """Post schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from app.models.post import PostCategory, PostUrgency
+from app.models.post import OnBehalfOf, PostCategory, PostUrgency
+from app.services.society import MAX_LENGTH, clean_society
 
 PINCODE_PATTERN = r"^[1-9][0-9]{5}$"  # India 6-digit, no leading zero
 
 # Two decimal places is roughly 1 km: enough to show the area on a map
 # without pointing at a door.
 AREA_COORD_DECIMALS = 2
+
+
+Society = Annotated[str | None, Field(max_length=MAX_LENGTH), AfterValidator(clean_society)]
+
+
+def _require_consent(on_behalf_of: OnBehalfOf | None, consent: bool) -> None:
+    """Asking for someone else needs their OK (a guardian's, for a child)."""
+    if on_behalf_of is not None and not consent:
+        raise ValueError("Confirm that the person you're asking for is OK with it.")
 
 
 def area_coordinate(value: float | None) -> float | None:
@@ -27,6 +37,10 @@ class CreatePostRequest(BaseModel):
     - `city` + `address` + `pincode` are required.
     - `latitude` + `longitude` are optional (set when the user pins on the map).
       If either coordinate is provided, both must be.
+    - `society` is optional and never includes a tower or flat.
+
+    `on_behalf_of` is set when the request is for someone else, and then
+    `on_behalf_consent` must be true.
     """
 
     title: str = Field(..., min_length=5, max_length=200)
@@ -36,14 +50,22 @@ class CreatePostRequest(BaseModel):
     city: str = Field(..., min_length=2, max_length=100)
     address: str = Field(..., min_length=3, max_length=300)
     pincode: str = Field(..., pattern=PINCODE_PATTERN)
+    society: Society = None
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
     contact_prefs: dict[str, bool] | None = None
+    on_behalf_of: OnBehalfOf | None = None
+    on_behalf_consent: bool = False
 
     @model_validator(mode="after")
     def coords_paired(self) -> "CreatePostRequest":
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("latitude and longitude must be set together")
+        return self
+
+    @model_validator(mode="after")
+    def consent_given(self) -> "CreatePostRequest":
+        _require_consent(self.on_behalf_of, self.on_behalf_consent)
         return self
 
 
@@ -56,14 +78,23 @@ class UpdatePostRequest(BaseModel):
     urgency: PostUrgency | None = None
     address: str | None = Field(None, min_length=3, max_length=300)
     pincode: str | None = Field(None, pattern=PINCODE_PATTERN)
+    society: Society = None
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
     contact_prefs: dict[str, bool] | None = None
+    # Sent as null, these two clear what was there.
+    on_behalf_of: OnBehalfOf | None = None
+    on_behalf_consent: bool = False
 
     @model_validator(mode="after")
     def coords_paired(self) -> "UpdatePostRequest":
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("latitude and longitude must be set together")
+        return self
+
+    @model_validator(mode="after")
+    def consent_given(self) -> "UpdatePostRequest":
+        _require_consent(self.on_behalf_of, self.on_behalf_consent)
         return self
 
 
@@ -98,6 +129,11 @@ class PostResponse(BaseModel):
     city: str
     address: str | None = None
     pincode: str | None = None
+    society: str | None = None
+    # Everyone sees that a request is for someone else. Who that is to the
+    # author goes only to the author.
+    for_someone_else: bool = False
+    on_behalf_of: str | None = None
     latitude: float | None = None
     longitude: float | None = None
     # "exact" for the author, admins, the verifiers who checked the post, the
@@ -122,9 +158,24 @@ class PostSummary(BaseModel):
     urgency: str
     city: str
     pincode: str | None = None
+    society: str | None = None
+    for_someone_else: bool = False
     status: str
     author: AuthorInfo
     created_at: datetime
+
+
+class SocietyOption(BaseModel):
+    """A society named on open requests in a city."""
+
+    name: str
+    count: int
+
+
+class SocietyListResponse(BaseModel):
+    """Societies to filter by or pick from."""
+
+    items: list[SocietyOption]
 
 
 class FeedResponse(BaseModel):

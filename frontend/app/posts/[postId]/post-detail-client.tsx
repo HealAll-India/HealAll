@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronLeft, Clock, FileText, Info, MapPin, MessageCircle, Navigation, Ban } from "lucide-react";
+import { ChevronLeft, Clock, FileText, Info, MapPin, MessageCircle, Navigation, Ban, Users } from "lucide-react";
 
 import { JoinCase } from "@/components/posts/join-case";
 import { PostComments } from "@/components/posts/post-comments";
@@ -18,10 +18,11 @@ import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { createComment, listComments } from "@/lib/api/comments";
 import { ApiError } from "@/lib/api/client";
 import { requestConsent } from "@/lib/api/messages";
-import { getPost } from "@/lib/api/posts";
-import { relativeTime } from "@/lib/format";
+import { getPost, removeSociety } from "@/lib/api/posts";
+import { placeLine, relativeTime } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { onBehalfLabel } from "@/lib/ui/on-behalf-of";
 import type { CommentResponse, PostResponse } from "@/lib/types/api";
 
 const PENDING: Record<string, { Icon: typeof Clock; title: string; body: string }> = {
@@ -46,6 +47,9 @@ const PENDING: Record<string, { Icon: typeof Clock; title: string; body: string 
     body: "If you think this was a mistake, write to hello@healallindia.com.",
   },
 };
+
+const CHILD_PENDING =
+  "Only you and the HealAll team can see this request for now. The team checks requests for a child, then it shows in the feed.";
 
 export default function PostDetailClient() {
   const params = useParams<{ postId: string }>();
@@ -192,6 +196,22 @@ export default function PostDetailClient() {
     }
   }
 
+  async function handleRemoveSociety() {
+    if (!token) return;
+    const view = viewSeq.current;
+    setError(null);
+    setMessage(null);
+    try {
+      const updated = await removeSociety(token, postId);
+      if (view !== viewSeq.current) return;
+      setPost(updated);
+      setMessage("Your society is no longer on this request.");
+    } catch (err) {
+      if (view !== viewSeq.current) return;
+      setError(err instanceof ApiError ? err.message : "We couldn't remove your society. Try again.");
+    }
+  }
+
   async function handleOfferHelp() {
     if (!token || !post || offer !== "idle") return;
     const view = viewSeq.current;
@@ -247,7 +267,7 @@ export default function PostDetailClient() {
               <pending.Icon size={20} aria-hidden="true" />
               <div>
                 <strong>{pending.title}</strong>
-                <p>{pending.body}</p>
+                <p>{post.status === "submitted" && post.on_behalf_of === "child" ? CHILD_PENDING : pending.body}</p>
               </div>
             </section>
           ) : null}
@@ -263,8 +283,25 @@ export default function PostDetailClient() {
             <p className="pd-body">{post.description}</p>
             {post.city ? (
               <div className="meta-row">
-                <span className="meta-row__item"><MapPin size={16} aria-hidden="true" />{post.city}</span>
+                <span className="meta-row__item"><MapPin size={16} aria-hidden="true" />{placeLine(post)}</span>
+                {post.for_someone_else ? (
+                  <span className="meta-row__item">
+                    <Users size={16} aria-hidden="true" />
+                    For someone else{own && post.on_behalf_of ? ` (${onBehalfLabel(post.on_behalf_of).toLowerCase()})` : ""}
+                  </span>
+                ) : null}
               </div>
+            ) : null}
+            {post.for_someone_else && !own ? (
+              <p className="pd-muted">
+                {firstName(post.author.name)} is asking for someone else and is your contact. Agree the details with{" "}
+                {firstName(post.author.name)} before you meet anyone.
+              </p>
+            ) : null}
+            {own && post.society ? (
+              <button type="button" className="ghost btn-sm pd-remove-society" onClick={() => void handleRemoveSociety()}>
+                Remove {post.society} from this request
+              </button>
             ) : null}
             <div className="pd-author">
               <Avatar name={post.author.name} size="md" />
