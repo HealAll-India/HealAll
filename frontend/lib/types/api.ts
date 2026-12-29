@@ -617,6 +617,10 @@ export interface UsageAnalyticsResponse {
   active_counted_from: string | null;
   database_bytes: number;
   photo_bytes: number;
+  /** Absent until the API that counts visitors is live. */
+  visitors_today?: number;
+  visitors_all_time?: number;
+  visitors_counted_from?: string | null;
 }
 
 /** Members whose account still says 13 to 17 (HealAll is 18+). Dates are IST. */

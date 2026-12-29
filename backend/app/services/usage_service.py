@@ -6,6 +6,7 @@ India, except emails, which follow UTC days because the email plan's limits do.
 """
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from sqlalchemy import ColumnElement, Date, Select, cast, func, literal, literal_column, or_, select, union_all, update
@@ -20,7 +21,7 @@ from app.models.case import Case, CaseHelper, CaseStatus
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest, Message
 from app.models.post import Post, PostMedia, PostStatus
-from app.models.usage import DailyCodeEmails, MonthlyActiveMembers
+from app.models.usage import DailyCodeEmails, DailyVisitors, MonthlyActiveMembers
 from app.models.user import User
 from app.schemas.admin import MonthlyUsage, UsageAnalyticsResponse
 
@@ -31,9 +32,14 @@ IST = timezone(timedelta(hours=5, minutes=30))
 _ADMIN_ROLES = {UserRole.ADMIN.value, UserRole.HEAD_ADMIN.value}
 
 
+def india_day(now: datetime | None = None) -> date:
+    """Today's date in India."""
+    return (now or datetime.now(UTC)).astimezone(IST).date()
+
+
 def india_month(now: datetime | None = None) -> date:
     """The first day of the current month in India."""
-    return (now or datetime.now(UTC)).astimezone(IST).date().replace(day=1)
+    return india_day(now).replace(day=1)
 
 
 def _add_months(month: date, count: int) -> date:
@@ -94,6 +100,45 @@ async def record_code_email(db: AsyncSession, phone_or_email: str) -> None:
             )
     except SQLAlchemyError:
         logger.warning("usage: could not count a code email", exc_info=True)
+
+
+@dataclass(frozen=True)
+class VisitorTotals:
+    day: date
+    today: int
+    all_time: int
+    counted_from: date | None
+
+
+async def record_visit(db: AsyncSession, first_ever: bool) -> None:
+    """Add one to today's visitors, and to the new ones if this browser was never counted.
+
+    The browser says which; it sends nothing else. The caller commits.
+    """
+    new = int(first_ever)
+    await db.execute(
+        insert(DailyVisitors)
+        .values(day=india_day(), visitors=1, new_visitors=new)
+        .on_conflict_do_update(
+            index_elements=[DailyVisitors.day],
+            set_={"visitors": DailyVisitors.visitors + 1, "new_visitors": DailyVisitors.new_visitors + new},
+        )
+    )
+
+
+async def visitor_totals(db: AsyncSession) -> VisitorTotals:
+    """Different visitors today and since counting began."""
+    day = india_day()
+    today, all_time, counted_from = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(DailyVisitors.visitors).filter(DailyVisitors.day == day), 0),
+                func.coalesce(func.sum(DailyVisitors.new_visitors), 0),
+                func.min(DailyVisitors.day),
+            )
+        )
+    ).one()
+    return VisitorTotals(day=day, today=int(today), all_time=int(all_time), counted_from=counted_from)
 
 
 # Written into the SQL rather than bound: Postgres treats two bound copies of
@@ -160,6 +205,8 @@ async def get_usage(db: AsyncSession, current_user: User, months: int) -> UsageA
         )
     ).one()
 
+    visitors = await visitor_totals(db)
+
     joined = totals.get("new_members", {})
     first = max(_add_months(this_month, 1 - months), min(joined, default=this_month))
     counted_from = min(totals.get("active_members", {}), default=None)
@@ -195,4 +242,7 @@ async def get_usage(db: AsyncSession, current_user: User, months: int) -> UsageA
         active_counted_from=counted_from,
         database_bytes=database_bytes,
         photo_bytes=photo_bytes,
+        visitors_today=visitors.today,
+        visitors_all_time=visitors.all_time,
+        visitors_counted_from=visitors.counted_from,
     )
