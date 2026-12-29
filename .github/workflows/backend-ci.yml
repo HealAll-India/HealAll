@@ -136,6 +136,7 @@ jobs:
             paths: >-
               tests/test_google_auth.py
               tests/test_rate_limits.py
+              tests/test_msg91_otp.py
               tests/test_auth_identifiers.py
               tests/test_security_tokens.py
               tests/test_age_limit.py
@@ -148,9 +149,11 @@ jobs:
               tests/integration/test_users.py
               tests/integration/test_account_deletion.py
               tests/integration/test_under_18.py
+              tests/integration/test_open_signup.py
               tests/integration/test_session_refresh.py
               tests/integration/test_otp_attempt_limit.py
               tests/integration/test_code_deletion.py
+              tests/integration/test_review_sign_in.py
           - shard: posts-feed
             paths: >-
               tests/integration/test_posts.py
@@ -161,6 +164,7 @@ jobs:
               tests/integration/test_public.py
               tests/integration/test_uploads.py
               tests/test_upload_limits.py
+              tests/integration/test_text_filter.py
           - shard: cases-messages
             paths: >-
               tests/test_health.py
@@ -174,6 +178,7 @@ jobs:
               tests/integration/test_schema_drift.py
               tests/test_database_url.py
               tests/integration/test_push.py
+              tests/integration/test_announcements.py
           - shard: moderation-verification
             paths: >-
               tests/integration/test_moderation.py

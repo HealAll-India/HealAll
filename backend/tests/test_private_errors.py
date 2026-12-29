@@ -132,7 +132,11 @@ async def test_a_message_that_could_not_be_sent_is_not_logged_or_called_sent(
     monkeypatch.setattr(notify.settings, "SMTP_PORT", 1)  # nothing listens there
     caplog.set_level(logging.INFO)
 
-    if provider in (notify.MSG91Provider, notify.WhatsAppProvider):
+    monkeypatch.setattr(notify.settings, "MSG91_TEMPLATE_ID_OTP", "template-1")
+    if provider is notify.MSG91Provider:
+        # MSG91 only sends one-time codes.
+        sent = await provider().send_otp(PHONE, CODE, f"Your code is {CODE}")
+    elif provider is notify.WhatsAppProvider:
         sent = await provider().send_sms(PHONE, CODE)
     else:
         sent = await provider().send_email(EMAIL, "Your code", CODE)
@@ -153,8 +157,11 @@ async def test_a_sent_message_is_logged_without_its_recipient(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", accept)
     caplog.set_level(logging.INFO)
 
+    monkeypatch.setattr(notify.settings, "MSG91_TEMPLATE_ID_OTP", "template-1")
     if provider is notify.ResendProvider:
         sent = await provider().send_email(EMAIL, "Your code", CODE)
+    elif provider is notify.MSG91Provider:
+        sent = await provider().send_otp(PHONE, CODE, f"Your code is {CODE}")
     else:
         sent = await provider().send_sms(PHONE, CODE)
 

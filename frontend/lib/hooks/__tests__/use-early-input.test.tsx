@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const signup = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/auth", () => ({ signup, getGoogleNonce: () => new Promise(() => {}) }));
+vi.mock("@/lib/api/signup-mode", () => ({ getPublicSignupMode: async () => ({ invite_required: true }) }));
 vi.mock("@react-oauth/google", () => ({ GoogleLogin: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
