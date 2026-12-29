@@ -146,6 +146,8 @@ jobs:
               tests/test_security_low_findings.py tests/test_aws_secret_loader.py tests/test_origin_guard.py
               tests/integration/test_auth_flow.py
               tests/integration/test_users.py
+              tests/integration/test_members.py
+              tests/test_local_cache.py
               tests/integration/test_account_deletion.py
               tests/integration/test_under_18.py
               tests/integration/test_open_signup.py
@@ -153,6 +155,7 @@ jobs:
               tests/integration/test_otp_attempt_limit.py
               tests/integration/test_code_deletion.py
               tests/integration/test_review_sign_in.py
+              tests/integration/test_whatsapp_sign_in.py
           - shard: posts-feed
             paths: >-
               tests/integration/test_posts.py
@@ -161,8 +164,11 @@ jobs:
               tests/test_society.py
               tests/integration/test_comments.py
               tests/integration/test_public.py
+              tests/integration/test_visitors.py
               tests/integration/test_uploads.py
               tests/test_upload_limits.py
+              tests/test_aadhaar_qr.py
+              tests/integration/test_identity.py
               tests/integration/test_text_filter.py
           - shard: cases-messages
             paths: >-
@@ -251,11 +257,6 @@ jobs:
       EMAIL_SMTP_USER: ""
       EMAIL_SMTP_PASSWORD: ""
       EMAIL_FROM: noreply@healall.in
-
-      # Aadhaar — stub provider, no real credentials needed
-      AADHAAR_PROVIDER: stub
-      AADHAAR_API_KEY: ""
-      AADHAAR_API_URL: ""
 
       # Sentry — disabled in CI
       SENTRY_DSN: ""

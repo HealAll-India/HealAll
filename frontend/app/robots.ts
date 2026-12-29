@@ -23,7 +23,10 @@ export default function robots(): MetadataRoute.Robots {
           "/profile/",
           "/verify",
           "/verify-otp",
+          "/verify-id",
           "/signup/otp",
+          "/whatsapp",
+          "/whatsapp-test",
           "/feed"
         ]
       }

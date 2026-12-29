@@ -22,6 +22,59 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.18.4",
+    date: "2026-12-29",
+    title: "Announcements can reach your phone",
+    items: [
+      { tag: "feature", text: "Turn on notifications in your profile to get an alert on your phone or computer when the HealAll team posts an announcement, someone messages you, or someone offers to help." },
+      { tag: "fix", text: "Alerts are now sent as urgent, so an idle phone shows them sooner and is less likely to miss one." }
+    ]
+  },
+  {
+    version: "v0.18.3",
+    date: "2026-12-29",
+    title: "Clearer words on Verify and Report issue",
+    items: [
+      { tag: "fix", text: "The Verify page now says plainly that you confirm your email to start voting, and a vote tells you how many approvals the request has." },
+      { tag: "fix", text: "The Report issue form says when a description is too short, instead of saying it couldn't send." }
+    ]
+  },
+  {
+    version: "v0.18.2",
+    date: "2026-12-29",
+    title: "Reviewers can take back their own request",
+    items: [
+      { tag: "fix", text: "A reviewer who finds their own request in the verification queue can now reject it to take it out. Verifying it, or asking for more details, still needs another reviewer." },
+      { tag: "fix", text: "The bar at the top of the page is solid again, so buttons no longer show through it while you scroll." }
+    ]
+  },
+  {
+    version: "v0.18.1",
+    date: "2026-12-29",
+    title: "Invite links fill in your code",
+    items: [
+      { tag: "feature", text: "Opening an invite link fills in the code on the sign-up page. You can still change it before you join." },
+      { tag: "feature", text: "Admins can copy a sign-up link for each invite code, next to the code itself." }
+    ]
+  },
+  {
+    version: "v0.18.0",
+    date: "2026-12-29",
+    title: "See how many people visit",
+    items: [
+      { tag: "feature", text: "The home page shows how many people visited HealAll today and since we started counting, once there are enough to show." },
+      { tag: "feature", text: "We keep only totals, never who visited or which pages they opened. The privacy policy, section 9, says how it works." }
+    ]
+  },
+  {
+    version: "v0.17.4",
+    date: "2026-12-29",
+    title: "Instagram's logo on its button",
+    items: [
+      { tag: "feature", text: "The Instagram button on the home page and the login page now shows Instagram's logo." }
+    ]
+  },
+  {
     version: "v0.17.3",
     date: "2026-12-29",
     title: "Sign in with email or Google",

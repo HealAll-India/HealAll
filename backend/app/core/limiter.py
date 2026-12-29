@@ -6,11 +6,14 @@ order registers the undecorated function with FastAPI, so the limit silently
 never runs (tests/test_rate_limits.py guards this).
 """
 
+from ipaddress import IPv6Address, ip_address
+
 from fastapi import Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.core.config import Settings, get_settings
+from app.core.security import decode_access_token
 
 # Set by the proxies in front of the API, most specific first: Cloudflare's
 # visitor IP, then the client IP from the hosting edge.
@@ -32,6 +35,35 @@ def client_ip(request: Request) -> str:
         if first:
             return first
     return get_remote_address(request)
+
+
+def client_network(request: Request) -> str:
+    """Like ``client_ip``, but a whole IPv6 /64 counts as one visitor.
+
+    One connection usually holds a /64, so its owner could otherwise use a new
+    address for every request.
+    """
+    ip = client_ip(request)
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is None:
+        return f"{IPv6Address(int(address) >> 64 << 64)}/64"
+    return ip
+
+
+def member_or_network(request: Request) -> str:
+    """Rate-limit key for signed-in routes: the member, wherever they connect from.
+
+    Phones on one mobile network share an IP, and someone copying data can
+    change theirs. Without a valid token the route refuses the request anyway.
+    """
+    token = request.headers.get("authorization", "").removeprefix("Bearer ")
+    try:
+        return f"member:{decode_access_token(token)['sub']}"
+    except (ValueError, KeyError):
+        return client_network(request)
 
 
 def storage_uri(settings: Settings) -> str | None:

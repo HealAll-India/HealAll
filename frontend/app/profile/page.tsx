@@ -7,6 +7,8 @@ import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "luci
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
 import { BlockedMembersCard } from "@/components/profile/blocked-members-card";
+import { IdCheckCard } from "@/components/profile/id-check-card";
+import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { Avatar } from "@/components/ui/avatar";
@@ -267,6 +269,8 @@ export default function ProfilePage() {
             </a>
           </section>
 
+          <IdCheckCard token={token} />
+
           {profile.age_range === "13-17" && <AgeConfirmCard onUpdated={setProfile} />}
 
           <section className="card stack prof-section" id="edit-profile" aria-labelledby="prof-edit-title">
@@ -357,6 +361,14 @@ export default function ProfilePage() {
               {saving ? "Saving…" : "Save privacy settings"}
             </button>
           </section>
+
+          <WhatsAppCard
+            token={token}
+            roles={profile.roles}
+            linked={profile.whatsapp_linked ?? false}
+            phone={profile.whatsapp_phone ?? null}
+            onUnlinked={() => setProfile((p) => p ? { ...p, whatsapp_linked: false, whatsapp_phone: null } : p)}
+          />
 
           <NotificationsCard />
 

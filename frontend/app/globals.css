@@ -21,9 +21,11 @@
 @import "./styles/legal.css";
 @import "./styles/install.css";
 @import "./styles/film.css";
+@import "./styles/identity.css";
 @import "./styles/community.css";
 @import "./styles/announcements.css";
 @import "./styles/social.css";
+@import "./styles/visitors.css";
 
 /* Impact strip */
 .impact-strip {

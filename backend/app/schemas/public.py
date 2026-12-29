@@ -10,7 +10,7 @@ response.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -79,4 +79,9 @@ class LandingStatsResponse(BaseModel):
     verified_members: int
     active_cases: int
     cities: int
+    # Different visitors on visitors_day (India time) and since visitors_since.
+    visitors_day: date
+    visitors_today: int
+    visitors_all_time: int
+    visitors_since: date | None
     generated_at: datetime

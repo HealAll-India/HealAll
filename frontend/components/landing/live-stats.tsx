@@ -1,3 +1,4 @@
+import { VisitorTotals } from "@/components/visitors/visitor-totals";
 import { getLandingStats } from "@/lib/api/public";
 
 function formatCount(n: number): string {
@@ -15,19 +16,22 @@ export async function LiveStats() {
   const cities = stats?.cities ?? 0;
 
   return (
-    <div className="land__nums">
-      <div className="land__num-card">
-        <div className="land__num-val">{formatCount(helped)}</div>
-        <div className="land__num-label">Lives helped</div>
+    <>
+      <div className="land__nums">
+        <div className="land__num-card">
+          <div className="land__num-val">{formatCount(helped)}</div>
+          <div className="land__num-label">Lives helped</div>
+        </div>
+        <div className="land__num-card">
+          <div className="land__num-val">{formatCount(verified)}</div>
+          <div className="land__num-label">Verified members</div>
+        </div>
+        <div className="land__num-card">
+          <div className="land__num-val">{formatCount(cities)}</div>
+          <div className="land__num-label">Indian cities</div>
+        </div>
       </div>
-      <div className="land__num-card">
-        <div className="land__num-val">{formatCount(verified)}</div>
-        <div className="land__num-label">Verified members</div>
-      </div>
-      <div className="land__num-card">
-        <div className="land__num-val">{formatCount(cities)}</div>
-        <div className="land__num-label">Indian cities</div>
-      </div>
-    </div>
+      {stats ? <VisitorTotals stats={stats} /> : null}
+    </>
   );
 }

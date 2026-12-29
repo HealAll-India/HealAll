@@ -117,7 +117,9 @@ const nextConfig: NextConfig = {
               // bootstrap scripts, and replacing it with per-request nonces
               // needs middleware that forces every page to render dynamically
               // (no static or cached pages). Not worth that cost today.
-              `script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
+              // 'wasm-unsafe-eval' lets /verify-id run its QR reader (compiled
+              // WebAssembly served from this site). It does not allow eval().
+              `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
               `script-src-elem 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
               "style-src 'self' 'unsafe-inline' https://accounts.google.com;",
               "style-src-elem 'self' 'unsafe-inline' https://accounts.google.com;",
