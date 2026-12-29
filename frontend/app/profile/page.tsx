@@ -11,6 +11,7 @@ import { IdCheckCard } from "@/components/profile/id-check-card";
 import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
 import { AuthRequired } from "@/components/ui/auth-required";
+import { MemberTag } from "@/components/members/member-tag";
 import { Avatar } from "@/components/ui/avatar";
 import { Flash } from "@/components/ui/flash";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,7 @@ import { presignProfilePhoto, putToPresignedUrl } from "@/lib/api/uploads";
 import { addSkill, getMyProfile, updateMyProfile, updatePrivacy } from "@/lib/api/users";
 import { ANNOUNCEMENTS_LIVE } from "@/lib/data/announcements";
 import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
+import { MEMBERS_LIST_OPENS, MEMBERS_PAGE_OPEN, MEMBER_TAGS } from "@/lib/data/members";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { MyUserProfile } from "@/lib/types/api";
@@ -37,7 +39,16 @@ const ROLE_LABEL: Record<string, string> = {
 const PRIVACY_OPTIONS = [
   { key: "show_email", label: "Show my email address", desc: "Members can see your email on your profile." },
   { key: "show_phone", label: "Show my phone number", desc: "Members can see your phone number on your profile." },
-  { key: "show_full_city", label: "Show my full city", desc: "Otherwise members only see your state." },
+  { key: "show_full_city", label: "Show my full city", desc: "Otherwise your profile and the members list leave your city out." },
+  {
+    key: "show_in_members",
+    label: "Show me in the members list",
+    desc:
+      "Signed-in members see your name, photo, city, skills and tag there, never your phone, email or requests. " +
+      (MEMBERS_PAGE_OPEN
+        ? "Turn this off to hide yourself. It can take a few minutes."
+        : `The list opens on ${MEMBERS_LIST_OPENS}. Turn this off now to stay out of it.`),
+  },
 ] as const;
 
 export default function ProfilePage() {
@@ -103,6 +114,8 @@ export default function ProfilePage() {
         city: profile.city,
         bio: profile.bio ?? "",
         avatar_url: profile.avatar_url ?? "",
+        // Only to an API that knows tags: it says so by sending one, or null.
+        ...(profile.member_tag === undefined ? {} : { member_tag: profile.member_tag }),
       });
       setProfile(updated);
       if (sessionUser) {
@@ -237,6 +250,7 @@ export default function ProfilePage() {
             </div>
             <h1 className="prof-head__name">{profile.name}</h1>
             <VerifiedBadge level={profile.verification_level} />
+            <MemberTag tag={profile.member_tag} />
             <p className="prof-head__meta">
               <MapPin size={15} aria-hidden="true" /> {profile.city}
             </p>
@@ -302,6 +316,23 @@ export default function ProfilePage() {
                   rows={3}
                 />
               </label>
+              {profile.member_tag === undefined ? null : (
+                <label>
+                  Your tag (optional)
+                  <select
+                    value={profile.member_tag ?? ""}
+                    onChange={(e) => setProfile((p) => p ? { ...p, member_tag: e.target.value || null } : p)}
+                  >
+                    <option value="">No tag</option>
+                    {Object.entries(MEMBER_TAGS).map(([key, label]) => (
+                      <option key={key} value={key}>{label}</option>
+                    ))}
+                  </select>
+                  <span className="muted profile-city-hint">
+                    Shown next to your name in the members list, as your own words. HealAll doesn&apos;t check it.
+                  </span>
+                </label>
+              )}
               <button type="submit" disabled={busy} className="prof-fit">
                 {saving ? "Saving…" : "Save changes"}
               </button>
@@ -335,15 +366,16 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          <section className="card stack prof-section" aria-labelledby="prof-privacy-title">
+          <section className="card stack prof-section" id="privacy" aria-labelledby="prof-privacy-title">
             <h2 id="prof-privacy-title" className="prof-section__title">Privacy</h2>
             <p className="prof-hint">Choose what other members can see on your profile.</p>
             <div className="stack prof-privacy">
-              {PRIVACY_OPTIONS.map(({ key, label, desc }) => (
+              {/* An API without the member list yet doesn't send that setting. */}
+              {PRIVACY_OPTIONS.filter(({ key }) => profile.privacy_settings[key] !== undefined).map(({ key, label, desc }) => (
                 <label key={key} className="prof-toggle">
                   <input
                     type="checkbox"
-                    checked={profile.privacy_settings[key]}
+                    checked={profile.privacy_settings[key] ?? false}
                     onChange={(e) =>
                       setProfile((p) =>
                         p ? { ...p, privacy_settings: { ...p.privacy_settings, [key]: e.target.checked } } : p
@@ -380,6 +412,9 @@ export default function ProfilePage() {
             ) : null}
             {COMMUNITY_IS_OPEN ? (
               <Link href="/community">Community on WhatsApp<ChevronRight size={18} aria-hidden="true" /></Link>
+            ) : null}
+            {MEMBERS_PAGE_OPEN ? (
+              <Link href="/members">Members<ChevronRight size={18} aria-hidden="true" /></Link>
             ) : null}
             <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>
             <Link href="/#community-guidelines">Community guidelines<ChevronRight size={18} aria-hidden="true" /></Link>

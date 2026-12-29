@@ -8,6 +8,7 @@ import smtplib
 from abc import ABC, abstractmethod
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from enum import Enum
 
 from app.core.config import get_settings
 
@@ -20,6 +21,14 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
+class SendOutcome(str, Enum):
+    """What we know about an email after handing it over."""
+
+    SENT = "sent"
+    REFUSED = "refused"  # certainly not sent
+    UNKNOWN = "unknown"  # no clear answer, so it may have gone out
+
+
 class NotificationProvider(ABC):
     """Abstract base for all notification providers."""
 
@@ -30,6 +39,10 @@ class NotificationProvider(ABC):
     @abstractmethod
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         """Send an email. Returns True on success."""
+
+    async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
+        """Send an email that must not arrive twice. ``key`` is the same on every try."""
+        return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.UNKNOWN
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +151,13 @@ class ResendProvider(NotificationProvider):
         self._console = ConsoleProvider()
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
+        return await self._send(to, subject, body) is SendOutcome.SENT
+
+    async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
+        """Resend sends one email per key for 24 hours, however often it is asked."""
+        return await self._send(to, subject, body, key)
+
+    async def _send(self, to: str, subject: str, body: str, key: str | None = None) -> SendOutcome:
         try:
             import httpx
 
@@ -147,6 +167,8 @@ class ResendProvider(NotificationProvider):
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
             }
+            if key:
+                headers["Idempotency-Key"] = key
             is_html = body.lstrip().startswith("<!DOCTYPE") or body.lstrip().startswith("<html")
             payload: dict = {
                 "from": f"{self._from_name} <{self._from_email}>",
@@ -166,12 +188,14 @@ class ResendProvider(NotificationProvider):
                 resp = await client.post("https://api.resend.com/emails", headers=headers, json=payload)
                 if resp.status_code in (200, 201):
                     logger.info("Resend email sent")
-                    return True
+                    return SendOutcome.SENT
                 logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
-                return False
+                # 409: the key was used before, so an earlier try may have sent it.
+                certain = 400 <= resp.status_code < 500 and resp.status_code not in (408, 409)
+                return SendOutcome.REFUSED if certain else SendOutcome.UNKNOWN
         except Exception:
             logger.exception("ResendProvider.send_email failed")
-            return False
+            return SendOutcome.UNKNOWN
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("ResendProvider has no SMS capability; using console fallback")
@@ -215,6 +239,11 @@ async def send_sms(phone: str, message: str) -> bool:
 async def send_email(to: str, subject: str, body: str) -> bool:
     """Send an email via the configured provider."""
     return await _provider.send_email(to, subject, body)
+
+
+async def send_email_once(to: str, subject: str, body: str, key: str) -> SendOutcome:
+    """Send an email that must not arrive twice, even when asked again with the same ``key``."""
+    return await _provider.send_email_once(to, subject, body, key)
 
 
 async def send_otp_email(email: str, otp_code: str, purpose: str = "verification") -> None:

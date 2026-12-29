@@ -77,4 +77,38 @@ describe("ProfilePage", () => {
     expect(await screen.findByDisplayValue("Arjun Rao")).toBeTruthy();
     expect(users.getMyProfile).toHaveBeenLastCalledWith("t9");
   });
+
+  it("lets a member hide from the member list and pick a tag", async () => {
+    const mine = {
+      ...profileOf(PRIYA),
+      member_tag: null,
+      privacy_settings: { show_email: false, show_phone: false, show_full_city: true, show_in_members: true },
+    };
+    users.getMyProfile.mockResolvedValue(mine);
+    users.updatePrivacy.mockImplementation(async (_token, privacy) => privacy);
+    users.updateMyProfile.mockImplementation(async (_token, change) => ({ ...mine, ...change }));
+    render(<ProfilePage />);
+
+    const listed = (await screen.findByLabelText(/show me in the members list/i)) as HTMLInputElement;
+    expect(listed.checked).toBe(true);
+    fireEvent.click(listed);
+    fireEvent.click(screen.getByRole("button", { name: /save privacy settings/i }));
+    await waitFor(() => expect(users.updatePrivacy).toHaveBeenCalledWith("t1", expect.objectContaining({ show_in_members: false })));
+
+    await waitFor(() => expect((screen.getByRole("button", { name: /save changes/i }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText(/your tag/i), { target: { value: "student" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(users.updateMyProfile).toHaveBeenCalledWith("t1", expect.objectContaining({ member_tag: "student" })));
+  });
+
+  it("shows neither while the API doesn't know them, and doesn't send them", async () => {
+    users.updateMyProfile.mockResolvedValue(profileOf(PRIYA));
+    render(<ProfilePage />);
+    await screen.findByLabelText(/show my full city/i);
+    expect(screen.queryByLabelText(/show me in the members list/i)).toBeNull();
+    expect(screen.queryByLabelText(/your tag/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(users.updateMyProfile).toHaveBeenCalled());
+    expect(users.updateMyProfile.mock.calls[0][1]).not.toHaveProperty("member_tag");
+  });
 });

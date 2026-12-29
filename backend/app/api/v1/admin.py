@@ -1,5 +1,7 @@
 """Admin-only endpoints."""
 
+import time
+from collections import Counter
 from dataclasses import asdict
 from typing import Annotated
 
@@ -13,6 +15,8 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.admin import (
     AdminStatsResponse,
+    MembersListEmailResult,
+    MembersListEmailSummary,
     SignupModeRequest,
     SignupModeResponse,
     Under18CloseResponse,
@@ -20,7 +24,8 @@ from app.schemas.admin import (
     Under18WarnResponse,
     UsageAnalyticsResponse,
 )
-from app.services import admin_service, signup_service, under_18_service, usage_service
+from app.services import admin_service, members_list_email_service, signup_service, under_18_service, usage_service
+from app.services.notification_service import SendOutcome
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -100,3 +105,45 @@ async def set_signup_mode(
     await signup_service.set_invite_required(db, current_user, mode.invite_required)
     await db.commit()
     return SignupModeResponse(**asdict(await signup_service.status(db)))
+
+
+@router.get("/members-list-email", response_model=MembersListEmailSummary)
+async def get_members_list_email(
+    current_user: Annotated[User, Depends(require_any_role(_ADMIN_ROLES))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MembersListEmailSummary:
+    """The email about the member list, and how many members get it. Requires ADMIN or HEAD_ADMIN."""
+    return MembersListEmailSummary(**asdict(await members_list_email_service.summary(db)))
+
+
+@router.post("/members-list-email", response_model=MembersListEmailResult)
+async def send_members_list_email(
+    current_user: Annotated[User, Depends(require_any_role(_ADMIN_ROLES))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MembersListEmailResult:
+    """Send the next batch, one email per member. Requires ADMIN or HEAD_ADMIN."""
+    outcomes: Counter[SendOutcome] = Counter()
+    stop_at = time.monotonic() + members_list_email_service.BATCH_SECONDS
+    for recipient in await members_list_email_service.next_batch(db):
+        if time.monotonic() >= stop_at:
+            break
+        # Committed before the email leaves and again after, so stopping anywhere never sends it twice.
+        claimed = await members_list_email_service.claim(db, recipient)
+        await db.commit()
+        if not claimed:
+            continue
+        outcome = await members_list_email_service.send(recipient)
+        await members_list_email_service.record(db, recipient, outcome)
+        await db.commit()
+        outcomes[outcome] += 1
+        # The provider is down or today's quota is gone: more tries would only add to the unsure ones.
+        if outcomes[SendOutcome.REFUSED] + outcomes[SendOutcome.UNKNOWN] >= 3:
+            break
+    after = await members_list_email_service.summary(db)
+    return MembersListEmailResult(
+        sent=outcomes[SendOutcome.SENT],
+        refused=outcomes[SendOutcome.REFUSED],
+        unclear=outcomes[SendOutcome.UNKNOWN],
+        to_send=after.to_send,
+        left_today=after.left_today,
+    )

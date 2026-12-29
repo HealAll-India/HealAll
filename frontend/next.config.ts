@@ -49,6 +49,10 @@ function getMediaOrigins(raw: string | undefined): string[] {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
+  // Built into every page, so one left open can tell it is older than the
+  // live site (see lib/fresh-version.ts). Public already: the repo is open.
+  env: { HEALALL_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
+
   // Google sign-in only works on healallindia.com (see lib/www-redirect.ts).
   async redirects() {
     return wwwRedirects();

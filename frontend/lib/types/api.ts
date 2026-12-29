@@ -92,6 +92,30 @@ export interface PrivacySettings {
   show_email: boolean;
   show_phone: boolean;
   show_full_city: boolean;
+  /** Whether the member list shows them. Missing from an API that has no list yet. */
+  show_in_members?: boolean;
+}
+
+/** One person on the member list. */
+export interface MemberCard {
+  name: string;
+  avatar_url: string | null;
+  city: string | null;
+  skills: string[];
+  verification_level: number;
+  /** The member's own word, a key of MEMBER_TAGS. */
+  member_tag: string | null;
+  is_you: boolean;
+}
+
+export interface MemberListPage {
+  items: MemberCard[];
+  next_cursor: string | null;
+  /** Whether the member looking is on the list themselves. */
+  you_are_listed: boolean;
+  /** Filter choices, on the first page only. */
+  cities: string[] | null;
+  skills: string[] | null;
 }
 
 export interface MyUserProfile {
@@ -108,6 +132,8 @@ export interface MyUserProfile {
   phone_verified: boolean;
   email_verified: boolean;
   is_active: boolean;
+  /** A key of MEMBER_TAGS. Missing from an API that has no tags yet. */
+  member_tag?: string | null;
   /** Missing from an API older than WhatsApp sign-in. */
   whatsapp_linked?: boolean;
   whatsapp_phone?: string | null;
@@ -141,6 +167,7 @@ export interface UpdateProfilePayload {
   age_range?: AgeRange;
   bio?: string;
   avatar_url?: string;
+  member_tag?: string | null;
 }
 
 export interface AuthorInfo {
@@ -644,6 +671,28 @@ export interface Under18WarnResponse {
 
 export interface Under18CloseResponse {
   closed: number;
+}
+
+/** The email about the member list, before it's sent. Counts only, no addresses. */
+export interface MembersListEmailSummary {
+  subject: string;
+  body: string;
+  to_send: number;
+  sent: number;
+  /** Tried, but we can't tell if it arrived. Not tried again, so nobody gets it twice. */
+  unsure: number;
+  left_today: number;
+  daily_limit: number;
+  out_of_date: boolean;
+}
+
+/** How one batch went. */
+export interface MembersListEmailResult {
+  sent: number;
+  refused: number;
+  unclear: number;
+  to_send: number;
+  left_today: number;
 }
 
 /** News from the HealAll team. */
