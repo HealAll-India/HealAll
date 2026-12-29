@@ -79,3 +79,25 @@ main.news-page { width: 100%; max-width: 720px; gap: 20px; }
 @media (max-width: 355px) {
   .topbar__inner:has(.topbar__news):has(.btn-ghost) .topbar__wordmark { display: none; }
 }
+
+/* The notice under the top bar. In the page's flow, so it never covers anything. */
+.news-notice { background: var(--primary-soft); border-bottom: 1px solid var(--primary-line); }
+.news-notice__inner {
+  display: flex; align-items: center; gap: 4px;
+  max-width: var(--content-max); margin: 0 auto; padding: 4px 1.25rem;
+}
+.news-notice__link {
+  display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: var(--tap); padding: 4px 0;
+  color: var(--primary-ink);
+}
+.news-notice__icon { flex-shrink: 0; }
+.news-notice__text { display: grid; flex: 1; min-width: 0; line-height: var(--lh-snug); }
+.news-notice__from { font-size: var(--fs-meta); }
+.news-notice__title {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  color: var(--text); font-size: 15px; font-weight: var(--fw-semibold); overflow-wrap: anywhere;
+}
+.news-notice__read { flex-shrink: 0; font-size: 15px; font-weight: var(--fw-bold); text-decoration: underline; text-underline-offset: 3px; }
+.news-notice__close { flex-shrink: 0; color: var(--primary-ink); }
+.news-notice .news-notice__close:not(:disabled):hover { background: var(--primary-line); }
+@media (max-width: 899px) { .news-notice__inner { padding: 4px 4px 4px 16px; } }
