@@ -72,11 +72,6 @@ class Settings(BaseSettings):
     EMAIL_SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@healall.in"
 
-    # MSG91
-    MSG91_API_KEY: str | None = None
-    MSG91_SENDER_ID: str | None = "HEALLL"
-    MSG91_TEMPLATE_ID_OTP: str | None = None
-
     # SMTP
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587

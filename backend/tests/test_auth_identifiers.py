@@ -1,12 +1,12 @@
-"""Sign-in accepts phone numbers and emails the way people type them."""
+"""Identifiers are read the way people type them; sign-in codes go by email only."""
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User
+from app.models.user import OTPAttempt, User
 from app.schemas.auth import normalize_phone_or_email
-from app.services.auth_service import create_otp
 
 
 @pytest.mark.parametrize(
@@ -34,7 +34,7 @@ def test_rejects_what_cannot_be_a_phone_or_email(typed: str):
 
 
 @pytest.mark.asyncio
-async def test_sign_in_with_a_spaced_number_without_country_code(client: AsyncClient, db_session: AsyncSession):
+async def test_a_phone_number_gets_no_code_and_a_clear_answer(client: AsyncClient, db_session: AsyncSession):
     member = User(
         name="Priya Sharma",
         phone="+919876543210",
@@ -49,11 +49,14 @@ async def test_sign_in_with_a_spaced_number_without_country_code(client: AsyncCl
     db_session.add(member)
     await db_session.commit()
 
-    sent = await client.post("/v1/auth/resend-otp", json={"phone_or_email": "98765 43210"})
-    assert sent.status_code == 200
+    for path, body in (
+        ("/v1/auth/resend-otp", {"phone_or_email": "98765 43210"}),
+        ("/v1/auth/token", {"phone_or_email": "+919876543210", "otp_code": "123456"}),
+        ("/v1/auth/verify-otp", {"phone_or_email": "09876543210", "otp_code": "123456"}),
+    ):
+        response = await client.post(path, json=body)
+        assert response.status_code == 422, response.text
+        assert "email only" in response.text
 
-    otp, _ = await create_otp(db_session, "+919876543210", "login")
-    await db_session.commit()
-    response = await client.post("/v1/auth/token", json={"phone_or_email": "98765 43210", "otp_code": otp})
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["id"] == str(member.id)
+    attempts = await db_session.scalar(select(func.count(OTPAttempt.id)))
+    assert attempts == 0
