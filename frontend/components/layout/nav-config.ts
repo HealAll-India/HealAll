@@ -83,6 +83,18 @@ export function isTabBarHidden(pathname: string): boolean {
   return pathname === "/posts/new" || /^\/messages\/[^/]+\/?$/.test(pathname);
 }
 
+/**
+ * Where the notice about a new announcement stays away: the announcements page
+ * itself, full-height screens it would push out of view, and sign-in and
+ * sign-up, whose form would move just as someone goes to tap it.
+ */
+export function isNewsNoticeHidden(pathname: string): boolean {
+  return (
+    isTabBarHidden(pathname) ||
+    ["/announcements", "/login", "/signup", "/verify-otp"].some((href) => isActive(pathname, href))
+  );
+}
+
 /** `/posts/123` is "inside" Feed; `/messages/abc` is inside Messages. */
 export function isActive(pathname: string, href: string): boolean {
   if (href === "/feed") {

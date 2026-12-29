@@ -22,11 +22,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "v0.17.2",
+    version: "v0.17.3",
     date: "2026-12-29",
     title: "Sign in with email or Google",
     items: [
       { tag: "fix", text: "Sign-in codes come by email only. HealAll doesn't send codes by text message, so sign in with your email or with Google." }
+    ]
+  },
+  {
+    version: "v0.17.2",
+    date: "2026-12-29",
+    title: "See new announcements as soon as you open HealAll",
+    items: [
+      { tag: "feature", text: "When the HealAll team posts an announcement you haven't seen, a notice at the top of the page shows its title. Tap it to read, or dismiss it." }
     ]
   },
   {

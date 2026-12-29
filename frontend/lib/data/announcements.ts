@@ -11,3 +11,11 @@ export const ANNOUNCEMENTS_LIVE: boolean = true;
  * The API needs ANNOUNCEMENTS_PUBLIC on too, or it refuses them.
  */
 export const ANNOUNCEMENTS_PUBLIC: boolean = true;
+
+/** The newest of these, whatever is pinned above it. */
+export function newestAnnouncement<T extends { created_at: string }>(items: readonly T[]): T | null {
+  return items.reduce<T | null>(
+    (newest, item) => (!newest || Date.parse(item.created_at) > Date.parse(newest.created_at) ? item : newest),
+    null,
+  );
+}
