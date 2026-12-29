@@ -72,11 +72,6 @@ class Settings(BaseSettings):
     EMAIL_SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@healall.in"
 
-    # MSG91
-    MSG91_API_KEY: str | None = None
-    MSG91_SENDER_ID: str | None = "HEALLL"
-    MSG91_TEMPLATE_ID_OTP: str | None = None
-
     # SMTP
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
@@ -85,10 +80,20 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str | None = "noreply@healall.in"
     SMTP_FROM_NAME: str | None = "HealAll"
 
-    # WhatsApp
-    WHATSAPP_TOKEN: str | None = None
+    # Sign-in by WhatsApp: people message us, and Meta's webhook tells us who
+    # they are. We send nothing, so there is no access token here. Off until the
+    # switch is on AND all four are set.
+    WHATSAPP_SIGN_IN_ENABLED: bool = False
+    # Until this is true too, only a browser that opened /whatsapp-test shows the
+    # button. That lets the team try it, with Meta's free test number if need be.
+    WHATSAPP_SIGN_IN_PUBLIC: bool = False
+    # Meta's id for our number, then the number itself, with country code.
     WHATSAPP_PHONE_NUMBER_ID: str | None = None
-    WHATSAPP_OTP_TEMPLATE_NAME: str | None = None
+    WHATSAPP_NUMBER: str | None = None
+    # Meta signs every webhook call with the app secret.
+    WHATSAPP_APP_SECRET: str | None = None
+    # Any random string; typed into Meta's webhook form so it can check the address.
+    WHATSAPP_VERIFY_TOKEN: str | None = None
 
     # Aadhaar
     AADHAAR_PROVIDER: str = "stub"
@@ -168,6 +173,23 @@ class Settings(BaseSettings):
     def push_enabled(self) -> bool:
         """True only when both VAPID keys are configured."""
         return bool(self.VAPID_PUBLIC_KEY and self.VAPID_PRIVATE_KEY)
+
+    @property
+    def whatsapp_sign_in_active(self) -> bool:
+        """True only when the switch is on and every Meta setting is there."""
+        return self.WHATSAPP_SIGN_IN_ENABLED and all(
+            (
+                self.whatsapp_number_digits,
+                self.WHATSAPP_PHONE_NUMBER_ID,
+                self.WHATSAPP_APP_SECRET,
+                self.WHATSAPP_VERIFY_TOKEN,
+            )
+        )
+
+    @property
+    def whatsapp_number_digits(self) -> str:
+        """Our WhatsApp number the way wa.me links want it: country code first, digits only."""
+        return re.sub(r"\D", "", self.WHATSAPP_NUMBER or "")
 
     @property
     def allowed_origins(self) -> list[str]:

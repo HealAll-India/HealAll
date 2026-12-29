@@ -142,6 +142,18 @@ struct AboutView: View {
     var body: some View {
         List {
             Section("In an emergency") { CrisisNote().listRowInsets(EdgeInsets()) }
+            if AppConfig.communityIsOpen {
+                Section {
+                    Button { page = WebPage(url: AppConfig.page("community")) } label: {
+                        Label { Text("Community on WhatsApp") } icon: {
+                            // WhatsApp's own logo file, unchanged. It has no size of its own.
+                            Image("WhatsApp").resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
+                        }
+                    }
+                } footer: {
+                    Text("Others in the group will see your phone number.")
+                }
+            }
             Section("Rules") {
                 link("Community guidelines", "community-guidelines.pdf")
                 link("Terms", "terms")

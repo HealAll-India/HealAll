@@ -56,7 +56,10 @@ _DARK = "#111827"
 _MUTED = "#6b7280"
 
 
-def _base(hero_html: str, body_html: str, preview_text: str = "") -> str:
+_NOTHING_TO_DO = "If you didn't request this, ignore it &mdash; your account is safe."
+
+
+def _base(hero_html: str, body_html: str, preview_text: str = "", footer_text: str = _NOTHING_TO_DO) -> str:
     """
     Wrap hero + body in the HealAll email shell.
 
@@ -153,7 +156,7 @@ def _base(hero_html: str, body_html: str, preview_text: str = "") -> str:
         "              </p>\n"
         "              <p style=\"margin:0;font-family:'DM Sans',Arial,sans-serif;\n"
         '                        font-size:11px;color:#d1d5db;line-height:1.5;">\n'
-        "                If you didn't request this, ignore it &mdash; your account is safe.\n"
+        f"                {footer_text}\n"
         "              </p>\n"
         "            </td>\n"
         "          </tr>\n"
@@ -461,3 +464,47 @@ def under_18_notice_email(name: str, close_on: date) -> tuple[str, str]:
 
     preview = f"HealAll is now 18+. Your account closes on {when} unless you confirm you're 18 or over."
     return subject, _base(hero, body, preview)
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp sign-in notices
+# ---------------------------------------------------------------------------
+
+
+def _whatsapp_notice(title: str, name: str, happened: str, not_me_url: str) -> str:
+    first = html.escape(name.split()[0]) if name.split() else "there"
+    paragraph = (
+        "<p style=\"margin:0 0 16px;font-family:'DM Sans',Arial,sans-serif;"
+        'font-size:15px;color:#374151;line-height:1.7;">'
+    )
+    hero = (
+        "<h1 style=\"margin:0;font-family:'DM Sans',Arial,sans-serif;"
+        f'font-size:26px;font-weight:800;color:#ffffff;line-height:1.2;">{title}</h1>'
+    )
+    body = (
+        f"{paragraph}Hi {first},</p>\n"
+        f"{paragraph}{happened}</p>\n"
+        f"{paragraph}If that was you, there's nothing to do.</p>\n"
+        f"{paragraph}<strong>If it wasn't you</strong>, press the button. WhatsApp will stop signing in to "
+        "your account, and it will be signed out on every device within 15 minutes.</p>\n"
+        f'<p style="margin:0 0 16px;"><a href="{html.escape(not_me_url)}"'
+        " style=\"display:inline-block;font-family:'DM Sans',Arial,sans-serif;font-size:15px;font-weight:700;"
+        'color:#ffffff;background:#b91c1c;padding:14px 32px;border-radius:9999px;text-decoration:none;">'
+        "This wasn't me</a></p>\n"
+        f"{paragraph}HealAll will never ask you to send a WhatsApp message for someone else.</p>\n"
+    )
+    return _base(hero, body, title, "You get this email so that nobody can use your account without you knowing.")
+
+
+def whatsapp_sign_in_email(name: str, device: str, not_me_url: str) -> tuple[str, str]:
+    """Returns (subject, html_body) after WhatsApp signs in a browser we hadn't seen."""
+    title = "New sign-in to your HealAll account"
+    happened = f"Your WhatsApp was just used to sign in to HealAll on {html.escape(device)}."
+    return title, _whatsapp_notice(title, name, happened, not_me_url)
+
+
+def whatsapp_linked_email(name: str, not_me_url: str) -> tuple[str, str]:
+    """Returns (subject, html_body) after a WhatsApp is linked to an account."""
+    title = "WhatsApp can now sign in to your HealAll account"
+    happened = "You can now sign in to HealAll by sending us a WhatsApp message, as well as by email or Google."
+    return title, _whatsapp_notice(title, name, happened, not_me_url)

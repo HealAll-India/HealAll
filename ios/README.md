@@ -51,6 +51,11 @@ builds ignore it and always use `https://api.healallindia.com`.
 `.github/workflows/ios-ci.yml` does all of this on every pull request that
 touches `ios/`, and keeps screenshots of each screen for a week.
 
+Announcements, societies and joining without a code show only when the server
+supports them. The tests ask the server which it has, and check those screens
+only then, with a second API on port 8001 that has sign-up's bot check on. So
+also run the workflow by hand on a branch with that server code.
+
 To check the live site instead, run that workflow by hand with **live** ticked.
 It stays signed out and only reads: it browses the site in the simulator, and
 compares the live API with the code in the repo.
