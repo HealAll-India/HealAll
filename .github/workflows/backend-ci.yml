@@ -146,6 +146,8 @@ jobs:
               tests/test_security_low_findings.py tests/test_aws_secret_loader.py tests/test_origin_guard.py
               tests/integration/test_auth_flow.py
               tests/integration/test_users.py
+              tests/integration/test_members.py
+              tests/test_local_cache.py
               tests/integration/test_account_deletion.py
               tests/integration/test_under_18.py
               tests/integration/test_open_signup.py

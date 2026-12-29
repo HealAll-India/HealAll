@@ -21,6 +21,9 @@ class UserPrivacySettings(Base, TimestampMixin):
     show_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     show_phone: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     show_full_city: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Whether the member list shows them. NULL: never chose, so
+    # member_list_service.LISTED_BY_DEFAULT decides.
+    show_in_members: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class UserBlock(Base, TimestampMixin):
