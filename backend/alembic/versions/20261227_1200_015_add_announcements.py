@@ -1,7 +1,7 @@
 """Add announcements and how far each member has read them.
 
 Revision ID: 015
-Revises: 012
+Revises: 018
 Create Date: 2026-12-27
 
 News from the HealAll team. Deleting one only hides it, so there is a record
@@ -17,7 +17,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = "015"
-down_revision = "012"
+down_revision = "018"
 branch_labels = None
 depends_on = None
 

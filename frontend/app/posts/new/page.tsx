@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ShieldCheck } from "lucide-react";
 
-import { createPost, submitPost } from "@/lib/api/posts";
+import { createPost, deletePost, submitPost } from "@/lib/api/posts";
 import { ApiError } from "@/lib/api/client";
+import { useSocieties } from "@/lib/hooks/use-societies";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { CreatePostPayload } from "@/lib/types/api";
+import { SocietyField } from "@/components/posts/society-field";
+import { WhoForSection } from "@/components/posts/who-for-section";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { IndiaLocationPicker } from "@/components/ui/india-location-picker";
 import { MapPicker } from "@/components/ui/map-picker";
@@ -33,10 +36,14 @@ export default function NewPostPage() {
     city: "",
     address: "",
     pincode: "",
+    society: "",
     latitude: null,
     longitude: null,
-    contact_prefs: { comments: true, dm_with_consent: true }
+    contact_prefs: { comments: true, dm_with_consent: true },
+    on_behalf_of: null,
+    on_behalf_consent: false
   });
+  const { supported, societies } = useSocieties(token, payload.city.startsWith(",") ? "" : payload.city);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,6 +57,14 @@ export default function NewPostPage() {
 
     try {
       const created = await createPost(token, payload);
+      const lostSociety = Boolean(payload.society?.trim()) && !created.society;
+      const lostWhoFor = Boolean(payload.on_behalf_of) && !created.for_someone_else;
+      if (lostSociety || lostWhoFor) {
+        // An API from before these fields drops them without saying so. Never send that version.
+        await deletePost(token, created.id).catch(() => undefined);
+        setError("HealAll is being updated, so your request wasn't sent. Please try again in a few minutes.");
+        return;
+      }
       if (submitNow) {
         await submitPost(token, created.id);
         setMessage("Sent. Verified members will review your request.");
@@ -118,6 +133,15 @@ export default function NewPostPage() {
                 </span>
               </label>
             </section>
+
+            {supported ? (
+              <WhoForSection
+                value={payload.on_behalf_of ?? null}
+                consent={payload.on_behalf_consent ?? false}
+                onChange={(who) => setPayload(p => ({ ...p, on_behalf_of: who, on_behalf_consent: false }))}
+                onConsent={(given) => setPayload(p => ({ ...p, on_behalf_consent: given }))}
+              />
+            ) : null}
 
             <section className="card stack" aria-labelledby="compose-kind">
               <h2 id="compose-kind" className="compose-section">What kind of help?</h2>
@@ -203,11 +227,22 @@ export default function NewPostPage() {
                     />
                   </label>
                 </div>
+                {supported ? (
+                  <SocietyField
+                    value={payload.society ?? ""}
+                    onChange={(society) => setPayload(p => ({ ...p, society }))}
+                    societies={societies}
+                  />
+                ) : null}
                 <details className="location-safety">
                   <summary><ShieldCheck size={16} aria-hidden="true" /> Stay safe when you share a location</summary>
                   <ul>
                     <li>Drop the pin at a nearby landmark, like a hospital, metro station or crossing. Not your home, a child&apos;s school or your workplace.</li>
-                    <li>Everyone who can see your request can see the pin. Once shared, assume it can&apos;t be taken back.</li>
+                    <li>
+                      Other members see only the rough area. Helpers you accept, your case&apos;s coordinator, the verifiers who
+                      checked your request and HealAll admins see the exact pin and landmark. Once shared, assume it can&apos;t
+                      be taken back.
+                    </li>
                     <li>Never add door numbers, gate codes or floor details to the landmark.</li>
                     <li>If you&apos;re unsure, leave the pin out. City and pincode are enough for most requests.</li>
                   </ul>

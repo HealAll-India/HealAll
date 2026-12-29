@@ -258,6 +258,10 @@ input[type="checkbox"].switch:checked::after { transform: translateX(20px); }
 .notice--success > .lucide { color: var(--primary); }
 .notice--error   { background: var(--danger-soft);  color: #912018; box-shadow: inset 0 0 0 1px var(--danger-line); }
 
+/* ── Question — before something that can't simply be undone ── */
+.question { flex-direction: column; gap: 12px; }
+.question__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* ── Meta row — icon + text facts ── */
 .meta-row { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-small); color: var(--text-2); }
 .meta-row__item { display: inline-flex; align-items: center; gap: 5px; }

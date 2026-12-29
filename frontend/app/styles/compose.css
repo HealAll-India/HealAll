@@ -142,3 +142,11 @@ label.compose-submit__draft { display: flex; flex-direction: row; margin: 0; ali
 @media (max-width: 899px) {
   main.compose-page ~ .app-footer { display: none; }
 }
+
+/* ── Who it's for, and the optional society ── */
+.compose-notes { margin: 0; padding-left: 18px; font-size: var(--fs-small); color: var(--text-2); line-height: var(--lh-normal); }
+label.compose-consent { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; margin: 0; font-size: var(--fs-small); font-weight: var(--fw-medium); }
+.compose-consent input { flex-shrink: 0; margin-top: 2px; }
+.society-field { display: flex; flex-direction: column; gap: 8px; }
+.society-field .compose-hint { margin: 0; }
+.society-field__suggestions { display: flex; flex-wrap: wrap; gap: 8px; }

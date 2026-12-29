@@ -136,6 +136,14 @@ describe("MessagesPage", () => {
     expect(api.acceptConsent).toHaveBeenCalledWith("t", "r1");
   });
 
+  it("doesn't say that someone who needs help offers it", async () => {
+    api.listConversations.mockResolvedValue([]);
+    api.listIncomingRequests.mockResolvedValue([incoming({ sent_by_author: true })]);
+    render(<MessagesPage />);
+    const list = await screen.findByRole("list", { name: "Message requests" });
+    expect(within(list).getByText(/wants to talk about/i)).toHaveTextContent("Wants to talk about Groceries for my neighbour");
+  });
+
   it("removes a request on Decline", async () => {
     api.listConversations.mockResolvedValue([]);
     api.listIncomingRequests.mockResolvedValue([incoming({ post_id: null, post_title: null })]);
