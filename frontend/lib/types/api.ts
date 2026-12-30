@@ -92,6 +92,30 @@ export interface PrivacySettings {
   show_email: boolean;
   show_phone: boolean;
   show_full_city: boolean;
+  /** Whether the member list shows them. Missing from an API that has no list yet. */
+  show_in_members?: boolean;
+}
+
+/** One person on the member list. */
+export interface MemberCard {
+  name: string;
+  avatar_url: string | null;
+  city: string | null;
+  skills: string[];
+  verification_level: number;
+  /** The member's own word, a key of MEMBER_TAGS. */
+  member_tag: string | null;
+  is_you: boolean;
+}
+
+export interface MemberListPage {
+  items: MemberCard[];
+  next_cursor: string | null;
+  /** Whether the member looking is on the list themselves. */
+  you_are_listed: boolean;
+  /** Filter choices, on the first page only. */
+  cities: string[] | null;
+  skills: string[] | null;
 }
 
 export interface MyUserProfile {
@@ -108,6 +132,8 @@ export interface MyUserProfile {
   phone_verified: boolean;
   email_verified: boolean;
   is_active: boolean;
+  /** A key of MEMBER_TAGS. Missing from an API that has no tags yet. */
+  member_tag?: string | null;
   /** Missing from an API older than WhatsApp sign-in. */
   whatsapp_linked?: boolean;
   whatsapp_phone?: string | null;
@@ -141,12 +167,15 @@ export interface UpdateProfilePayload {
   age_range?: AgeRange;
   bio?: string;
   avatar_url?: string;
+  member_tag?: string | null;
 }
 
 export interface AuthorInfo {
   id: UUID;
   name: string;
   verification_level: number;
+  /** Null while ID checks are off, missing on an older API. */
+  id_verified?: boolean | null;
 }
 
 export interface PostResponse {
@@ -183,6 +212,8 @@ export interface PostCaseInfo {
   helper_status: "pending" | "active" | "declined" | "withdrawn" | null;
   /** After a no: when you can ask again. Null once you can. */
   ask_again_at: string | null;
+  /** The exact address waits until your ID is verified, even once you're accepted. */
+  needs_id?: boolean;
 }
 
 export interface PostSummary {
@@ -291,6 +322,8 @@ export interface CaseResponse {
   viewer_has_offered?: boolean;
   /** After a no: when you can ask to join again. */
   ask_again_at?: string | null;
+  /** On a single case: you're helping, but the exact address waits until your ID is verified. */
+  viewer_needs_id?: boolean;
   /** Only for the author: how many people are waiting for an answer. */
   waiting_count?: number;
   closure_requested_by: UUID | null;
@@ -321,9 +354,11 @@ export interface CaseHelperResponse {
 
 /** Someone who wants to help, or is helping, as the author sees them. */
 export interface CaseHelperDetail {
-  member: { id: UUID; name: string; verification_level: number };
+  member: { id: UUID; name: string; verification_level: number; id_verified?: boolean | null };
   status: "pending" | "active";
   offered_at: string;
+  /** Missing on an older API, where everyone helping does. */
+  sees_address?: boolean;
 }
 
 export interface CaseNoteResponse {
@@ -644,6 +679,28 @@ export interface Under18WarnResponse {
 
 export interface Under18CloseResponse {
   closed: number;
+}
+
+/** The email about the member list, before it's sent. Counts only, no addresses. */
+export interface MembersListEmailSummary {
+  subject: string;
+  body: string;
+  to_send: number;
+  sent: number;
+  /** Tried, but we can't tell if it arrived. Not tried again, so nobody gets it twice. */
+  unsure: number;
+  left_today: number;
+  daily_limit: number;
+  out_of_date: boolean;
+}
+
+/** How one batch went. */
+export interface MembersListEmailResult {
+  sent: number;
+  refused: number;
+  unclear: number;
+  to_send: number;
+  left_today: number;
 }
 
 /** News from the HealAll team. */

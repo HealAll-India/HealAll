@@ -13,6 +13,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.core.config import Settings, get_settings
+from app.core.security import decode_access_token
 
 # Set by the proxies in front of the API, most specific first: Cloudflare's
 # visitor IP, then the client IP from the hosting edge.
@@ -52,6 +53,20 @@ def client_network(request: Request) -> str:
     return ip
 
 
+def member_or_network(request: Request) -> str:
+    """Rate-limit key: the member when signed in, wherever they connect from.
+
+    Phones on one mobile network share an IP, someone copying data can change
+    theirs, and members' reads arrive through the website, whose servers would
+    otherwise count as one visitor. Without a valid token it is the visitor.
+    """
+    token = request.headers.get("authorization", "").removeprefix("Bearer ")
+    try:
+        return f"member:{decode_access_token(token)['sub']}"
+    except (ValueError, KeyError):
+        return client_network(request)
+
+
 def storage_uri(settings: Settings) -> str | None:
     """Where the rate-limit counters live.
 
@@ -68,7 +83,7 @@ def storage_uri(settings: Settings) -> str | None:
 _STORAGE_URI = storage_uri(get_settings())
 
 limiter = Limiter(
-    key_func=client_ip,
+    key_func=member_or_network,
     default_limits=["200/minute"],
     storage_uri=_STORAGE_URI,
     # If Redis is unreachable, keep limiting per instance instead of failing

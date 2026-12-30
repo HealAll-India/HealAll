@@ -3,7 +3,7 @@
  * their consent and refuses any other, so change both together:
  * CONSENT_VERSION in backend/app/services/identity_service.py.
  */
-export const CONSENT_VERSION = "2026-12-27";
+export const CONSENT_VERSION = "2026-12-30";
 
 export interface ConsentPoint {
   title: string;
@@ -17,7 +17,7 @@ export const AADHAAR_CONSENT: readonly ConsentPoint[] = [
   },
   {
     title: "Why",
-    text: "To check that UIDAI issued it, that the name matches your HealAll name, and that you are 18 or over.",
+    text: "To check that UIDAI issued it, that the name matches your HealAll name, and that you are 18 or over. Then you can see the exact address of someone who accepts your help.",
   },
   {
     title: "What we keep",
@@ -25,7 +25,7 @@ export const AADHAAR_CONSENT: readonly ConsentPoint[] = [
   },
   {
     title: "Your choice",
-    text: "Aadhaar is optional. You can use another ID, or skip this and keep using HealAll as you do now. You can remove your check here at any time.",
+    text: "Aadhaar is optional: another ID works just as well. You need a verified ID only to see the exact address of someone you help. Asking for help, or helping without a visit, never needs one. You can remove your check here at any time.",
   },
 ];
 
@@ -36,7 +36,7 @@ export const OTHER_ID_CONSENT: readonly ConsentPoint[] = [
   },
   {
     title: "Why",
-    text: "So a HealAll admin can check that the name matches your HealAll name and that you are 18 or over.",
+    text: "So a HealAll admin can check that the name matches your HealAll name and that you are 18 or over. Then you can see the exact address of someone who accepts your help.",
   },
   {
     title: "What we keep",
@@ -44,6 +44,6 @@ export const OTHER_ID_CONSENT: readonly ConsentPoint[] = [
   },
   {
     title: "Your choice",
-    text: "This is optional. You can skip it and keep using HealAll as you do now. You can take the picture back or remove your check here at any time.",
+    text: "You need a verified ID only to see the exact address of someone you help. Asking for help, or helping without a visit, never needs one. You can take the picture back or remove your check here at any time.",
   },
 ];

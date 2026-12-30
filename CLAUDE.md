@@ -44,7 +44,7 @@ Fixtures live in `backend/tests/conftest.py`.
 
 **ID verification is optional and keeps results, not IDs.** `services/identity_service.py`, `aadhaar_qr.py`, `name_match.py`, routes in `api/v1/identity.py`, tables `identity_checks` and `identity_file_opens` (migration 021). Off unless `ID_VERIFICATION_ENABLED=true`; the Aadhaar option also needs UIDAI's certificates in `app/certs/uidai/` (see its README). Rules:
 - Never accept, store or log an Aadhaar number or a copy of an Aadhaar. The browser reads the signed Secure QR; the API checks UIDAI's signature in memory and keeps only the last 4 digits. The old XML QR holds the full number: refuse it.
-- No feature may require an ID. Withdrawal (`DELETE /v1/identity`) must keep working even when the feature is off.
+- Only one thing needs an ID: a helper accepted while checks are on sees the exact address once verified, with any accepted ID (`case_service.can_see_exact_location`, `case_helpers.needs_id`). Asking for help, offering it and everything else never do. Withdrawal (`DELETE /v1/identity`) must keep working even when the feature is off.
 - Other IDs arrive as a picture with the number covered, are opened by admins only (each opening is a row), and are deleted before a decision is saved.
 - Consent wording lives on the ID page; when it changes, bump `CONSENT_VERSION` in `identity_service.py` and `lib/identity/consent.ts` together.
 

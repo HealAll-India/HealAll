@@ -7,6 +7,7 @@ from app.api.v1 import (
     ai_triage,
     announcements,
     auth,
+    batch,
     cases,
     comments,
     community_verification,
@@ -15,6 +16,7 @@ from app.api.v1 import (
     identity,
     invites,
     issue_reports,
+    members,
     messages,
     moderation,
     posts,
@@ -30,12 +32,14 @@ from app.api.v1 import (
 
 router = APIRouter(prefix="/v1")
 
+router.include_router(batch.router)
 router.include_router(auth.router)
 router.include_router(google_auth.router)
 router.include_router(whatsapp_auth.router)
 router.include_router(whatsapp_webhook.router)
 router.include_router(invites.router)
 router.include_router(users.router)
+router.include_router(members.router)
 router.include_router(posts.router)
 router.include_router(comments.router)
 router.include_router(feed.router)

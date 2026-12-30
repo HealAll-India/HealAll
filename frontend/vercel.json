@@ -6,5 +6,8 @@
       "main": true,
       "preview/**": true
     }
-  }
+  },
+  "regions": [
+    "bom1"
+  ]
 }

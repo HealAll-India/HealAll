@@ -1,8 +1,8 @@
 """Helping on a case: asking to, being accepted by the author, and leaving.
 
 Accept first: an offer starts out PENDING and opens nothing. Only the post's
-author can accept it, because accepting shares their exact address and the
-case's notes. No role stands in for them, not even staff.
+author can accept it, because accepting shares their exact address (once the
+helper's ID is verified, while ID checks are on) and the case's notes. No role stands in for them, not even staff.
 """
 
 from dataclasses import dataclass
@@ -23,8 +23,14 @@ from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import user_service
-from app.services.case_service import VERIFIER_ROLES, get_case_and_post, has_any_role, is_on_case
+from app.services import identity_service, user_service
+from app.services.case_service import (
+    VERIFIER_ROLES,
+    can_see_exact_location,
+    get_case_and_post,
+    has_any_role,
+    is_on_case,
+)
 
 # After a no, how long until the same person can ask again. Same as for messages.
 DECLINE_COOLDOWN_DAYS = 7
@@ -156,8 +162,8 @@ async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User
     return helper
 
 
-async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> list[tuple[CaseHelper, User]]:
-    """Who wants to help and who is helping, for the post's author. Oldest first."""
+async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> list[tuple[CaseHelper, User, bool]]:
+    """Who wants to help and who is helping, for the post's author, and whether each sees the exact address. Oldest first."""
     case, post = await get_case_and_post(db, case_id)
     if post.author_id != current_user.id:
         raise ForbiddenException("Only the person who asked for help can see this")
@@ -177,7 +183,7 @@ async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> l
         )
         .order_by(CaseHelper.offered_at, CaseHelper.id)
     )
-    return [(helper, user) for helper, user in rows.all()]
+    return [(helper, user, await can_see_exact_location(db, post, user)) for helper, user in rows.all()]
 
 
 def _say_no(case: Case, post: Post, helper: CaseHelper, actor: User) -> None:
@@ -213,6 +219,7 @@ async def answer_offer(
         if member is None or member.deleted_at is not None or not member.is_active:
             raise InvalidStateException("This member can't join right now")
         helper.status = CaseHelperStatus.ACTIVE.value
+        helper.needs_id = identity_service.is_enabled()
         # The list of cases shows the latest activity first.
         case.updated_at = datetime.now(UTC)
     else:

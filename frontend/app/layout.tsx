@@ -3,6 +3,7 @@ import { Fraunces, Noto_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
+import { FreshVersion } from "@/components/pwa/fresh-version";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
 import { CountVisit } from "@/components/visitors/count-visit";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </GoogleAuthProvider>
         <SpeedInsights />
         <PwaSetup />
+        <FreshVersion />
         <CountVisit />
       </body>
     </html>

@@ -1,6 +1,8 @@
 import { apiGet, apiPost } from "@/lib/api/client";
 import type {
   AdminStatsResponse,
+  MembersListEmailResult,
+  MembersListEmailSummary,
   Under18CloseResponse,
   Under18SummaryResponse,
   Under18WarnResponse,
@@ -25,4 +27,13 @@ export function warnUnder18(token: string) {
 
 export function closeUnder18(token: string) {
   return apiPost<Under18CloseResponse>("/v1/admin/under-18/close", { token });
+}
+
+export function getMembersListEmail(token: string) {
+  return apiGet<MembersListEmailSummary>("/v1/admin/members-list-email", { token });
+}
+
+/** Sends the next batch. Call again while members are left; nobody gets it twice. */
+export function sendMembersListEmail(token: string) {
+  return apiPost<MembersListEmailResult>("/v1/admin/members-list-email", { token });
 }

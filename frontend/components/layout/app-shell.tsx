@@ -9,6 +9,7 @@ import { Plus } from "lucide-react";
 import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
 import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
+import { forgetMembers } from "@/lib/api/members";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -19,6 +20,7 @@ import { useWhatsAppStore } from "@/lib/stores/whatsapp-store";
 import { AccountMenu } from "./account-menu";
 import { AnnouncementNotice } from "./announcement-notice";
 import { AnnouncementsButton } from "./announcements-button";
+import { IdNotice } from "./id-notice";
 import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isNewsNoticeHidden, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
 import { useAnnouncementCount } from "./use-announcement-count";
@@ -66,6 +68,7 @@ export function AppShell({ children }: Props) {
       try { await logout(accessToken); } catch { /* ignore */ }
     }
     clearSession();
+    forgetMembers();
     // A number confirmed for this member must not be offered to the next one.
     useWhatsAppStore.setState({ message: null, proven: null });
     router.push("/login");
@@ -132,6 +135,15 @@ export function AppShell({ children }: Props) {
           key={isAuthed ? user?.id : "visitor"}
           token={isAuthed ? accessToken : null}
           unread={newsCount}
+          hidden={isNewsNoticeHidden(pathname)}
+        />
+      ) : null}
+      {isAuthed && user ? (
+        <IdNotice
+          key={`id-${user.id}`}
+          unread={newsCount}
+          verificationLevel={user.verification_level ?? 0}
+          pathname={pathname}
           hidden={isNewsNoticeHidden(pathname)}
         />
       ) : null}

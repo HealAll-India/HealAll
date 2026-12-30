@@ -46,18 +46,28 @@ function getMediaOrigins(raw: string | undefined): string[] {
   });
 }
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  // Built into every page, so one left open can tell it is older than the
+  // live site (see lib/fresh-version.ts). Public already: the repo is open.
+  env: { HEALALL_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
 
   // Google sign-in only works on healallindia.com (see lib/www-redirect.ts).
   async redirects() {
     return wwwRedirects();
   },
 
-  // Android app links file for the Play Store build, generated from env
-  // (see lib/android/asset-links.ts).
   async rewrites() {
-    return [{ source: "/.well-known/assetlinks.json", destination: "/android-assetlinks" }];
+    return [
+      // Android app links file for the Play Store build, generated from env
+      // (see lib/android/asset-links.ts).
+      { source: "/.well-known/assetlinks.json", destination: "/android-assetlinks" },
+      // Members' reads, passed on to the API (see baseFor in lib/api/client.ts).
+      { source: "/api/v1/:path*", destination: `${API_BASE_URL}/v1/:path*` },
+    ];
   },
 
   async headers() {
@@ -136,6 +146,11 @@ const nextConfig: NextConfig = {
             ].join(' '),
           },
         ],
+      },
+      {
+        // Members' data: Vercel must not keep a copy, whatever the API says.
+        source: "/api/v1/:path*",
+        headers: [{ key: "x-vercel-enable-rewrite-caching", value: "0" }],
       },
     ];
   },

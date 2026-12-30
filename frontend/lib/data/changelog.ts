@@ -22,6 +22,62 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.1",
+    date: "2026-12-30",
+    title: "Faster pages",
+    items: [
+      { tag: "fix", text: "Requests, announcements, messages and your own posts open faster. HealAll's server asks its database fewer questions, and signed-in pages take a shorter route from India." }
+    ]
+  },
+  {
+    version: "v0.21.0",
+    date: "2026-12-30",
+    title: "Safer home visits",
+    items: [
+      { tag: "feature", text: "Once ID checks open, a helper you accept sees your exact address only after their ID is verified. Until then they see the area and can help without a visit. Helpers already on a case keep what they see." },
+      { tag: "feature", text: "Requests and offers to help will show whether the person's ID was checked. Asking for help never needs an ID, and Aadhaar is never the only choice." },
+      { tag: "feature", text: "Members who haven't verified an ID will see a short notice about it, which stays away for 14 days once closed." }
+    ]
+  },
+  {
+    version: "v0.20.1",
+    date: "2026-12-30",
+    title: "The newest version, without closing the app",
+    items: [
+      { tag: "fix", text: "When you come back to HealAll after an update, in the Android app or a browser tab left open, the page now loads the new version by itself. It waits if you're writing something, have a form open or are sending something." }
+    ]
+  },
+  {
+    version: "v0.20.0",
+    date: "2026-12-29",
+    title: "Choose whether you're in the members list",
+    items: [
+      { tag: "feature", text: "A members list opens on January 6, 2027. Signed-in members will see each other's name, photo, city and skills, never a phone number, an email or who asked for help." },
+      { tag: "feature", text: "You can hide yourself from it now: open your profile, go to Privacy and turn off \"Show me in the members list\"." },
+      { tag: "feature", text: "You can pick a tag for yourself, such as Student or Here to help, under Edit profile. It's your own word, not something HealAll checks." },
+      { tag: "fix", text: "The Verified badge now says what we check: the email address, not the phone number." }
+    ]
+  },
+  {
+    version: "v0.19.0",
+    date: "2026-12-29",
+    title: "Share an announcement",
+    items: [
+      { tag: "feature", text: "Every announcement has a Share button, with or without an account. Send it on WhatsApp, or get a ready-made picture for your Instagram or WhatsApp story. You choose where it goes and post it yourself." },
+      { tag: "feature", text: "Each announcement has its own link, with a preview when you send it to someone." },
+      { tag: "feature", text: "Admins see the ways to share as soon as they post an announcement." }
+    ]
+  },
+  {
+    version: "v0.18.4",
+    date: "2026-12-29",
+    title: "Announcements can reach your phone",
+    items: [
+      { tag: "feature", text: "Turn on notifications in your profile to get an alert on your phone or computer when the HealAll team posts an announcement, someone messages you, or someone offers to help." },
+      { tag: "fix", text: "Alerts are now sent as urgent, so an idle phone shows them sooner and is less likely to miss one." }
+    ]
+  },
+  {
     version: "v0.18.3",
     date: "2026-12-29",
     title: "Clearer words on Verify and Report issue",

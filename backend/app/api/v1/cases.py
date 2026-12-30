@@ -36,7 +36,7 @@ from app.schemas.case import (
     ReopenCaseRequest,
     UpdateCaseRequest,
 )
-from app.services import case_helper_service, case_service, push_service
+from app.services import case_helper_service, case_service, identity_service, push_service
 from app.services.case_helper_service import ViewerOnCase
 
 router = APIRouter(prefix="/cases", tags=["cases"])
@@ -93,13 +93,16 @@ def _to_case_response(
 async def _case_response(db: AsyncSession, case: Case, post: Post, helper_count: int, viewer: User) -> CaseResponse:
     """The reply for a single case, with what it takes to look up."""
     owners = await _load_user_map(db, [case.owner_id] if case.owner_id else [])
-    return _to_case_response(
+    response = _to_case_response(
         case=case,
         post=post,
         helper_count=helper_count,
         owner=owners.get(case.owner_id) if case.owner_id else None,
         viewer=(await case_helper_service.viewer_on_cases(db, [(case, post)], viewer))[case.id],
     )
+    if response.viewer_is_helper:
+        response.viewer_needs_id = not await case_service.can_see_exact_location(db, post, viewer)
+    return response
 
 
 @router.get("", response_model=CaseListResponse)
@@ -212,11 +215,17 @@ async def list_helpers(
     rows = await case_helper_service.list_helpers(db=db, case_id=case_id, current_user=current_user)
     return [
         CaseHelperDetail(
-            member=CaseMember(id=user.id, name=user.name, verification_level=user.verification_level),
+            member=CaseMember(
+                id=user.id,
+                name=user.name,
+                verification_level=user.verification_level,
+                id_verified=identity_service.shown_id_verified(user),
+            ),
             status=helper.status,
             offered_at=helper.offered_at,
+            sees_address=sees_address,
         )
-        for helper, user in rows
+        for helper, user, sees_address in rows
     ]
 
 
@@ -263,7 +272,7 @@ async def accept_helper(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CaseHelperResponse:
-    """Accept an offer to help, which shares the exact address (the post's author only)."""
+    """Accept an offer to help, which shares the exact address, once their ID is verified while ID checks are on (the post's author only)."""
     helper = await case_helper_service.answer_offer(
         db=db, case_id=case_id, helper_user_id=user_id, current_user=current_user, accept=True
     )

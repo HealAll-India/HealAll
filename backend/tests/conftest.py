@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.core import cache
 from app.core.limiter import limiter
 from app.db.session import get_db
 from app.main import app
@@ -48,6 +49,15 @@ async def ensure_test_database_exists(database_url: str) -> None:
 def reset_rate_limits():
     """Each test starts with empty rate-limit buckets (all test requests share one IP)."""
     limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def forget_public_answers():
+    """Each test starts without the last one's public answers, kept in memory while Redis can't be used.
+
+    The app's Redis client belongs to the first test's event loop, so later tests often can't use it.
+    """
+    cache._local.clear()
 
 
 @pytest.fixture(scope="function")

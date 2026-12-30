@@ -9,7 +9,7 @@ export default function TermsPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 29, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 30, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Terms of Service</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           By creating an account or using HealAll, you agree to these terms.
@@ -86,6 +86,13 @@ export default function TermsPage() {
         <p>
           HealAll facilitates connections between users. We do not vet, verify (beyond identity
           verification), guarantee, or endorse any user or the quality of any help offered or received.
+        </p>
+        <p>
+          Asking for help never needs an ID. While ID checks are open, a helper needs a verified ID to see the exact
+          address of the person they help. Any ID we accept will do, and Aadhaar is never required. An &ldquo;ID
+          verified&rdquo; badge means that a government ID was checked and its
+          name matched the account. It is not a background check or a promise about how someone will behave. Use only
+          your own ID. Using someone else&rsquo;s, or an altered one, leads to removal from HealAll.
         </p>
         <ul>
           <li>All interactions are between users directly. HealAll is not a party to any agreement between users.</li>

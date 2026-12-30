@@ -17,6 +17,7 @@ import { BotCheck } from "@/components/auth/bot-check";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import { WhatsAppButton } from "@/components/auth/whatsapp-button";
 import { WhatsAppProvenNote } from "@/components/auth/whatsapp-proven-note";
+import { MembersListNote } from "@/components/auth/members-list-note";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { googleErrorText, useGoogleNonce } from "@/lib/hooks/use-google-nonce";
 import { useProvenWhatsApp } from "@/lib/hooks/use-proven-whatsapp";
@@ -274,6 +275,7 @@ export default function SignupPage() {
                 </label>
               </fieldset>
 
+              <MembersListNote />
               <TermsConsent />
 
               {needsBotCheck && siteKey ? (

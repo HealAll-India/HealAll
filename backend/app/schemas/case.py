@@ -55,6 +55,8 @@ class CaseResponse(BaseModel):
     viewer_is_helper: bool
     # Whether they offered to help and are waiting for the author's answer.
     viewer_has_offered: bool = False
+    # In a single case only: they are helping, but the exact address waits until their ID is verified.
+    viewer_needs_id: bool = False
     # After a no: when they can ask again.
     ask_again_at: datetime | None = None
     # For the author only (0 for everyone else): how many people are waiting for theirs.
@@ -104,6 +106,8 @@ class CaseMember(BaseModel):
     id: UUID
     name: str
     verification_level: int
+    # Whether their ID was checked. None while ID checks are off.
+    id_verified: bool | None = None
 
 
 class CaseHelperDetail(BaseModel):
@@ -112,6 +116,8 @@ class CaseHelperDetail(BaseModel):
     member: CaseMember
     status: Literal["pending", "active"]
     offered_at: datetime
+    # Whether they see the exact address right now.
+    sees_address: bool
 
 
 class AddCaseNoteRequest(BaseModel):
