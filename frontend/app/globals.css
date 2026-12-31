@@ -137,7 +137,7 @@ main.home { max-width: none; padding: 0; } /* its sections set their own */
   font-size: 13px; line-height: 1.5;
 }
 .land__members p { margin: 4px 0 8px; color: var(--text-muted); }
-.land__members a { font-weight: 700; }
+.land__members a { font-weight: 700; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 
 /* How-it-works cards */
 .land__how {
