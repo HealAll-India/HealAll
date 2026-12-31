@@ -70,6 +70,11 @@ export interface LatestAnnouncement {
   created_at: string;
 }
 
+/** The first page of announcements, as visitors see it. Null when the API can't say. */
+export function getAnnouncements(): Promise<AnnouncementList | null> {
+  return publicGet<AnnouncementList>("/v1/announcements", 60);
+}
+
 /** The newest announcement, whatever is pinned above it. Null when there is none, or the API can't say. */
 export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null> {
   const list = await publicGet<AnnouncementList>("/v1/announcements", 300);

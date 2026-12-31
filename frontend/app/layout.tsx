@@ -13,7 +13,9 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 // unicode-range per subset, so the Devanagari file only downloads when
 // Hindi text is actually on the page.
 const notoSans = Noto_Sans({
-  subsets: ["latin", "latin-ext", "devanagari"],
+  // Loaded with every page. The other subsets, Devanagari included, stay in the
+  // stylesheet and download when a page has their letters.
+  subsets: ["latin"],
   weight: "variable",
   display: "swap",
   variable: "--font-noto-sans-face",
@@ -49,9 +51,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "HealAll: Helping in Any Way Possible",
     description: "India's invite-only mutual-aid community.",
-    url: "https://healallindia.com",
     siteName: "HealAll",
-    images: [{ url: "https://healallindia.com/favicon-512.png", width: 512, height: 512 }],
     locale: "en_IN",
     type: "website",
   },

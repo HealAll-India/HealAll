@@ -55,6 +55,7 @@
 }
 
 /* ── Landing page ── */
+main.home { max-width: none; padding: 0; } /* its sections set their own */
 .land {
   position: relative;
   padding: 72px 28px 64px;
