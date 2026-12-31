@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { Plus } from "lucide-react";
 
 import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
@@ -37,6 +37,9 @@ interface Props {
 export function AppShell({ children, latestNews = null }: Props) {
   const hydrated = useHydrated();
   const pathname = usePathname();
+  // Which page this is, from the routes and not the address: when the live site
+  // rebuilds the home page, usePathname() isn't "/" on the server.
+  const isHome = useSelectedLayoutSegments()?.length === 0;
   const router = useRouter();
   const { accessToken, user, clearSession } = useAuthStore();
 
@@ -48,7 +51,7 @@ export function AppShell({ children, latestNews = null }: Props) {
   // The home page is for visitors (members go on to the feed), so its HTML has
   // the notice already: arriving later, it would push the page down. Elsewhere
   // a member could be reading, and it waits until that's known.
-  const firstNews = ANNOUNCEMENTS_LIVE && ANNOUNCEMENTS_PUBLIC && pathname === "/" ? latestNews : null;
+  const firstNews = ANNOUNCEMENTS_LIVE && ANNOUNCEMENTS_PUBLIC && isHome ? latestNews : null;
   const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: requestCount };
   const showTabBar = isAuthed && !isTabBarHidden(pathname);
 

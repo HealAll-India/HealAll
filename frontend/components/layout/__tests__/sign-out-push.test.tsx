@@ -5,7 +5,11 @@ import { useAuthStore } from "@/lib/stores/auth-store";
 import type { UserInfo } from "@/lib/types/api";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => "/feed", useRouter: () => ({ push, replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/feed",
+  useSelectedLayoutSegments: () => ["feed"],
+  useRouter: () => ({ push, replace: vi.fn() }),
+}));
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
