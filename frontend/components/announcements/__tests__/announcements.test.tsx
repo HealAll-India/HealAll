@@ -259,6 +259,7 @@ describe("the switches", () => {
     const data = await vi.importActual<object>("@/lib/data/announcements");
     vi.doMock("@/lib/data/announcements", () => ({ ...data, ANNOUNCEMENTS_LIVE: live, ANNOUNCEMENTS_PUBLIC: isPublic }));
     vi.doMock("next/navigation", () => ({
+      useSelectedLayoutSegments: () => ["feed"],
       usePathname: () => "/feed",
       useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
       notFound: () => { throw new Error("404"); },

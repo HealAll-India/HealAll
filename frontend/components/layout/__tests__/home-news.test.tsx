@@ -6,8 +6,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { UserInfo } from "@/lib/types/api";
 
-const nav = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ pathname: "/", segments: [] as string[] }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => nav.pathname,
+  useSelectedLayoutSegments: () => nav.segments,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock("next/image", () => ({ default: () => null }));
 
 import { AppShell } from "../app-shell";
@@ -20,7 +24,11 @@ let root: Root | undefined;
 /** Loads the page as a browser does: the server's HTML first, then React takes over. */
 async function open(respond: (url: string) => unknown) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(respond(String(url)))));
+  const address = nav.pathname;
+  // What the live site gives the server when it rebuilds the home page.
+  if (address === "/") nav.pathname = "/index";
   const html = renderToString(page);
+  nav.pathname = address;
   const box = document.body.appendChild(document.createElement("div"));
   box.innerHTML = html;
   const mismatches = vi.fn();
@@ -31,6 +39,7 @@ async function open(respond: (url: string) => unknown) {
 
 beforeEach(() => {
   nav.pathname = "/";
+  nav.segments = [];
   useAuthStore.getState().clearSession();
 });
 afterEach(async () => {
@@ -46,6 +55,7 @@ it("has the notice in the home page's HTML, and keeps it", async () => {
 
 it("leaves it out of other pages' HTML, where a member may be reading", async () => {
   nav.pathname = "/community";
+  nav.segments = ["community"];
   expect(await open(() => NEWS)).not.toContain(NEWS.title);
   expect(notice()).toHaveTextContent(NEWS.title);
 });
