@@ -4,12 +4,9 @@ import { useEffect, useState } from "react";
 
 import { listAnnouncements, markAnnouncementsSeen } from "@/lib/api/announcements";
 import type { LatestAnnouncement } from "@/lib/api/public";
-import { newestAnnouncement } from "@/lib/data/announcements";
+import { isRecentNews, newestAnnouncement } from "@/lib/data/announcements";
 
 import { ANNOUNCEMENTS_SEEN } from "./use-announcement-count";
-
-/** Visitors have no record of what they've seen, so older news isn't shown to them as new. */
-const VISITOR_DAYS = 14;
 
 /**
  * The announcement to put in the notice: the newest one this person hasn't seen.
@@ -17,10 +14,11 @@ const VISITOR_DAYS = 14;
  * Members: the API remembers what they have seen, on every device, and
  * `unread` (the top bar's count) says when there is something to fetch.
  * Visitors: nothing is stored about them, so a dismissed notice stays away
- * until the site is loaded again.
+ * until the site is loaded again. `first` is what the server put in the page
+ * for them, shown until the browser has asked.
  */
-export function useAnnouncementNotice(token: string | null, unread: number | null) {
-  const [news, setNews] = useState<LatestAnnouncement | null>(null);
+export function useAnnouncementNotice(token: string | null, unread: number | null, first: LatestAnnouncement | null) {
+  const [news, setNews] = useState(first);
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
@@ -43,7 +41,7 @@ export function useAnnouncementNotice(token: string | null, unread: number | nul
         // news loads once, and may arrive after they opened the page about it.
         if (token) setClosed(false);
       })
-      // No notice then: the megaphone still leads to the news.
+      // Nothing new to show then: the megaphone still leads to the news.
       .catch(() => undefined);
     return () => {
       active = false;
@@ -67,8 +65,7 @@ export function useAnnouncementNotice(token: string | null, unread: number | nul
 
 async function latestForVisitors(): Promise<LatestAnnouncement | null> {
   const response = await fetch("/latest-announcement");
-  if (!response.ok) return null;
+  if (!response.ok) throw new Error("no answer");
   const latest = (await response.json()) as LatestAnnouncement | null;
-  const recent = latest && Date.now() - Date.parse(latest.created_at) < VISITOR_DAYS * 24 * 60 * 60 * 1000;
-  return recent ? latest : null;
+  return latest && isRecentNews(latest) ? latest : null;
 }
