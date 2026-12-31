@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 
 import { CONTRIBUTORS, getContributorInitials } from "@/lib/data/contributors";
+import { publicPage } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = publicPage({
   title: "Contributors · HealAll",
-  description: "The people building HealAll, India's invite-only mutual-aid community."
-};
+  description: "The people building HealAll, India's invite-only mutual-aid community.",
+  path: "/contributors",
+});
 
 export default function ContributorsPage() {
   return (

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ANNOUNCEMENTS_SEEN } from "@/components/layout/use-announcement-count";
@@ -66,6 +67,22 @@ describe("reading announcements", () => {
     expect(api.listAnnouncements).toHaveBeenCalledWith(null);
     expect(api.markAnnouncementsSeen).not.toHaveBeenCalled();
     expect(otherButtons()).toEqual([]);
+  });
+
+  it("comes from the server with the news in it, for search engines and slow phones", () => {
+    const html = renderToString(<AnnouncementsPage first={list([news("a")])} />);
+    expect(html).toContain("Body a");
+    expect(api.listAnnouncements).not.toHaveBeenCalled();
+  });
+
+  it("then shows what the API says, asked once and as the member", async () => {
+    signIn(["admin"]);
+    api.listAnnouncements.mockResolvedValue(list([news("b", { is_new: true })]));
+    await act(async () => void render(<AnnouncementsPage first={list([news("a")])} />));
+    expect(api.listAnnouncements.mock.calls).toEqual([["t"]]);
+    expect(screen.queryByText("Title a")).toBeNull();
+    expect(screen.getByText("Title b")).toBeInTheDocument();
+    expect(button(/New announcement/)).toBeInTheDocument();
   });
 
   it("asks visitors to sign in when it's for members only", async () => {
@@ -264,14 +281,14 @@ describe("the switches", () => {
     expect(link()).toBeNull();
     expect(notice()).toBeNull();
     expect(api.countUnreadAnnouncements).not.toHaveBeenCalled();
-    expect(page).toThrow("404");
+    await expect(page()).rejects.toThrow("404");
   });
 
   it("on: members get the button with their count, and the notice", async () => {
     const page = await shell(true, false, true);
     expect(link()).toHaveAccessibleName("Announcements, 12 new");
     expect(notice()).toHaveTextContent("Title a");
-    expect(page).not.toThrow();
+    await expect(page()).resolves.toBeDefined();
   });
 
   it("on for members only: visitors get no button and no notice", async () => {
@@ -282,9 +299,14 @@ describe("the switches", () => {
 
   it.each([[true, true], [true, false], [false, true]])("sitemap with live %s and public %s", async (live, isPublic) => {
     await shell(live, isPublic, false);
-    vi.doMock("@/lib/api/public", () => ({ getPublicFeed: vi.fn().mockRejectedValue(new Error("x")) }));
-    const urls = (await (await import("@/app/sitemap")).default()).map((entry) => entry.url);
-    expect(urls.includes("https://healallindia.com/announcements")).toBe(live && isPublic);
+    vi.doMock("@/lib/api/public", () => ({
+      getAnnouncements: vi.fn().mockResolvedValue(list([news("a", { edited_at: "2026-12-28T10:00:00Z" })])),
+      getPublicFeed: vi.fn().mockRejectedValue(new Error("x")),
+    }));
+    const entries = await (await import("@/app/sitemap")).default();
+    expect(entries.some(({ url }) => url === "https://healallindia.com/announcements")).toBe(live && isPublic);
+    const item = entries.find(({ url }) => url === "https://healallindia.com/announcements/a");
+    expect(item?.lastModified).toEqual(live && isPublic ? new Date("2026-12-28T10:00:00Z") : undefined);
   });
 
   it("on for everyone: visitors get the button without a count", async () => {

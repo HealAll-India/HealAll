@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Terms of Service · HealAll",
   description: "Terms governing your use of the HealAll mutual-aid platform.",
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

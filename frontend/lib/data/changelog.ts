@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.2",
+    date: "2026-12-31",
+    title: "Lighter pages, better link previews",
+    items: [
+      { tag: "fix", text: "Announcements show as soon as the page opens, and nothing jumps while they load." },
+      { tag: "fix", text: "Every page downloads about 270 KB less on a first visit. The Hindi letters now load only when a page has Hindi on it." },
+      { tag: "fix", text: "A shared link to a HealAll page shows that page's own title and a proper picture, not the home page's." }
+    ]
+  },
+  {
     version: "v0.21.1",
     date: "2026-12-30",
     title: "Faster pages",
