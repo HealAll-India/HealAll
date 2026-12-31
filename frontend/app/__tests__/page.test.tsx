@@ -41,7 +41,6 @@ vi.mock("@/components/auth/auth-redirect", () => ({
 // server components synchronously, so stub them — this suite covers the
 // static landing markup (guidelines, contribute), not the live data widgets.
 vi.mock("@/components/landing/live-stats", () => ({ LiveStats: () => null }));
-vi.mock("@/components/landing/live-feed-preview", () => ({ LiveFeedPreview: () => null }));
 vi.mock("@/components/landing/live-impact-strip", () => ({
   LiveFeedHeadCount: () => null,
   LiveImpactStrip: () => null,

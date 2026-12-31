@@ -132,21 +132,12 @@ main.home { max-width: none; padding: 0; } /* its sections set their own */
 .land__feed-title { font-size: 13px; font-weight: 800; }
 .land__feed-sub   { font-size: 11px; color: var(--text-subtle); margin-left: auto; }
 
-.miniposts { display: flex; flex-direction: column; gap: 10px; }
-.minipost {
-  display: grid; grid-template-columns: 32px 1fr auto; gap: 10px;
-  padding: 12px; border-radius: 14px;
-  background: #fff; box-shadow: 0 0 0 1px var(--border); align-items: center;
-  transition: box-shadow 0.4s var(--ease-out);
+.land__members {
+  padding: 16px; border-radius: 14px; box-shadow: 0 0 0 1px var(--border);
+  font-size: 13px; line-height: 1.5;
 }
-.minipost__who   { font-size: 11px; font-weight: 700; }
-.minipost__title { font-size: 12.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
-.minipost__meta  { font-size: 10.5px; color: var(--text-subtle); margin-top: 2px; }
-.minipost__cta {
-  font-size: 10px; font-weight: 800; color: #fff;
-  padding: 5px 10px; border-radius: 9999px;
-  background: var(--gradient-brand); white-space: nowrap;
-}
+.land__members p { margin: 4px 0 8px; color: var(--text-muted); }
+.land__members a { font-weight: 700; }
 
 /* How-it-works cards */
 .land__how {
@@ -553,25 +544,3 @@ main.home { max-width: none; padding: 0; } /* its sections set their own */
   .contrib-card__avatar { width: 64px; height: 64px; font-size: 22px; }
 }
 
-/* Landing live-feed extras (links + empty + avatar gradient). */
-.minipost--link {
-  text-decoration: none;
-  color: inherit;
-  cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-.minipost--link:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.08);
-}
-.minipost--empty {
-  /* .minipost is a 3-col grid (32px 1fr auto). Override here so the empty
-     state can actually center its single text node. */
-  grid-template-columns: 1fr;
-  justify-items: center;
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-subtle);
-  padding: 16px;
-}
-.minipost__av { background: linear-gradient(135deg, #16a34a, #2563eb); color: #fff; }

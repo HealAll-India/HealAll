@@ -302,10 +302,10 @@ describe("the switches", () => {
     await shell(live, isPublic, false);
     vi.doMock("@/lib/api/public", () => ({
       getAnnouncements: vi.fn().mockResolvedValue(list([news("a", { edited_at: "2026-12-28T10:00:00Z" })])),
-      getPublicFeed: vi.fn().mockRejectedValue(new Error("x")),
     }));
     const entries = await (await import("@/app/sitemap")).default();
     expect(entries.some(({ url }) => url === "https://healallindia.com/announcements")).toBe(live && isPublic);
+    expect(entries.some(({ url }) => url.includes("/posts/"))).toBe(false);
     const item = entries.find(({ url }) => url === "https://healallindia.com/announcements/a");
     expect(item?.lastModified).toEqual(live && isPublic ? new Date("2026-12-28T10:00:00Z") : undefined);
   });
