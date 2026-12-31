@@ -1,7 +1,7 @@
 "use client";
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { Undo2 } from "lucide-react";
+import { RotateCw, Undo2 } from "lucide-react";
 
 import { type Box, drawCovered } from "@/lib/identity/cover";
 
@@ -9,6 +9,8 @@ interface Props {
   picture: HTMLCanvasElement;
   boxes: readonly Box[];
   onChange: (boxes: Box[]) => void;
+  /** Turn the picture, and its boxes, a quarter to the right. */
+  onTurn: () => void;
 }
 
 interface Point {
@@ -23,7 +25,7 @@ const TAP = 0.02;
  * Draw black boxes on the ID: drag across the number, or tap two opposite
  * corners for anyone who can't drag.
  */
-export function CoverEditor({ picture, boxes, onChange }: Props) {
+export function CoverEditor({ picture, boxes, onChange, onTurn }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const startRef = useRef<Point | null>(null);
   const [corner, setCorner] = useState<Point | null>(null);
@@ -91,6 +93,17 @@ export function CoverEditor({ picture, boxes, onChange }: Props) {
         <p className="idv-hint" role="status">
           {corner ? "Now tap the opposite corner." : "Drag across the number, or tap two opposite corners of it."}
         </p>
+        <button
+          type="button"
+          className="ghost btn-sm"
+          onClick={() => {
+            setCorner(null);
+            onTurn();
+          }}
+        >
+          <RotateCw size={16} aria-hidden="true" />
+          Turn
+        </button>
         <button
           type="button"
           className="ghost btn-sm"
