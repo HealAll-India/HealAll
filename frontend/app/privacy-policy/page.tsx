@@ -1,11 +1,13 @@
 import Link from "next/link";
 
 import { MEMBERS_LIST_OPENS } from "@/lib/data/members";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Privacy Policy · HealAll",
   description: "How HealAll collects, uses, and protects your personal information.",
-};
+  path: "/privacy-policy",
+});
 
 export default function PrivacyPolicyPage() {
   return (

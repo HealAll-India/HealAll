@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Megaphone, X } from "lucide-react";
 
+import type { LatestAnnouncement } from "@/lib/api/public";
+
 import { useAnnouncementNotice } from "./use-announcement-notice";
 
 interface Props {
@@ -11,14 +13,16 @@ interface Props {
   /** The member's unread count, also shown on the megaphone. */
   unread: number | null;
   hidden: boolean;
+  /** What the server put in the page for visitors. */
+  first?: LatestAnnouncement | null;
 }
 
 /**
  * One line under the top bar about the newest unseen announcement. It is part
  * of the page, so it covers nothing and scrolls away with it.
  */
-export function AnnouncementNotice({ token, unread, hidden }: Props) {
-  const { news, dismiss } = useAnnouncementNotice(token, unread);
+export function AnnouncementNotice({ token, unread, hidden, first = null }: Props) {
+  const { news, dismiss } = useAnnouncementNotice(token, unread, first);
   if (!news || hidden) return null;
   const more = (unread ?? 1) - 1;
 

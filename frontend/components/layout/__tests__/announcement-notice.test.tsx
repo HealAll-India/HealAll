@@ -137,6 +137,17 @@ describe("visitors", () => {
     expect(notice()).toBeNull();
   });
 
+  it("starts with what the server sent, and keeps it when asking again fails", async () => {
+    const first = { id: "a", title: "From the server", created_at: "2026-12-28T09:00:00Z" };
+    visitorNews(null, false);
+    const view = await show({ first });
+    expect(notice()).toHaveTextContent("From the server");
+    view.unmount();
+    visitorNews({ id: "b", title: "Newer", created_at: "2026-12-29T09:00:00Z" });
+    await show({ first });
+    expect(notice()).toHaveTextContent("Newer");
+  });
+
   it("stays away after opening the page, even if the news arrives later", async () => {
     let arrive!: (value: unknown) => void;
     fetchLatest.mockReturnValue(new Promise((resolve) => (arrive = resolve)));

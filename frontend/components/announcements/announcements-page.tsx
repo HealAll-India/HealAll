@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api/client";
 import { ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import type { Announcement } from "@/lib/types/api";
+import type { Announcement, AnnouncementList } from "@/lib/types/api";
 
 import { AnnouncementCard } from "./announcement-card";
 import { AnnouncementForm } from "./announcement-form";
@@ -22,17 +22,24 @@ import { useAnnouncements } from "./use-announcements";
 /** Who may post, edit and delete. The API checks the same roles and is the real guard. */
 const ADMIN_ROLES = ["admin", "head_admin"];
 
-export function AnnouncementsPage() {
-  const hydrated = useHydrated();
-  const token = useAuthStore((s) => s.accessToken);
-  if (!hydrated) return null;
-  if (!token && !ANNOUNCEMENTS_PUBLIC) return <AuthRequired />;
-  return <Announcements token={token} />;
+interface Props {
+  /** What the server put in the page for everyone, shown until the browser has asked the API itself. */
+  first?: AnnouncementList | null;
 }
 
-function Announcements({ token }: { token: string | null }) {
-  const isAdmin = useAuthStore((s) => s.user?.roles?.some((role) => ADMIN_ROLES.includes(role)) ?? false);
-  const { items, hasMore, error, loadingMore, reload, loadMore } = useAnnouncements(token);
+export function AnnouncementsPage({ first = null }: Props) {
+  const hydrated = useHydrated();
+  const token = useAuthStore((s) => s.accessToken);
+  if (!ANNOUNCEMENTS_PUBLIC && !hydrated) return null;
+  if (!ANNOUNCEMENTS_PUBLIC && !token) return <AuthRequired />;
+  return <Announcements first={first} token={token} ready={hydrated} />;
+}
+
+/** `ready`: the browser has taken over, so who is signed in is known. */
+function Announcements({ first, token, ready }: { first: AnnouncementList | null; token: string | null; ready: boolean }) {
+  const hasAdminRole = useAuthStore((s) => s.user?.roles?.some((role) => ADMIN_ROLES.includes(role)) ?? false);
+  const isAdmin = ready && hasAdminRole;
+  const { items, hasMore, error, loadingMore, reload, loadMore } = useAnnouncements(token, first, ready);
   // The id being edited, "new", or null when no form is open.
   const [form, setForm] = useState<string | null>(null);
   // The one this admin has just posted, whose ways to share are open.

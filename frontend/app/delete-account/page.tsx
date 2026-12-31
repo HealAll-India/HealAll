@@ -1,11 +1,13 @@
 import Link from "next/link";
 
 import { LegalSection } from "@/components/legal/legal-section";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Delete your account · HealAll",
   description: "How to delete your HealAll account and data, in the app or by email.",
-};
+  path: "/delete-account",
+});
 
 /**
  * Public page for account deletion requests. Google Play requires one that

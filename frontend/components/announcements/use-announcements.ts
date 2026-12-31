@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ANNOUNCEMENTS_SEEN } from "@/components/layout/use-announcement-count";
 import { listAnnouncements, markAnnouncementsSeen } from "@/lib/api/announcements";
 import { ApiError } from "@/lib/api/client";
-import type { Announcement } from "@/lib/types/api";
+import type { Announcement, AnnouncementList } from "@/lib/types/api";
 
 interface State {
   items: Announcement[] | null;
@@ -18,10 +18,13 @@ const LOADING: State = { items: null, hasMore: false, error: null };
 /**
  * The announcements list, one page at a time. Loading it marks everything as
  * seen, but what was new when the page opened keeps its label until the
- * member leaves.
+ * member leaves. `first` is shown until then, and nothing loads before
+ * `ready`, when it is known who is signed in.
  */
-export function useAnnouncements(token: string | null) {
-  const [state, setState] = useState<State>(LOADING);
+export function useAnnouncements(token: string | null, first: AnnouncementList | null, ready: boolean) {
+  const [state, setState] = useState<State>(() =>
+    first ? { items: first.items, hasMore: first.has_next, error: null } : LOADING
+  );
   const [loadingMore, setLoadingMore] = useState(false);
   const nextPage = useRef(2);
   const newIds = useRef(new Set<string>());
@@ -54,8 +57,8 @@ export function useAnnouncements(token: string | null) {
   }, [token, withLabels]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    if (ready) void reload();
+  }, [ready, reload]);
 
   async function loadMore() {
     const mine = run.current;

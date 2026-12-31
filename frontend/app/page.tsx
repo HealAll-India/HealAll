@@ -10,8 +10,17 @@ import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SocialLinks } from "@/components/social/social-links";
+import { INSTAGRAM_URL } from "@/lib/data/social";
+import { publicPage } from "@/lib/seo";
 
 const SITE_URL = "https://healallindia.com";
+
+export const metadata = publicPage({
+  title: "HealAll: Helping in Any Way Possible",
+  description:
+    "India's invite-only mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
+  path: "/",
+});
 
 const LANDING_JSON_LD = [
   {
@@ -24,7 +33,8 @@ const LANDING_JSON_LD = [
       "India's invite-only mutual-aid community. Verified members helping each other with blood, medicine, shelter, food, fees, and mentorship.",
     "areaServed": { "@type": "Country", "name": "India" },
     "sameAs": [
-      "https://github.com/HealAll-India/HealAll"
+      "https://github.com/HealAll-India/HealAll",
+      INSTAGRAM_URL
     ]
   },
   {
@@ -32,12 +42,7 @@ const LANDING_JSON_LD = [
     "@type": "WebSite",
     "name": "HealAll",
     "url": SITE_URL,
-    "inLanguage": "en-IN",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${SITE_URL}/feed?q={query}`,
-      "query-input": "required name=query"
-    }
+    "inLanguage": "en-IN"
   }
 ];
 
@@ -71,7 +76,7 @@ const CATEGORIES = [
 
 export default function HomePage() {
   return (
-    <>
+    <main className="home">
       <JsonLd data={LANDING_JSON_LD} id="ld-landing" />
       <AuthRedirect />
 
@@ -143,7 +148,7 @@ export default function HomePage() {
             <div key={h.title} className="howcard">
               <div className="howcard__step">{h.step}</div>
               <div className="howcard__big">{h.big}</div>
-              <h3 className="howcard__title">{h.title}</h3>
+              <h2 className="howcard__title">{h.title}</h2>
               <p className="howcard__text">{h.text}</p>
             </div>
           ))}
@@ -337,6 +342,6 @@ export default function HomePage() {
       </section>
 
       <ReportIssueFab />
-    </>
+    </main>
   );
 }

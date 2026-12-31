@@ -3,13 +3,14 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { Plus } from "lucide-react";
 
 import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
 import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
 import { forgetMembers } from "@/lib/api/members";
+import type { LatestAnnouncement } from "@/lib/api/public";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -28,12 +29,17 @@ import { useRequestCount } from "./use-request-count";
 import { useVerifyCount } from "./use-verify-count";
 
 interface Props {
+  /** The newest announcement, for the home page's HTML. */
+  latestNews?: LatestAnnouncement | null;
   children: React.ReactNode;
 }
 
-export function AppShell({ children }: Props) {
+export function AppShell({ children, latestNews = null }: Props) {
   const hydrated = useHydrated();
   const pathname = usePathname();
+  // Which page this is, from the routes and not the address: when the live site
+  // rebuilds the home page, usePathname() isn't "/" on the server.
+  const isHome = useSelectedLayoutSegments()?.length === 0;
   const router = useRouter();
   const { accessToken, user, clearSession } = useAuthStore();
 
@@ -42,6 +48,10 @@ export function AppShell({ children }: Props) {
   const requestCount = useRequestCount(isAuthed ? accessToken : null, pathname);
   const newsCount = useAnnouncementCount(ANNOUNCEMENTS_LIVE && isAuthed ? accessToken : null, pathname);
   const showNews = ANNOUNCEMENTS_LIVE && hydrated && (isAuthed || ANNOUNCEMENTS_PUBLIC);
+  // The home page is for visitors (members go on to the feed), so its HTML has
+  // the notice already: arriving later, it would push the page down. Elsewhere
+  // a member could be reading, and it waits until that's known.
+  const firstNews = ANNOUNCEMENTS_LIVE && ANNOUNCEMENTS_PUBLIC && isHome ? latestNews : null;
   const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: requestCount };
   const showTabBar = isAuthed && !isTabBarHidden(pathname);
 
@@ -130,12 +140,13 @@ export function AppShell({ children }: Props) {
           </div>
         </div>
       </header>
-      {showNews ? (
+      {showNews || firstNews ? (
         <AnnouncementNotice
           key={isAuthed ? user?.id : "visitor"}
           token={isAuthed ? accessToken : null}
           unread={newsCount}
           hidden={isNewsNoticeHidden(pathname)}
+          first={isAuthed ? null : firstNews}
         />
       ) : null}
       {isAuthed && user ? (
