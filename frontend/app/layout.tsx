@@ -5,6 +5,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
 import { FreshVersion } from "@/components/pwa/fresh-version";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
+import { getLatestAnnouncement } from "@/lib/api/public";
+import { isRecentNews } from "@/lib/data/announcements";
 import { CountVisit } from "@/components/visitors/count-visit";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -64,12 +66,15 @@ export const viewport: Viewport = {
   themeColor: "#FFFFFF",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const latest = await getLatestAnnouncement();
+  const latestNews = latest && isRecentNews(latest) ? latest : null;
+
   return (
     <html lang="en-IN" className={`${notoSans.variable} ${fraunces.variable}`}>
       <body>
         <GoogleAuthProvider>
-          <AppShell>{children}</AppShell>
+          <AppShell latestNews={latestNews}>{children}</AppShell>
         </GoogleAuthProvider>
         <SpeedInsights />
         <PwaSetup />

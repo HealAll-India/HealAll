@@ -22,6 +22,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.3",
+    date: "2026-12-31",
+    items: [
+      { tag: "fix", text: "The news bar on the home page is there from the start, so it no longer pushes the page down." },
+    ],
+  },
+  {
     version: "v0.21.2",
     date: "2026-12-31",
     title: "Lighter pages, better link previews",
