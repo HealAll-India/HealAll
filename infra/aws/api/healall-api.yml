@@ -199,7 +199,7 @@ Resources:
   # request at a time. The app holds each call for half a second so they don't
   # all land on the same copy (backend/app/core/wake_up.py); it doesn't touch
   # the database. Rules like this are free, and four calls every
-  # KeepAliveMinutes use about 3% of Lambda's free monthly allowance.
+  # KeepAliveMinutes use a few percent of Lambda's free monthly allowance.
   KeepAliveRule:
     Type: AWS::Events::Rule
     Properties:
