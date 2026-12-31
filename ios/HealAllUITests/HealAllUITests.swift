@@ -214,7 +214,7 @@ final class HealAllUITests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
         start(signedOut: true)
-        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Requests are for members"].waitForExistence(timeout: 20))
         snap("70-dark-large-text")
     }
 
