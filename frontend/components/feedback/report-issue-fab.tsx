@@ -61,7 +61,8 @@ export function ReportIssueFab() {
       const res = await submitIssueReport({
         description: description.trim(),
         contact_email: email.trim() || undefined,
-        page_url: typeof window !== "undefined" ? window.location.href : undefined,
+        // Without what follows the path: that can be an invite code.
+        page_url: window.location.origin + window.location.pathname,
         website
       });
       // Only a definitive backend failure (res.ok === false) should be shown
@@ -126,6 +127,10 @@ export function ReportIssueFab() {
           ) : (
             <form className="stack" onSubmit={handleSubmit}>
               <p className="fab-panel__title">Found a bug or have feedback?</p>
+              <p id="fab-public-note" className="fab-panel__note">
+                Reports can be read by anyone on GitHub, so leave out names, phone numbers and addresses. Your email
+                isn&apos;t shown there.
+              </p>
               <textarea
                 required
                 minLength={10}
@@ -135,6 +140,7 @@ export function ReportIssueFab() {
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="What happened? Steps to reproduce help us a lot."
                 aria-label="What went wrong"
+                aria-describedby="fab-public-note"
                 className="fab-panel__textarea"
               />
               <input
@@ -172,7 +178,10 @@ export function ReportIssueFab() {
                 <p className="error" role="alert">Please write at least 10 characters so we can follow it.</p>
               )}
               {status === "error" && (
-                <p className="error" role="alert">Couldn&apos;t send. Please try again later.</p>
+                <p className="error" role="alert">
+                  Couldn&apos;t send. Please try again later, or write to{" "}
+                  <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.
+                </p>
               )}
             </form>
           )}
