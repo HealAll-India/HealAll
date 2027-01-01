@@ -18,6 +18,7 @@ from app.core.exceptions import (
 )
 from app.models.user import User
 from app.schemas.auth import GoogleSignupRequest
+from app.services import auth_service
 
 settings = get_settings()
 
@@ -28,10 +29,10 @@ _google_request = google_requests.Request()
 async def verify_google_token(token: str, expected_nonce: str | None = None) -> dict:
     """Verify a Google ID token and return its payload.
 
-    When ``expected_nonce`` is provided, the token's ``nonce`` claim must
-    match it exactly. Google Identity Services embeds the raw nonce we set
-    on the client into this claim, so a token minted for one login attempt
-    cannot be replayed against a different (freshly issued) nonce.
+    The token's ``nonce`` claim must match ``expected_nonce`` exactly. Google
+    Identity Services embeds the raw nonce we set on the client into this
+    claim, so a token minted for one login attempt cannot be replayed against
+    a different (freshly issued) nonce, or with none at all.
 
     Raises UnauthenticatedException if the token or nonce is invalid.
     Raises ValidationException if GOOGLE_CLIENT_ID is not configured.
@@ -54,7 +55,7 @@ async def verify_google_token(token: str, expected_nonce: str | None = None) -> 
     if payload.get("email_verified") is not True:
         raise UnauthenticatedException("Google account email is not verified")
 
-    if expected_nonce is not None and payload.get("nonce") != expected_nonce:
+    if payload.get("nonce") != expected_nonce:
         # Token was not minted for the nonce this request claims — reject to
         # block replay / token-injection.
         raise UnauthenticatedException("Google token nonce mismatch")
@@ -83,10 +84,8 @@ async def get_user_by_phone(db: AsyncSession, phone: str) -> User | None:
 async def link_google_sub(db: AsyncSession, user: User, google_sub: str) -> User:
     """Attach a Google sub to an existing user on first Google login."""
     user.google_sub = google_sub
-    db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    return user
+    # Google has checked that the email is theirs, also if they never typed our code.
+    return await auth_service.mark_email_verified(db, user)
 
 
 async def resolve_existing_google_user(db: AsyncSession, google_payload: dict) -> User | None:

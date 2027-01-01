@@ -103,8 +103,7 @@ Most apps optimise for engagement. We optimise for **human outcomes**.
 - **Alembic** — database migrations
 - **asyncpg** — async PostgreSQL driver
 - **Pydantic v2** — validation & settings
-- **python-jose** — JWT tokens
-- **passlib + bcrypt** — password hashing
+- **PyJWT** — JWT tokens
 - **Celery + Redis** — background jobs
 - **boto3** — S3/R2 object storage
 - **structlog** — structured logging

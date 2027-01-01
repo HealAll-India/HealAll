@@ -1,5 +1,7 @@
 """Authentication endpoints."""
 
+import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
@@ -7,13 +9,12 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Respon
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.core.after_response import after_response
+from app.core.after_response import after_response, runs_on_lambda
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
     EmailNotSentException,
     InvalidOTPException,
-    NotFoundException,
     UnauthenticatedException,
 )
 from app.core.limiter import client_ip, limiter
@@ -42,6 +43,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_COOKIE = "healall_refresh"
 SIGNUP_OTP_SENT = "OTP sent to your email. Please verify to continue."
+# On Lambda a code is emailed before the answer. There, every answer that says a
+# code was sent takes at least this long, so a quick one doesn't tell that none was.
+CODE_ANSWER_SECONDS = 2.0
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -70,7 +74,13 @@ async def _check_otp(db: AsyncSession, phone_or_email: str, otp_code: str) -> No
         raise
 
 
+async def _wait_as_if_emailed(started: float) -> None:
+    if runs_on_lambda():
+        await asyncio.sleep(max(0.0, started + CODE_ANSWER_SECONDS - time.monotonic()))
+
+
 async def _email_code[**P](
+    started: float,
     background_tasks: BackgroundTasks,
     send: Callable[P, Awaitable[SendOutcome]],
     *args: P.args,
@@ -89,6 +99,7 @@ async def _email_code[**P](
     await after_response(background_tasks, send_and_note)
     if outcome is SendOutcome.REFUSED:
         raise EmailNotSentException()
+    await _wait_as_if_emailed(started)
 
 
 def _ensure_email_works() -> None:
@@ -125,6 +136,7 @@ async def signup(
 
     Requires a valid invite code unless a head admin has opened sign-up.
     """
+    started = time.monotonic()
     _ensure_email_works()
     # Check this first so the steps below can't be used without an invite to
     # probe which emails and phone numbers have accounts.
@@ -141,7 +153,7 @@ async def signup(
         await db.commit()
 
         await _email_code(
-            background_tasks, notification_service.send_otp_email, existing_user.email, email_otp, "login"
+            started, background_tasks, notification_service.send_otp_email, existing_user.email, email_otp, "login"
         )
         return SignupResponse(
             id=None,
@@ -156,7 +168,7 @@ async def signup(
         # per-address send limit, and /verify-otp, the same as a fresh signup.
         await auth_service.create_otp(db, signup_data.email, purpose="signup")
         await db.commit()
-        await _email_code(background_tasks, notification_service.send_signup_help_email, signup_data.email)
+        await _email_code(started, background_tasks, notification_service.send_signup_help_email, signup_data.email)
         return SignupResponse(
             id=None,
             name=signup_data.name,
@@ -173,6 +185,8 @@ async def signup(
 
     if signup_data.invite_code:
         await invite_service.validate_and_use_invite(db, signup_data.invite_code)
+        # Trying to sign in first must not use up the codes they need to join.
+        await auth_service.forget_codes(db, signup_data.email)
     user = await auth_service.create_user(db, signup_data)
 
     # HealAll doesn't send codes by text message, so the phone number is kept
@@ -184,7 +198,7 @@ async def signup(
     await db.commit()
 
     # Send email OTP in background (switch to celery_send_otp_email.delay() when worker deployed)
-    await _email_code(background_tasks, notification_service.send_otp_email, user.email, email_otp, "signup")
+    await _email_code(started, background_tasks, notification_service.send_otp_email, user.email, email_otp, "signup")
 
     pending = []
     if not user.email_verified:
@@ -258,22 +272,21 @@ async def resend_otp(
 
     Rate limited to 5 requests per hour.
     """
+    started = time.monotonic()
     _ensure_email_works()
-    # Only send to addresses that belong to an account, so this endpoint
-    # can't be used to mail or text strangers. Answer the same either way so
-    # it doesn't reveal which addresses have accounts.
-    try:
-        user = await auth_service.get_user_by_phone_or_email(db, resend_data.phone_or_email)
-    except NotFoundException:
-        user = None
-
+    # Only send to addresses that belong to an account, so this endpoint can't
+    # be used to mail strangers. All else is the same either way, down to a code
+    # that nobody gets, so that no answer from here, /token or /verify-otp tells
+    # which addresses have accounts.
+    address = resend_data.phone_or_email
+    user = await auth_service.get_user_by_email(db, address)
+    code = auth_service.review_code_for(user) if user else None
+    otp, _ = await auth_service.create_otp(db, address, purpose="login", code=code, emailed=user is not None)
+    await db.commit()
     if user is not None:
-        code = auth_service.review_code_for(user)
-        otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login", code=code)
-        await db.commit()
-        await _email_code(
-            background_tasks, notification_service.send_otp_email, resend_data.phone_or_email, otp, "login"
-        )
+        await _email_code(started, background_tasks, notification_service.send_otp_email, address, otp, "login")
+    else:
+        await _wait_as_if_emailed(started)
 
     return ResendOTPResponse(message="OTP sent to email")
 
@@ -296,6 +309,9 @@ async def login(
 
     # Get user
     user = await auth_service.get_user_by_phone_or_email(db, login_data.phone_or_email)
+    if not user.email_verified:
+        # The code went to this address, as the one at sign-up did.
+        user = await auth_service.mark_email_verified(db, user)
 
     # Create tokens
     access_token, refresh_token = await auth_service.create_tokens(db, user)

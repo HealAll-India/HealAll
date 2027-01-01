@@ -156,6 +156,7 @@ jobs:
               tests/integration/test_code_not_sent.py
               tests/integration/test_session_refresh.py
               tests/integration/test_otp_attempt_limit.py
+              tests/integration/test_sign_in_privacy.py
               tests/integration/test_code_deletion.py
               tests/integration/test_review_sign_in.py
               tests/integration/test_whatsapp_sign_in.py

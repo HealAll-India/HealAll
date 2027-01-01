@@ -114,8 +114,13 @@ async def create_otp(
     phone_or_email: str,
     purpose: str = "signup",
     code: str | None = None,
+    emailed: bool = True,
 ) -> tuple[str, OTPAttempt]:
-    """Create a new OTP for verification: random, unless ``code`` fixes it."""
+    """Create a new OTP for verification: random, unless ``code`` fixes it.
+
+    With ``emailed=False`` nobody gets the code. It is only there so that an
+    address without an account has the same limits and answers as any other.
+    """
     await delete_old_codes(db)
 
     # Check rate limit
@@ -133,7 +138,7 @@ async def create_otp(
 
     # Generate OTP
     otp_plain = code or generate_otp()
-    otp_hashed = hash_otp(otp_plain)
+    otp_hashed = hash_otp(phone_or_email, otp_plain)
 
     # Create OTP attempt
     otp_attempt = OTPAttempt(
@@ -145,10 +150,18 @@ async def create_otp(
 
     db.add(otp_attempt)
     await db.flush()
-    await usage_service.record_code_email(db, phone_or_email)
+    if emailed:
+        await usage_service.record_code_email(db, phone_or_email)
     await db.refresh(otp_attempt)
 
     return otp_plain, otp_attempt
+
+
+async def forget_codes(db: AsyncSession, address: str) -> None:
+    """Start an address's hourly limit again, for someone who asked for codes before they had an account."""
+    await db.execute(
+        delete(OTPAttempt).where(OTPAttempt.phone_or_email == address).execution_options(synchronize_session=False)
+    )
 
 
 async def verify_otp_code(
@@ -194,7 +207,7 @@ async def verify_otp_code(
         raise ValidationException("Maximum OTP attempts exceeded. Please request a new one.")
     otp_attempt.attempts = attempts_used
 
-    if not verify_otp(otp_code, otp_attempt.otp_hash):
+    if not verify_otp(phone_or_email, otp_code, otp_attempt.otp_hash):
         # InvalidOTPException tells the route to commit the spent guess before
         # the error response; get_db would otherwise roll it back.
         raise InvalidOTPException(f"Invalid OTP. {OTP_MAX_ATTEMPTS - attempts_used} attempts remaining.")
