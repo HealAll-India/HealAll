@@ -43,6 +43,15 @@ beforeEach(() => {
 });
 
 describe("Verify requests", () => {
+  it("asks someone without an invite code to add one, and doesn't load the list", async () => {
+    signIn(1);
+    const { user, updateSession } = useAuthStore.getState();
+    updateSession({ ...user!, needs_invite: true });
+    await act(async () => render(<CommunityVerifyPage />));
+    expect(screen.getByRole("link", { name: "Add yours" }).getAttribute("href")).toBe("/profile#invite-code");
+    expect(cv.getCommunityQueue).not.toHaveBeenCalled();
+  });
+
   it("lets a verified member approve a request and says how many approvals it has", async () => {
     signIn(1);
     cv.getCommunityQueue.mockResolvedValue({ items: [ITEM], page: 1, total: 1, threshold: 3 });

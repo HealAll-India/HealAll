@@ -120,6 +120,8 @@ class PostCaseInfo(BaseModel):
     ask_again_at: datetime | None = None
     # Being accepted isn't enough: the exact address waits until the member's ID is verified.
     needs_id: bool = False
+    # They joined without an invite code, and need one before they can offer.
+    needs_invite: bool = False
 
 
 class PostResponse(BaseModel):

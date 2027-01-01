@@ -267,6 +267,9 @@ async def update_case_owner(
         owner = owner_result.scalar_one_or_none()
         if not owner:
             raise NotFoundException("Owner user not found")
+        # The coordinator sees the exact address, like a helper.
+        if owner.joined_without_invite:
+            raise ForbiddenException("This member needs an invite code before they can coordinate a case")
 
     case.owner_id = owner_id
     await db.flush()

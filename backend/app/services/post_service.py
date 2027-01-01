@@ -9,7 +9,7 @@ from app.core.exceptions import ForbiddenException, InvalidStateException, NotFo
 from app.models.post import Post, PostStatus, urgency_rank
 from app.models.privacy import UserBlock
 from app.schemas.post import CreatePostRequest, UpdatePostRequest
-from app.services import text_filter
+from app.services import signup_service, text_filter
 from app.services.society import SocietyGroup, group_societies, same_society, society_key
 
 
@@ -19,6 +19,7 @@ async def create_post(
     post_data: CreatePostRequest,
 ) -> Post:
     """Create a new post."""
+    await signup_service.ensure_may_ask(db, author_id)
     text_filter.check(post_data.title, post_data.description, post_data.address)
     post = Post(
         author_id=author_id,

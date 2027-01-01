@@ -23,7 +23,7 @@ from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import identity_service, user_service
+from app.services import identity_service, signup_service, user_service
 from app.services.case_service import (
     VERIFIER_ROLES,
     can_see_exact_location,
@@ -136,6 +136,7 @@ async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User
 
     if post.author_id == current_user.id:
         raise ForbiddenException("You can't join your own request as a helper")
+    signup_service.ensure_invited(current_user)
     if case.status not in JOINABLE_STATUSES:
         raise InvalidStateException("Cannot join a case that is closed or pending closure")
     if await user_service.is_user_blocked(db, post.author_id, current_user.id):

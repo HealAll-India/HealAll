@@ -170,6 +170,8 @@ class UserInfo(BaseModel):
     roles: list[str]
     verification_level: int
     avatar_url: str | None = None
+    # They joined without an invite code, so they can only look around and ask for help.
+    needs_invite: bool = False
 
 
 class GoogleSignupRequest(BaseModel):

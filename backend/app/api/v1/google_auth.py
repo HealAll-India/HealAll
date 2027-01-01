@@ -142,6 +142,7 @@ async def google_signup(
             roles=user.roles,
             verification_level=user.verification_level,
             avatar_url=user.avatar_url,
+            needs_invite=user.joined_without_invite,
         ),
     )
 
@@ -194,5 +195,6 @@ async def google_login(
             roles=user.roles,
             verification_level=user.verification_level,
             avatar_url=user.avatar_url,
+            needs_invite=user.joined_without_invite,
         ),
     )

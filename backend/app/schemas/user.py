@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.core.constants import AgeRange, MemberTag, reject_under_18
 
@@ -82,12 +82,20 @@ class MyUserProfile(BaseModel):
     phone_verified: bool
     email_verified: bool
     is_active: bool
+    # They joined without an invite code, and can only look around and ask for help.
+    needs_invite: bool = False
     member_tag: str | None = None
     # Whether a WhatsApp signs in to this account, and its number if we were given one.
     whatsapp_linked: bool = False
     whatsapp_phone: str | None = None
     skills: list[str] = Field(default_factory=list)
     privacy_settings: PrivacySettings
+
+
+class AddInviteRequest(BaseModel):
+    """An invite code for an account made without one."""
+
+    invite_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=20)]
 
 
 class BlockUserRequest(BaseModel):
