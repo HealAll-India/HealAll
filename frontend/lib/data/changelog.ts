@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.6",
+    date: "2027-01-01",
+    title: "Help requests are for members",
+    items: [
+      { tag: "feature", text: "Only members see the list of help requests, who asked, and the comments. Search engines are told not to list requests." },
+      { tag: "feature", text: "Someone you send a request's link to still sees the request and its city, without the name of the person who asked." }
+    ]
+  },
+  {
     version: "v0.21.5",
     date: "2026-12-31",
     title: "ID photos at any angle",
