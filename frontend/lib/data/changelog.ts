@@ -22,6 +22,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.10",
+    date: "2027-01-01",
+    title: "Blocks, photos and sign-in, tidied up",
+    items: [
+      { tag: "fix", text: "After a block, neither of you can open the other's requests or their comments, not even with a direct link." },
+      { tag: "fix", text: "Capital letters in your email address no longer matter when you sign in." },
+      { tag: "fix", text: "When you change or remove your profile photo, the old one is taken down." },
+      { tag: "fix", text: "Report issue now tells you when a report couldn't be sent, and reminds you to leave out names and phone numbers." }
+    ]
+  },
+  {
     version: "v0.21.9",
     date: "2027-01-01",
     title: "Clear word when a code can't be sent",
