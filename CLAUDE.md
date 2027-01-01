@@ -21,7 +21,7 @@ Deep-dive docs (read on demand): `docs/ROADMAP.md`, `docs/CODE_REVIEW.md`, `docs
 **Test auth pattern** — don't drive the signup API. Instead:
 ```python
 invite = InviteCode(code="TEST-XXXX", ...); db.add(invite); await db.commit()
-otp_plain = await auth_service.create_otp(db, user, "phone")
+otp_plain, _ = await auth_service.create_otp(db, user.email, "login")
 # Admin role: set User.roles directly in DB
 # Feed tests: seed Post with status=PostStatus.ACTIVE.value via ORM
 # Cases: no POST /v1/cases endpoint — seed Case + Post via ORM
@@ -180,7 +180,7 @@ Outstanding setup tasks (run by user, not CI): see `HANDOFF.md` in repo root (gi
 - **bcrypt pinned `<4.1`** — passlib 1.7.4 incompatible with bcrypt ≥4.1 (`__about__` attribute removed). `pyproject.toml`: `bcrypt>=4.0.1,<4.1`.
 - **Next.js 16 removed `next lint`.** Use `eslint .` with `eslint.config.mjs`.
 - **Celery worker not deployed** — code ready in `worker/celery_app.py`; nothing runs it in production.
-- **AWS CFN stack** lives in `infra/aws/cloudformation/healall-media.yml`. `.github/workflows/aws-infra.yml` redeploys it on every push to `main` touching that path. Concurrency-gated so parallel runs queue.
+- **AWS CFN stack** lives in `infra/aws/cloudformation/healall-media.yml`. `.github/workflows/aws-infra.yml` redeploys it when that file changes on `main`, but only once the repo variable `AWS_DEPLOY_ROLE_ARN` is set. Until then its run fails and says so: apply the change with `deploy.sh`. Concurrency-gated so parallel runs queue.
 
 ---
 
