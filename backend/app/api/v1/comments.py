@@ -26,7 +26,7 @@ router = APIRouter(tags=["comments"])
     response_model=CommentResponse,
     status_code=status.HTTP_201_CREATED,
 )
-@limiter.limit("60/minute")
+@limiter.shared_limit("60/minute", scope="comments")
 async def create_comment(
     request: Request,
     post_id: UUID,

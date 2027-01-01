@@ -3,12 +3,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
 from app.core.exceptions import ForbiddenException
+from app.core.limiter import limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.upload import PresignedUploadRequest, PresignedUploadResponse
@@ -22,7 +23,9 @@ _EXPIRES_IN = 300  # 5 minutes
 
 
 @router.post("/profile-photo", response_model=PresignedUploadResponse)
+@limiter.shared_limit("30/hour", scope="uploads")
 async def presign_profile_photo(
+    request: Request,
     body: PresignedUploadRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -47,7 +50,9 @@ async def presign_profile_photo(
 
 
 @router.post("/post-attachment", response_model=PresignedUploadResponse)
+@limiter.shared_limit("30/hour", scope="uploads")
 async def presign_post_attachment(
+    request: Request,
     post_id: UUID,
     body: PresignedUploadRequest,
     current_user: Annotated[User, Depends(get_current_user)],

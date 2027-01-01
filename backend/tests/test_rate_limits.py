@@ -5,12 +5,19 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from app.core.limiter import client_ip, limiter
 from app.core.security import create_access_token
+from app.models.post import Post, PostStatus
+from app.models.user import User
 
 ROUTES_DIR = Path(__file__).resolve().parents[1] / "app" / "api" / "v1"
+
+
+# The site's servers ask for these on behalf of every visitor, from a few addresses.
+COUNTED_PER_PAGE = {"get_public_post"}
 
 
 def _decorator_name(node: ast.expr) -> str:
@@ -32,6 +39,71 @@ def test_limits_sit_below_the_route_decorator():
             if route is None or route > limit:
                 misplaced.append(f"{path.name}:{fn.lineno} {fn.name}")
     assert misplaced == []
+
+
+def test_limits_cannot_be_multiplied_by_changing_the_address():
+    """A plain limit counts each address apart: 60 a minute on every post is no limit for a spammer."""
+    multiplied = []
+    for path in sorted(ROUTES_DIR.glob("*.py")):
+        for fn in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or fn.name in COUNTED_PER_PAGE:
+                continue
+            route = next((d for d in fn.decorator_list if _decorator_name(d).startswith("router.")), None)
+            if route and "{" in ast.unparse(route) and "limiter.limit" in map(_decorator_name, fn.decorator_list):
+                multiplied.append(f"{path.name}:{fn.lineno} {fn.name}")
+    assert multiplied == []
+
+
+async def _member(db: AsyncSession, number: int) -> tuple[User, dict[str, str]]:
+    user = User(
+        name=f"Member {number}",
+        phone=f"+9148888000{number:02}",
+        email=f"limits_{number}@example.com",
+        city="Pune",
+        age_range="25-34",
+        roles=["helper", "help_seeker"],
+    )
+    db.add(user)
+    await db.commit()
+    token = create_access_token(str(user.id), user.roles, user.verification_level)
+    return user, {"Authorization": f"Bearer {token}"}
+
+
+async def test_comments_are_counted_across_posts(client: AsyncClient, db_session: AsyncSession):
+    """Each comment also notifies the post's author."""
+    asha, _ = await _member(db_session, 1)
+    _, ravis = await _member(db_session, 2)
+    _, minas = await _member(db_session, 3)
+    words = {"title": "Groceries for a week", "description": "I can't leave the house for a week."}
+    posts = [
+        Post(**words, author_id=asha.id, category="on_ground", city="Pune", status=PostStatus.ACTIVE.value)
+        for _ in range(2)
+    ]
+    db_session.add_all(posts)
+    await db_session.commit()
+    urls = [f"/v1/posts/{post.id}/comments" for post in posts]
+
+    for number in range(60):
+        answer = await client.post(urls[number % 2], json={"body": "I can help"}, headers=ravis)
+        assert answer.status_code == 201
+    for url in urls:
+        assert (await client.post(url, json={"body": "I can help"}, headers=ravis)).status_code == 429
+    assert (await client.post(urls[0], json={"body": "So can I"}, headers=minas)).status_code == 201
+
+
+async def test_uploads_are_limited(client: AsyncClient, db_session: AsyncSession):
+    """Every address handed out is room for a file of 5 or 10 MB that we pay for."""
+    asha, ashas = await _member(db_session, 1)
+    post = Post(title="Groceries", description="For a week", author_id=asha.id, category="on_ground", city="Pune")
+    db_session.add(post)
+    await db_session.commit()
+    urls = ["/v1/uploads/profile-photo", f"/v1/uploads/post-attachment?post_id={post.id}"]
+    picture = {"file_name": "me.png", "content_type": "image/png", "size_bytes": 1000}
+
+    for number in range(30):
+        assert (await client.post(urls[number % 2], json=picture, headers=ashas)).status_code == 200
+    for url in urls:
+        assert (await client.post(url, json=picture, headers=ashas)).status_code == 429
 
 
 @pytest.mark.asyncio
