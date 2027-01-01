@@ -41,15 +41,13 @@ async def create_issue_report(request: Request, payload: IssueReportIn) -> Issue
         # Bot tripped the honeypot — silently accept and drop.
         return IssueReportOut(ok=True, partial=False)
 
-    client_ip = request.client.host if request.client else None
     result = await submit_issue_report(
         description=payload.description,
         contact_email=payload.contact_email,
         page_url=str(payload.page_url) if payload.page_url else None,
-        client_ip=client_ip,
     )
     email_ok = bool(result["email_ok"])
     github_ok = bool(result["github_ok"])
     partial = not (email_ok and github_ok)
     issue_url = result["issue_url"] if isinstance(result["issue_url"], str) else None
-    return IssueReportOut(ok=True, partial=partial, issue_url=issue_url)
+    return IssueReportOut(ok=email_ok or github_ok, partial=partial, issue_url=issue_url)

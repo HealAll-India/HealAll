@@ -4,13 +4,14 @@ Submits a public landing-page feedback report to two best-effort sinks:
 maintainer email (via the existing notification provider) and a GitHub
 Issue on the configured repo. Both branches run concurrently; one failing
 does not abort the other. The caller surfaces ``partial=True`` when either
-sink failed, but never raises.
+sink failed and ``ok=False`` when both did, but never raises.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -31,19 +32,22 @@ def _build_subject(description: str) -> str:
     return f"[HealAll Issue Report] {snippet}"
 
 
+def _page(page_url: str | None) -> str | None:
+    """Host and path only: the rest of an address can hold an invite code or a token."""
+    parts = urlsplit(page_url or "")
+    return f"{parts.hostname}{parts.path}" if parts.hostname else None
+
+
 def _build_email_body(
     description: str,
     contact_email: str | None,
     page_url: str | None,
-    client_ip: str | None,
 ) -> str:
     lines = ["A new issue report was submitted from the landing page.", ""]
     if contact_email:
         lines.append(f"Contact email: {contact_email}")
-    if page_url:
-        lines.append(f"Page URL: {page_url}")
-    if client_ip:
-        lines.append(f"Client IP: {client_ip}")
+    if page := _page(page_url):
+        lines.append(f"Page: {page}")
     lines += ["", "Description:", description.strip()]
     return "\n".join(lines)
 
@@ -65,8 +69,8 @@ def _build_github_body(
     parts = ["Reported via the landing-page feedback form.", ""]
     if contact_email:
         parts.append("- **Contact:** the reporter left an email (in the team inbox, not shown here)")
-    if page_url:
-        parts.append(f"- **Page URL:** {page_url}")
+    if page := _page(page_url):
+        parts.append(f"- **Page:** `{page}`")  # as code, so that no made-up address becomes a link
     parts += ["", "**Description:**", "", fence, safe, fence]
     return "\n".join(parts)
 
@@ -75,14 +79,13 @@ async def _send_email_branch(
     description: str,
     contact_email: str | None,
     page_url: str | None,
-    client_ip: str | None,
 ) -> bool:
     settings = get_settings()
     if not settings.ISSUE_REPORT_EMAIL_TO:
         logger.info("issue_report: ISSUE_REPORT_EMAIL_TO unset, skipping email branch")
         return False
     subject = _build_subject(description)
-    body = _build_email_body(description, contact_email, page_url, client_ip)
+    body = _build_email_body(description, contact_email, page_url)
     try:
         ok = await send_email(settings.ISSUE_REPORT_EMAIL_TO, subject, body)
     except Exception:  # noqa: BLE001
@@ -101,9 +104,9 @@ async def _create_github_issue(
     if not settings.GITHUB_TOKEN:
         logger.info("issue_report: GITHUB_TOKEN unset, skipping GitHub branch")
         return None
-    title = _build_subject(description)
     payload = {
-        "title": title,
+        # Masked before it is cut, or half a phone number could be left standing.
+        "title": _build_subject(mask_pii(description)),
         "body": _build_github_body(description, contact_email, page_url),
         "labels": ["user-report"],
     }
@@ -144,11 +147,10 @@ async def submit_issue_report(
     description: str,
     contact_email: str | None,
     page_url: str | None,
-    client_ip: str | None,
 ) -> dict[str, object]:
     """Fan out one issue report to email + GitHub. Best-effort; never raises."""
     results = await asyncio.gather(
-        _send_email_branch(description, contact_email, page_url, client_ip),
+        _send_email_branch(description, contact_email, page_url),
         _create_github_issue(description, contact_email, page_url),
         return_exceptions=True,
     )
@@ -165,6 +167,9 @@ async def submit_issue_report(
         issue_url: str | None = None
     else:
         issue_url = github_result  # type: ignore[assignment]
+
+    if not email_ok and issue_url is None:
+        logger.warning("issue_report: a report reached nobody")
 
     return {
         "email_ok": email_ok,
