@@ -3,7 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
+from app.core.security import create_access_token
+from app.models.user import User
 from app.services import upload_service
 
 
@@ -35,6 +40,11 @@ class _FakeS3:
         failed = keys[: self.errors]
         self.deleted += keys[self.errors :]
         return {"Errors": [{"Key": k, "Code": "AccessDenied"} for k in failed]}
+
+    def delete_object(self, Bucket, Key):  # noqa: N803, ARG002
+        if self.errors:
+            raise RuntimeError("AccessDenied")
+        self.deleted.append(Key)
 
 
 def test_delete_prefix_raises_on_partial_failure(monkeypatch: pytest.MonkeyPatch):
@@ -113,3 +123,56 @@ async def test_purge_orphaned_files_reports_failures(monkeypatch: pytest.MonkeyP
     orphans, failed = await upload_service.purge_orphaned_files(_exists(set()), apply=True)
     assert len(orphans) == 1
     assert failed == orphans
+
+
+@pytest.fixture
+async def asha(db_session: AsyncSession) -> User:
+    user = User(name="Asha", phone="+914999900001", email="asha_photo@example.com", city="Pune", age_range="25-34")
+    db_session.add(user)
+    await db_session.commit()
+    return user
+
+
+def _photo(user: User, name: str) -> tuple[str, str]:
+    """A photo's key in storage, and its public address."""
+    key = f"profile-photos/{user.id}/{name}.jpg"
+    return key, upload_service.public_object_url(get_settings().S3_BUCKET_MEDIA, key)
+
+
+async def test_a_photo_goes_once_it_is_replaced_or_taken_off(
+    client: AsyncClient, db_session: AsyncSession, asha: User, monkeypatch: pytest.MonkeyPatch
+):
+    """Photos are public, so an old one would stay readable at its address."""
+    s3 = _FakeS3({})
+    monkeypatch.setattr(upload_service, "_s3_client", lambda: s3)
+    headers = {"Authorization": f"Bearer {create_access_token(str(asha.id), asha.roles, 0)}"}
+    (old_key, old), (new_key, new) = _photo(asha, "old"), _photo(asha, "new")
+    asha.avatar_url = old
+    await db_session.commit()
+
+    for change, deleted in [
+        ({"bio": "Hello"}, []),
+        ({"avatar_url": old}, []),
+        ({"avatar_url": new}, [old_key]),
+        ({"avatar_url": ""}, [old_key, new_key]),
+        ({"avatar_url": ""}, [old_key, new_key]),
+    ]:
+        assert (await client.patch("/v1/users/me", json=change, headers=headers)).status_code == 200
+        assert s3.deleted == deleted
+
+
+async def test_only_the_members_own_uploads_are_deleted(asha: User, monkeypatch: pytest.MonkeyPatch):
+    s3 = _FakeS3({})
+    monkeypatch.setattr(upload_service, "_s3_client", lambda: s3)
+    for url in (None, "", "https://lh3.googleusercontent.com/a/abc", _photo(User(id="someone-else"), "a")[1]):
+        await upload_service.delete_replaced_photo(str(asha.id), url)
+    assert s3.deleted == []
+
+
+async def test_a_photo_that_cannot_be_deleted_is_logged(
+    asha: User, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    monkeypatch.setattr(upload_service, "_s3_client", lambda: _FakeS3({}, errors=1))
+    key, url = _photo(asha, "old")
+    await upload_service.delete_replaced_photo(str(asha.id), url)
+    assert key in caplog.text

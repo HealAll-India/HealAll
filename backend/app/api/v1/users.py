@@ -88,14 +88,18 @@ async def get_my_profile(
 @router.patch("/me", response_model=MyUserProfile)
 async def update_my_profile(
     update_data: UserProfileUpdate,
+    background_tasks: BackgroundTasks,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MyUserProfile:
     """Update current user's profile."""
     _check_avatar_url(update_data, current_user)
+    old_photo = current_user.avatar_url
     user = await user_service.update_user_profile(db, current_user.id, update_data)
     await db.commit()
     member_list_service.forget()
+    if user.avatar_url != old_photo:
+        await after_response(background_tasks, upload_service.delete_replaced_photo, str(user.id), old_photo)
 
     privacy = await user_service.get_or_create_privacy_settings(db, user.id)
 

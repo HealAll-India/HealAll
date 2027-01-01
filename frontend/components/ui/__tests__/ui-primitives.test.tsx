@@ -27,6 +27,15 @@ describe("Avatar", () => {
     expect(el?.textContent).toBe("AK");
     expect(el?.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("falls back to initials when the photo is gone, until there is another one", () => {
+    const { container, rerender } = render(<Avatar name="Aisha Khan" src="https://example.com/old.jpg" />);
+    expect(container.textContent).toBe("");
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.textContent).toBe("AK");
+    rerender(<Avatar name="Aisha Khan" src="https://example.com/new.jpg" />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://example.com/new.jpg");
+  });
 });
 
 describe("post badges", () => {
