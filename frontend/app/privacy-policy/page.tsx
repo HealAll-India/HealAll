@@ -206,7 +206,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and three localStorage entries:
+          We use one essential cookie, three localStorage entries and one sessionStorage entry:
         </p>
         <ul>
           <li>
@@ -225,6 +225,11 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong><code>healall-id-notice-closed</code> (localStorage)</strong>: when you closed the notice about
             verifying your ID, so we leave it closed for 14 days. It holds only that time.
+          </li>
+          <li>
+            <strong><code>healall-code-address</code> (sessionStorage)</strong>: the email address we sent your sign-up
+            code to, so the next page can check the code. We empty it once the code works, and it goes when you close
+            the tab.
           </li>
         </ul>
         <p>

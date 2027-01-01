@@ -1,4 +1,5 @@
 import { bundledRead } from "@/lib/api/bundle";
+import { isMembersRead } from "@/lib/site-reads";
 import type { ApiErrorEnvelope, TokenResponse } from "@/lib/types/api";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -186,7 +187,7 @@ function sessionChanged() {
 }
 
 /**
- * Whether a request goes through this site (`/api/v1/...`, see next.config.ts),
+ * Whether a request goes through this site (`/api/v1/...`, see lib/site-reads.ts),
  * bundled with others of the same moment. Signed-in reads do: the API's own
  * address takes visitors in India through Europe on some networks, and from
  * another host the browser asks permission before every new address, a second
@@ -195,7 +196,7 @@ function sessionChanged() {
  * address.
  */
 function goesThroughSite(method: string, path: string, token: string | undefined): token is string {
-  return method === "GET" && Boolean(token) && !path.startsWith("/v1/auth/") && typeof window !== "undefined";
+  return method === "GET" && Boolean(token) && isMembersRead(path) && typeof window !== "undefined";
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]) {

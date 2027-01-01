@@ -14,6 +14,7 @@ import { useEarlyInput } from "@/lib/hooks/use-early-input";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useInviteRequired } from "@/lib/hooks/use-invite-required";
 import { inviteFromSearch, signupPath } from "@/lib/invite-link";
+import { rememberCodeAddress } from "@/lib/code-address";
 import { ageRanges } from "@/lib/constants";
 import { inviteErrorText, PHONE_ERROR, PHONE_HINT, toIndianMobile } from "@/lib/phone";
 import type { SignupRequest } from "@/lib/types/api";
@@ -93,7 +94,8 @@ export default function OtpSignupPage() {
         bot_check_token: needsBotCheck ? botToken ?? undefined : undefined,
       });
       setMessage(response.message);
-      router.push(`/verify-otp?phone_or_email=${encodeURIComponent(formData.email)}`);
+      rememberCodeAddress(formData.email);
+      router.push("/verify-otp");
     } catch (err) {
       const text = err instanceof ApiError ? err.message : "Signup failed";
       setError(err instanceof ApiError ? inviteErrorText(text) : text);
