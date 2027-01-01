@@ -1,7 +1,21 @@
-.PHONY: install up down logs db-shell migrate rollback seed test lint format clean worker flower monitoring
+.PHONY: install lock upgrade up down logs db-shell migrate rollback seed test lint format clean worker flower monitoring
 
 install:
-	pip install -e ".[dev]"
+	pip install --require-hashes -r requirements-dev.txt
+	pip install --no-deps -e .
+
+# Write the exact versions to install, here, in CI and in production, to requirements*.txt.
+# `make lock` after a change to pyproject.toml; `make upgrade` for the newest versions it
+# allows. Both need uv (`pip install uv`).
+LOCK = uv pip compile pyproject.toml --universal --python-version 3.12 --generate-hashes \
+	--custom-compile-command "make lock" --quiet $(UPGRADE)
+
+lock:
+	$(LOCK) -o requirements.txt
+	$(LOCK) --extra dev -c requirements.txt -o requirements-dev.txt
+
+upgrade:
+	$(MAKE) lock UPGRADE=--upgrade
 
 up:
 	docker compose up -d

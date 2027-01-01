@@ -94,11 +94,8 @@ alembic upgrade head
 
 **Solution:**
 ```bash
-# Make sure you're in the backend directory
-cd /Users/anupam8nith/Desktop/HealAll/backend
-
-# Install the package
-pip install -e ".[dev]"
+# From the backend directory
+make install
 ```
 
 #### "ImportError: cannot import name 'X' from 'app.Y'"
@@ -107,7 +104,7 @@ pip install -e ".[dev]"
 **Solution:**
 ```bash
 # Reinstall dependencies
-pip install --upgrade -e ".[dev]"
+make install
 
 # If that doesn't work, check for circular imports in code
 ```
@@ -128,8 +125,7 @@ make dev
 uvicorn app.main:app --reload
 
 # Look for lines like:
-# [STUB SMS] To: +91..., Message: Your HealAll OTP is: 123456
-# [STUB EMAIL] To: user@example.com, ...OTP is: 654321
+# [CONSOLE EMAIL] To: user@example.com | Subject: ... | Body: ...123456...
 ```
 
 #### "401 Unauthorized" on protected endpoints
@@ -153,7 +149,7 @@ curl -H "Authorization: Bearer YOUR_ACCESS_TOKEN" ...
 Check the response body for details. Common issues:
 - Phone must start with `+91` and have 10 digits
 - Email must be valid format
-- `age_range` must be one of: "13-17", "18-24", "25-34", "35-44", "45+"
+- `age_range` must be one of: "18-24", "25-34", "35-44", "45+"
 - `roles` must be array with "helper" and/or "help_seeker"
 
 ### 5. Testing Issues
@@ -163,7 +159,7 @@ Check the response body for details. Common issues:
 
 **Solution:**
 ```bash
-pip install -e ".[dev]"
+make install
 ```
 
 #### Tests fail with database errors
@@ -210,7 +206,7 @@ docker compose down -v
 make clean
 
 # Reinstall
-pip install -e ".[dev]"
+make install
 
 # Start over
 docker compose up -d

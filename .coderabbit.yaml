@@ -137,6 +137,10 @@ reviews:
       instructions: >-
         Multi-stage build required. No secrets in layers (no COPY .env). Pin base image to digest or
         specific version, not :latest. Run as non-root user.
+    - path: backend/pyproject.toml
+      instructions: >-
+        requirements.txt and requirements-dev.txt must update in the same PR (`make lock`): production
+        and CI install those, not the ranges here.
     - path: backend/tests/**
       instructions: >-
         Tests must hit real DB (healall_test), no mocking the DB. Use direct ORM seeding pattern:

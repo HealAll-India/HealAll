@@ -45,8 +45,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
-      - run: python -m pip install --quiet -e backend --prefer-binary
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install --quiet --require-hashes -r backend/requirements.txt
       - run: PYTHONPATH=backend python ios/scripts/check_live_api.py https://api.healallindia.com
 
   live-app:
@@ -85,7 +85,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements.txt
 
       - name: Xcode and simulators
         run: |
@@ -124,7 +124,7 @@ jobs:
           for _ in $(seq 30); do pg_isready -h localhost -q && break; sleep 1; done
           psql -h localhost -d postgres -c "CREATE ROLE healall LOGIN SUPERUSER PASSWORD 'changeme'"
           psql -h localhost -d postgres -c "CREATE DATABASE healall_ios OWNER healall"
-          python -m pip install --quiet -e . --prefer-binary
+          python -m pip install --quiet --require-hashes -r requirements.txt
           alembic upgrade head
           PYTHONPATH=. python ../ios/scripts/seed_test_data.py
           # By default uvicorn drops a connection idle for 5 seconds. A sign-in sent at that

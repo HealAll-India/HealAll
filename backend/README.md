@@ -13,9 +13,7 @@ Backend API for the HealAll mutual-aid platform.
 
 ```bash
 # 1. Install dependencies
-pip install -r requirements-dev.txt
-# OR
-pip install -e ".[dev]"
+make install
 
 # 2. Copy environment file
 cp .env.example .env
@@ -40,8 +38,8 @@ Visit:
 
 ### Quick Test
 
-Use the invite code `HEAL-DEMO001` to test signup flow in Swagger UI.
-OTP codes will appear in the console logs.
+Use the invite code `HEAL-DEMO001` to test signup flow in Swagger UI, or sign in
+as the demo admin, `admin@healall.in`. OTP codes will appear in the console logs.
 
 ## Project Structure
 
@@ -109,7 +107,4 @@ Example signup:
 }
 ```
 
-## Documentation
-
-Full documentation: `/docs/README_BE.md`
-Implementation status: `/IMPLEMENTATION_STATUS.md`
+If something doesn't work, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
