@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CircleAlert, HandHeart, MapPin, Search } from "lucide-react";
 
+import { InviteCodeForm } from "@/components/profile/invite-code-form";
 import { AuthRequired } from "@/components/ui/auth-required";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,6 +26,17 @@ export function MembersPage() {
 
   if (!hydrated) return null;
   if (!token || !user) return <AuthRequired />;
+  if (user.needs_invite) {
+    return (
+      <main className="page members">
+        <PageHeader title="Members" subtitle="People on HealAll." />
+        <section className="card stack">
+          <p>You need an invite code to see who else is on HealAll.</p>
+          <InviteCodeForm token={token} />
+        </section>
+      </main>
+    );
+  }
   // Keyed by account, so one member's list never shows to the next.
   return <Members key={user.id} token={token} memberId={user.id} />;
 }

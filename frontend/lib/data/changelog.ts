@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.8",
+    date: "2027-01-01",
+    title: "First names until you add a code",
+    items: [
+      { tag: "feature", text: "People without an invite code will see members' first names only, and no members list. Members see what they saw before." },
+      { tag: "feature", text: "Without a code you can still start a chat with a helper you accepted on your own request." }
+    ]
+  },
+  {
     version: "v0.21.7",
     date: "2027-01-01",
     title: "What an invite code opens",

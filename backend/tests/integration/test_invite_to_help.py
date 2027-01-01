@@ -9,11 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole, VerificationLevel
 from app.models.case import Case
+from app.models.comment import Comment
 from app.models.invite import InviteCode
 from app.models.message import Conversation, DMConsentRequest, DMConsentStatus
 from app.models.post import Post, PostStatus
+from app.models.privacy import UserPrivacySettings
 from app.models.user import User
-from app.services import signup_service
+from app.services import member_list_service, signup_service
 from tests.integration.test_address_access import _auth, _live_case, _user
 
 REQUEST = {
@@ -223,3 +225,75 @@ async def test_a_coordinator_needs_an_invite_too(client: AsyncClient, db_session
     newcomer.joined_without_invite = False
     await db_session.commit()
     assert (await client.patch(url, json=body, headers=_auth(admin))).status_code == 200
+
+
+async def test_without_a_code_you_see_first_names_only(client: AsyncClient, db_session: AsyncSession, people):
+    case, author, newcomer = people
+    author.name, newcomer.name = "Meera Iyer", "Asha Rao"
+    db_session.add(UserPrivacySettings(user_id=author.id, show_email=True, show_phone=True))
+    db_session.add(Comment(post_id=case.post_id, author_id=author.id, body="Any time on Monday"))
+    member = await _user(db_session, "0208")
+    mine = await _live_case(db_session, newcomer, await _user(db_session, "0209", UserRole.CASE_VERIFIER.value))
+    db_session.add(Comment(post_id=mine.post_id, author_id=newcomer.id, body="Thank you"))
+    await db_session.commit()
+    chat = {"to_user_id": str(newcomer.id), "post_id": str(mine.post_id)}
+    asked = (await client.post("/v1/messages/request-consent", json=chat, headers=_auth(author))).json()["id"]
+    assert (await client.post(f"/v1/cases/{mine.id}/helpers", headers=_auth(author))).status_code == 201
+
+    async def read(path: str, user: User):
+        resp = await client.get(path, headers=_auth(user))
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    async def names(user: User) -> list[str]:
+        return [
+            next(p for p in (await read("/v1/feed", user))["items"] if p["id"] == str(case.post_id))["author"]["name"],
+            (await read(f"/v1/posts/{case.post_id}", user))["author"]["name"],
+            (await read(f"/v1/posts/{case.post_id}/comments", user))[0]["author"]["name"],
+            (await read(f"/v1/users/{author.id}", user))["name"],
+        ]
+
+    assert await names(newcomer) == ["Meera"] * 4
+    assert await names(member) == ["Meera Iyer"] * 4
+    profile = await read(f"/v1/users/{author.id}", newcomer)
+    assert (profile["email"], profile["phone"]) == (None, None)
+    assert (await read(f"/v1/users/{author.id}", member))["email"] == author.email
+
+    assert (await read("/v1/messages/requests", newcomer))[0]["from_member"]["name"] == "Meera"
+    assert (await read(f"/v1/cases/{mine.id}/helpers", newcomer))[0]["member"]["name"] == "Meera"
+    opened = await client.post(f"/v1/messages/consent/{asked}/accept", headers=_auth(newcomer))
+    assert (await read("/v1/messages/conversations", newcomer))[0]["other_member"]["name"] == "Meera"
+    thread = await read(f"/v1/messages/conversations/{opened.json()['id']}", newcomer)
+    assert thread["conversation"]["other_member"]["name"] == "Meera"
+    # Their own name stays whole.
+    assert (await read(f"/v1/posts/{mine.post_id}", newcomer))["author"]["name"] == "Asha Rao"
+    assert (await read(f"/v1/posts/{mine.post_id}/comments", newcomer))[0]["author"]["name"] == "Asha Rao"
+
+
+async def test_the_members_list_waits_for_a_code(
+    client: AsyncClient, db_session: AsyncSession, people, monkeypatch: pytest.MonkeyPatch
+):
+    _case, author, newcomer = people
+    monkeypatch.setattr(member_list_service, "LIST_IS_OPEN", True)
+    member_list_service.forget()
+    assert (await client.get("/v1/members", headers=_auth(author))).status_code == 200
+    assert (await client.get("/v1/members", headers=_auth(newcomer))).status_code == 403
+    code = {"invite_code": await _code(db_session)}
+    assert (await client.post("/v1/users/me/invite", json=code, headers=_auth(newcomer))).status_code == 204
+    assert (await client.get("/v1/members", headers=_auth(newcomer))).status_code == 200
+
+
+async def test_they_can_start_a_chat_with_a_helper_they_accepted(client: AsyncClient, db_session: AsyncSession, people):
+    _case, helper, newcomer = people
+    mine = await _live_case(db_session, newcomer, await _user(db_session, "0210", UserRole.CASE_VERIFIER.value))
+    await db_session.commit()
+    url, head = f"/v1/cases/{mine.id}/helpers", _auth(newcomer)
+    chat = {"to_user_id": str(helper.id), "post_id": str(mine.post_id)}
+
+    assert (await client.post(url, headers=_auth(helper))).status_code == 201
+    assert (await client.post("/v1/messages/request-consent", json=chat, headers=head)).status_code == 403
+    assert (await client.post(f"{url}/{helper.id}/accept", headers=head)).status_code == 200
+    about_nothing = {"to_user_id": str(helper.id)}
+    assert (await client.post("/v1/messages/request-consent", json=about_nothing, headers=head)).status_code == 403
+    asked = await client.post("/v1/messages/request-consent", json=chat, headers=head)
+    assert asked.status_code == 201, asked.text

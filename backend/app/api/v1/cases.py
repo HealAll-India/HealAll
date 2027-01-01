@@ -36,7 +36,7 @@ from app.schemas.case import (
     ReopenCaseRequest,
     UpdateCaseRequest,
 )
-from app.services import case_helper_service, case_service, identity_service, push_service
+from app.services import case_helper_service, case_service, identity_service, push_service, user_service
 from app.services.case_helper_service import ViewerOnCase
 
 router = APIRouter(prefix="/cases", tags=["cases"])
@@ -56,12 +56,13 @@ def _to_case_response(
     helper_count: int,
     owner: User | None,
     viewer: ViewerOnCase,
+    shown_to: User,
 ) -> CaseResponse:
     owner_info = None
     if owner:
         owner_info = CaseOwnerInfo(
             id=owner.id,
-            name=owner.name,
+            name=user_service.shown_name(owner, shown_to),
             verification_level=owner.verification_level,
         )
 
@@ -99,6 +100,7 @@ async def _case_response(db: AsyncSession, case: Case, post: Post, helper_count:
         helper_count=helper_count,
         owner=owners.get(case.owner_id) if case.owner_id else None,
         viewer=(await case_helper_service.viewer_on_cases(db, [(case, post)], viewer))[case.id],
+        shown_to=viewer,
     )
     if response.viewer_is_helper:
         response.viewer_needs_id = not await case_service.can_see_exact_location(db, post, viewer)
@@ -133,6 +135,7 @@ async def list_my_cases(
             helper_count=helper_counts.get(case.id, 0),
             owner=owner_map.get(case.owner_id) if case.owner_id else None,
             viewer=viewer_on[case.id],
+            shown_to=current_user,
         )
         for case, post in rows
     ]
@@ -217,7 +220,7 @@ async def list_helpers(
         CaseHelperDetail(
             member=CaseMember(
                 id=user.id,
-                name=user.name,
+                name=user_service.shown_name(user, current_user),
                 verification_level=user.verification_level,
                 id_verified=identity_service.shown_id_verified(user),
             ),
@@ -381,7 +384,7 @@ async def list_case_notes(
             case_id=note.case_id,
             author=CaseNoteAuthor(
                 id=note.author_id,
-                name=author_map[note.author_id].name,
+                name=user_service.shown_name(author_map[note.author_id], current_user),
                 verification_level=author_map[note.author_id].verification_level,
             ),
             body=note.body,

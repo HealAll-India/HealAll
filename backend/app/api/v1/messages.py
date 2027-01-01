@@ -27,7 +27,7 @@ from app.schemas.message import (
     RequestSender,
     SendMessageRequest,
 )
-from app.services import message_service, push_service
+from app.services import message_service, push_service, user_service
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -159,7 +159,7 @@ async def list_incoming_requests(
             id=item.consent.id,
             from_member=RequestSender(
                 id=item.sender.id,
-                name=item.sender.name,
+                name=user_service.shown_name(item.sender, current_user),
                 avatar_url=item.sender.avatar_url,
                 verification_level=item.sender.verification_level,
             ),
@@ -233,7 +233,7 @@ async def get_conversation(
             conversation,
             other_member=ConversationMember(
                 id=other_id,
-                name=other.name if other else message_service.FORMER_MEMBER_NAME,
+                name=user_service.shown_name(other, current_user) if other else message_service.FORMER_MEMBER_NAME,
                 avatar_url=other.avatar_url if other else None,
             ),
         ),
