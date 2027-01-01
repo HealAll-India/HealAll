@@ -224,7 +224,7 @@ export default function HomePage() {
           {/* Full PDF viewer */}
           <div className="pdf-viewer">
             <div className="pdf-viewer__bar">
-              <span className="pdf-viewer__title">HealAll · Community Guidelines v1.0</span>
+              <span className="pdf-viewer__title">HealAll · Community Guidelines v1.1</span>
               <span className="pdf-viewer__page-indicator">Embedded PDF · scroll to read</span>
               <span className="pdf-viewer__controls">
                 <a className="pdf-viewer__btn" href={GUIDELINES_PDF_VIEW} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab">↗</a>

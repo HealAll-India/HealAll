@@ -107,6 +107,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Other users</strong>: your name, city, roles, and posts are visible to other HealAll members.
+            People without an invite code see members&rsquo; first names only, and can&rsquo;t open the members list.
             If you add your society to a request, signed-in members see it next to your name until you remove it. They
             see that a request is for someone else, but only you and our verifiers see who that is to you. People who
             aren&rsquo;t signed in see neither.
