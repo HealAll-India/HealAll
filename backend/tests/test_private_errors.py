@@ -190,7 +190,8 @@ async def test_mail_over_smtp_goes_only_to_a_server_that_proves_who_it_is(monkey
     contexts: list[ssl.SSLContext | None] = []
 
     class Server(smtplib.SMTP):
-        def __init__(self, *_: object) -> None: ...
+        def __init__(self, *_: object) -> None:
+            """Connects to nothing."""
 
         def ehlo(self, _name: str = "") -> tuple[int, bytes]:
             return 250, b""
@@ -205,7 +206,8 @@ async def test_mail_over_smtp_goes_only_to_a_server_that_proves_who_it_is(monkey
         def sendmail(self, *_: object, **__: object) -> dict:
             return {}
 
-        def __exit__(self, *_: object) -> None: ...
+        def __exit__(self, *_: object) -> None:
+            """Nothing to hang up."""
 
     monkeypatch.setitem(sys.modules, "aiosmtplib", None)  # as in production: not installed
     monkeypatch.setattr(smtplib, "SMTP", Server)
