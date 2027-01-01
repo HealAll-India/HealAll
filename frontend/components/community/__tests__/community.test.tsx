@@ -8,7 +8,7 @@ import { HomeCommunity } from "../home-community";
 const CODE = "PlaceholderInvite00000";
 const INVITE = `https://chat.whatsapp.com/${CODE}`;
 
-vi.mock("@/lib/api/public", () => ({ getAnnouncements: vi.fn().mockResolvedValue(null), getPublicFeed: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/api/public", () => ({ getAnnouncements: vi.fn().mockResolvedValue(null) }));
 
 describe("whatsappInvite", () => {
   it.each([INVITE, ` ${INVITE} `, `${INVITE}?s=sh&p=a&iam=2`, `${INVITE}#x`])("reads the invite from %j", (link) => {

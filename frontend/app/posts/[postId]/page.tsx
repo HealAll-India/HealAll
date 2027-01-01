@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
 import PostDetailClient from "./post-detail-client";
-import { JsonLd } from "@/components/seo/json-ld";
-import { getPublicPost, getPublicPostForMeta } from "@/lib/api/public";
+import { getPublicPost } from "@/lib/api/public";
 
 const SITE_URL = "https://healallindia.com";
 
@@ -28,22 +27,14 @@ interface RouteParams {
 
 export async function generateMetadata({ params }: RouteParams): Promise<Metadata> {
   const { postId } = await params;
-  const { post, status } = await getPublicPostForMeta(postId);
+  const post = await getPublicPost(postId);
+  // Requests are for members, so search engines never list one. A link that
+  // someone shares still gets a preview, with the city and no name.
+  const robots = { index: false, follow: false };
 
   if (!post) {
-    // Only emit noindex when the backend confirmed the post is gone or
-    // private (404 / 410 / 403). On a transient failure (status null, 5xx,
-    // 429) fall through to a generic title without robots directives so a
-    // network blip can't trigger deindexing of a still-valid post.
-    const confirmedGone = status === 404 || status === 410 || status === 403;
-    return {
-      // Members can still read a closed request, and its author a draft, so don't call it gone.
-      title: confirmedGone ? "Help request · HealAll" : "HealAll",
-      description: confirmedGone
-        ? "This help request isn't public."
-        : "India's mutual-aid community.",
-      ...(confirmedGone ? { robots: { index: false, follow: false } } : {})
-    };
+    // Members can still read a closed request, and its author a draft, so don't call it gone.
+    return { title: "Help request · HealAll", description: "This help request isn't public.", robots };
   }
 
   const urgency = URGENCY_LABEL[post.urgency] ?? post.urgency;
@@ -58,7 +49,7 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
   return {
     title,
     description,
-    alternates: { canonical: url },
+    robots,
     openGraph: {
       title,
       description,
@@ -76,48 +67,6 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
   };
 }
 
-export default async function PostDetailPage({ params }: RouteParams) {
-  const { postId } = await params;
-  const post = await getPublicPost(postId);
-
-  // Article-ish schema. We use SocialMediaPosting (a subtype of Article)
-  // because the help request is essentially a public social post; the
-  // location is encoded as a Place to help Google surface it on Maps
-  // alongside the post.
-  const jsonLd = post
-    ? {
-        "@context": "https://schema.org",
-        "@type": "SocialMediaPosting",
-        "headline": post.title,
-        "articleBody": post.description,
-        "datePublished": post.created_at,
-        "inLanguage": "en-IN",
-        "isAccessibleForFree": true,
-        "author": {
-          "@type": "Person",
-          "name": post.author.name
-        },
-        "publisher": {
-          "@type": "Organization",
-          "name": "HealAll",
-          "url": SITE_URL
-        },
-        "contentLocation": {
-          "@type": "Place",
-          "address": {
-            "@type": "PostalAddress",
-            "addressLocality": post.city,
-            "addressCountry": "IN"
-          }
-        },
-        "url": `${SITE_URL}/posts/${postId}`
-      }
-    : null;
-
-  return (
-    <>
-      {jsonLd && <JsonLd data={jsonLd} id={`ld-post-${postId}`} />}
-      <PostDetailClient />
-    </>
-  );
+export default function PostDetailPage() {
+  return <PostDetailClient />;
 }

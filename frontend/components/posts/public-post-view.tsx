@@ -3,20 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { getPublicPost, listPublicComments } from "@/lib/api/public";
-import type {
-  PublicCommentResponse,
-  PublicPostDetail
-} from "@/lib/types/public";
+import { getPublicPost } from "@/lib/api/public";
+import type { PublicPostDetail } from "@/lib/types/public";
 
 interface Props {
   postId: string;
 }
 
 /**
- * Read-only post view for logged-out visitors. Drives:
- *   - GET /v1/public/posts/{id}
- *   - GET /v1/public/posts/{id}/comments
+ * Read-only view for someone who opens a request's link without signing in,
+ * from GET /v1/public/posts/{id}. Who asked, and the comments, are for members.
  *
  * All write CTAs are anchors to /signup?next=... — no auth-required API is
  * called from this component, so we never trigger a stray 401 + auth:expired
@@ -24,7 +20,6 @@ interface Props {
  */
 export function PublicPostView({ postId }: Props) {
   const [post, setPost] = useState<PublicPostDetail | null>(null);
-  const [comments, setComments] = useState<PublicCommentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -35,20 +30,10 @@ export function PublicPostView({ postId }: Props) {
       // Reset notFound on each postId so a previous miss can't shadow a
       // valid post when the user navigates between detail URLs.
       setNotFound(false);
-      const [p, c] = await Promise.all([
-        getPublicPost(postId),
-        listPublicComments(postId)
-      ]);
+      const p = await getPublicPost(postId);
       if (!active) return;
-      if (!p) {
-        setNotFound(true);
-        setPost(null);
-        setComments([]);
-      } else {
-        setNotFound(false);
-        setPost(p);
-        setComments(c ?? []);
-      }
+      setNotFound(!p);
+      setPost(p);
       setLoading(false);
     })();
     return () => {
@@ -91,19 +76,8 @@ export function PublicPostView({ postId }: Props) {
 
       <section className="card stack">
         <div className="row public-post-view__author">
-          <div className="public-post-view__avatar" aria-hidden="true">
-            {post.author.name[0]?.toUpperCase() ?? "·"}
-          </div>
           <div className="public-post-view__author-meta">
-            <div className="public-post-view__author-name">
-              {post.author.name}
-              {post.author.verification_level >= 1 && (
-                <span className="vbadge">✓ Verified</span>
-              )}
-            </div>
-            <div className="public-post-view__author-sub">
-              {post.city} · L{post.author.verification_level}
-            </div>
+            <div className="public-post-view__author-name">{post.city}</div>
           </div>
           <span
             className={post.category === "urgent" ? "badge badge-urgent" : "badge"}
@@ -132,24 +106,10 @@ export function PublicPostView({ postId }: Props) {
       </section>
 
       <section className="card stack">
-        <h3 className="post-comments-title">Comments ({comments.length})</h3>
-        <div className="stack">
-          {comments.length === 0 ? (
-            <p className="muted">No comments yet.</p>
-          ) : (
-            comments.map((comment) => (
-              <article className="card post-comment-card" key={comment.id}>
-                <p className="post-comment-body">{comment.body}</p>
-                <p className="muted post-comment-meta">
-                  {comment.author.name} · L{comment.author.verification_level}
-                </p>
-              </article>
-            ))
-          )}
-        </div>
         <p className="muted public-post-view__hint">
-          Want to comment or offer help?{" "}
-          <Link href={signupHref}>Sign up</Link>. It&apos;s free, and for people 18 and over.
+          Only members see who asked, read the comments and offer help.{" "}
+          <Link href={loginHref}>Sign in</Link> or <Link href={signupHref}>sign up</Link>. It&apos;s free,
+          and for people 18 and over.
         </p>
       </section>
     </>
