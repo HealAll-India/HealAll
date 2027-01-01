@@ -5,15 +5,19 @@ import { AppShell } from "@/components/layout/app-shell";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
 import { FreshVersion } from "@/components/pwa/fresh-version";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
+import { getLatestAnnouncement } from "@/lib/api/public";
+import { isRecentNews } from "@/lib/data/announcements";
 import { CountVisit } from "@/components/visitors/count-visit";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { PageSpeed } from "@/components/visitors/page-speed";
 
 // Self-hosted at build time (CSP-safe: no request to Google at runtime).
 // Noto Sans ships Devanagari in the same family; next/font emits a
 // unicode-range per subset, so the Devanagari file only downloads when
 // Hindi text is actually on the page.
 const notoSans = Noto_Sans({
-  subsets: ["latin", "latin-ext", "devanagari"],
+  // Loaded with every page. The other subsets, Devanagari included, stay in the
+  // stylesheet and download when a page has their letters.
+  subsets: ["latin"],
   weight: "variable",
   display: "swap",
   variable: "--font-noto-sans-face",
@@ -49,9 +53,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "HealAll: Helping in Any Way Possible",
     description: "India's invite-only mutual-aid community.",
-    url: "https://healallindia.com",
     siteName: "HealAll",
-    images: [{ url: "https://healallindia.com/favicon-512.png", width: 512, height: 512 }],
     locale: "en_IN",
     type: "website",
   },
@@ -64,14 +66,17 @@ export const viewport: Viewport = {
   themeColor: "#FFFFFF",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const latest = await getLatestAnnouncement();
+  const latestNews = latest && isRecentNews(latest) ? latest : null;
+
   return (
     <html lang="en-IN" className={`${notoSans.variable} ${fraunces.variable}`}>
       <body>
         <GoogleAuthProvider>
-          <AppShell>{children}</AppShell>
+          <AppShell latestNews={latestNews}>{children}</AppShell>
         </GoogleAuthProvider>
-        <SpeedInsights />
+        <PageSpeed />
         <PwaSetup />
         <FreshVersion />
         <CountVisit />

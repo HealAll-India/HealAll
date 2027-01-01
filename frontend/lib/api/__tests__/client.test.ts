@@ -455,10 +455,12 @@ describe("API client address", () => {
     await apiGet("/v1/feed", { token, query: { page: 1 } });
     await apiPost("/v1/posts", { token, data: {} });
     await apiGet("/v1/auth/whatsapp/config", { token });
+    await apiGet("/v1/public/stats", { token });
     await apiGet("/v1/public/signup");
 
-    const [read, write, auth, visitor] = fetchMock.mock.calls.map(([url]) => String(url));
+    const [read, ...direct] = fetchMock.mock.calls.map(([url]) => String(url));
     expect(read).toBe(`${window.location.origin}/api/v1/feed?page=1`);
-    for (const url of [write, auth, visitor]) expect(url).not.toContain("/api/v1/");
+    expect(direct).toHaveLength(4);
+    for (const url of direct) expect(url).not.toContain("/api/v1/");
   });
 });

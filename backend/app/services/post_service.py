@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ForbiddenException, InvalidStateException, NotFoundException
 from app.models.post import Post, PostStatus, urgency_rank
 from app.models.privacy import UserBlock
+from app.models.user import User
 from app.schemas.post import CreatePostRequest, UpdatePostRequest
-from app.services import text_filter
+from app.services import signup_service, text_filter
 from app.services.society import SocietyGroup, group_societies, same_society, society_key
 
 
@@ -19,6 +20,7 @@ async def create_post(
     post_data: CreatePostRequest,
 ) -> Post:
     """Create a new post."""
+    await signup_service.ensure_may_ask(db, author_id)
     text_filter.check(post_data.title, post_data.description, post_data.address)
     post = Post(
         author_id=author_id,
@@ -185,8 +187,8 @@ async def get_feed(
     search: str | None = None,
     page: int = 1,
     per_page: int = 20,
-) -> tuple[list[Post], int]:
-    """Get feed of active posts with filters."""
+) -> tuple[list[tuple[Post, User]], int]:
+    """One page of active posts with their authors, and how many posts there are. One trip to the database."""
     query = _open_posts(viewer_id)
 
     # Apply filters. Society names repeat across cities, so one needs a city.
@@ -200,33 +202,26 @@ async def get_feed(
         query = query.where(Post.urgency == urgency)
     if search:
         # Simple search for MVP (will use full-text search later)
-        search_term = f"%{search}%"
         query = query.where(
             or_(
-                Post.title.ilike(search_term),
-                Post.description.ilike(search_term),
+                Post.title.icontains(search, autoescape=True),
+                Post.description.icontains(search, autoescape=True),
             )
         )
 
-    # Get total count
-    count_query = select(func.count()).select_from(query.subquery())
-    total_result = await db.execute(count_query)
-    total = total_result.scalar_one()
-
-    # Apply pagination and sorting
-    query = (
-        query.order_by(
-            urgency_rank(),
-            Post.created_at.desc(),
-        )
+    count = select(func.count()).select_from(query.subquery())
+    result = await db.execute(
+        query.join(User, User.id == Post.author_id)
+        .add_columns(User, count.scalar_subquery())
+        .order_by(urgency_rank(), Post.created_at.desc())
         .limit(per_page)
         .offset((page - 1) * per_page)
     )
-
-    result = await db.execute(query)
-    posts = list(result.scalars().all())
-
-    return posts, total
+    rows = result.all()
+    if rows:
+        return [(post, author) for post, author, _ in rows], rows[0][2]
+    # No row to bring the total along: nothing matches, or the page is past the end.
+    return [], (await db.execute(count)).scalar_one() if page > 1 else 0
 
 
 async def get_my_posts(

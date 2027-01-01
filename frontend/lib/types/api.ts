@@ -29,6 +29,8 @@ export interface UserInfo {
   roles: string[];
   verification_level: number;
   avatar_url: string | null;
+  /** They joined without an invite code: they can look around and ask for help, no more. Missing on an older API. */
+  needs_invite?: boolean;
 }
 
 export interface SignupRequest {
@@ -132,6 +134,8 @@ export interface MyUserProfile {
   phone_verified: boolean;
   email_verified: boolean;
   is_active: boolean;
+  /** They joined without an invite code, so they can look around and ask for help, no more. Missing on an older API. */
+  needs_invite?: boolean;
   /** A key of MEMBER_TAGS. Missing from an API that has no tags yet. */
   member_tag?: string | null;
   /** Missing from an API older than WhatsApp sign-in. */
@@ -214,6 +218,8 @@ export interface PostCaseInfo {
   ask_again_at: string | null;
   /** The exact address waits until your ID is verified, even once you're accepted. */
   needs_id?: boolean;
+  /** You joined without an invite code, and need one before you can ask to join. */
+  needs_invite?: boolean;
 }
 
 export interface PostSummary {

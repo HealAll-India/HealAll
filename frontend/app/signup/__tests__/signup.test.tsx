@@ -28,13 +28,14 @@ vi.mock("@/components/auth/bot-check", () => ({
   ),
 }));
 
-const auth = vi.hoisted(() => ({ signup: vi.fn(), googleSignup: vi.fn(), getGoogleNonce: vi.fn() }));
+const auth = vi.hoisted(() => ({ signup: vi.fn(), googleSignup: vi.fn(), getGoogleNonce: vi.fn(), verifyOtp: vi.fn() }));
 vi.mock("@/lib/api/auth", () => auth);
 const mode = vi.hoisted(() => ({ getPublicSignupMode: vi.fn() }));
 vi.mock("@/lib/api/signup-mode", () => mode);
 
 import SignupPage from "@/app/signup/page";
 import OtpSignupPage from "@/app/signup/otp/page";
+import VerifyOtpPage from "@/app/verify-otp/page";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -110,6 +111,38 @@ describe("Sign-up while it's open", () => {
   it("doesn't require a code on the email form", async () => {
     await act(async () => render(<OtpSignupPage />));
     expect(screen.getByLabelText("Invite code (optional)")).not.toBeRequired();
+  });
+});
+
+describe("The page that asks for the emailed code", () => {
+  const enterCode = async () => {
+    screen.getAllByRole("textbox").forEach((box, i) => fireEvent.change(box, { target: { value: String(i + 1) } }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Verify" })));
+  };
+  beforeEach(() => sessionStorage.clear());
+
+  it("knows the address, which never shows up in a link", async () => {
+    auth.signup.mockResolvedValue({ message: "Sent" });
+    auth.verifyOtp.mockResolvedValue({ message: "Verified", access_token: "t", user: { id: "u1" } });
+    const signup = await act(async () => render(<OtpSignupPage />));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "asha@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Mobile number/), { target: { value: "98765 43210" } });
+    await act(async () => fireEvent.submit(screen.getByLabelText("Email").closest("form")!));
+    expect(push).toHaveBeenLastCalledWith("/verify-otp");
+    signup.unmount();
+
+    await act(async () => render(<VerifyOtpPage />));
+    expect(screen.getByText("Enter the 6-digit code sent to asha@example.com")).toBeInTheDocument();
+    await enterCode();
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ phone_or_email: "asha@example.com", otp_code: "123456" });
+    expect(JSON.stringify(sessionStorage)).not.toContain("asha");
+  });
+
+  it("says what to do when it was opened by itself", async () => {
+    await act(async () => render(<VerifyOtpPage />));
+    await enterCode();
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Log in to get a new code" })).toHaveAttribute("href", "/login");
   });
 });
 

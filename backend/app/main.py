@@ -13,12 +13,14 @@ from sentry_sdk.integrations.httpx import HttpxIntegration
 from sentry_sdk.types import Event, Hint
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from sqlalchemy.exc import DataError
 
 from app.api.v1.router import router as v1_router
 from app.core.after_response import FinishFirstMiddleware, runs_on_lambda
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
+    EmailNotSentException,
     ExpiredException,
     ForbiddenException,
     HealAllException,
@@ -31,6 +33,7 @@ from app.core.exceptions import (
 from app.core.limiter import limiter
 from app.core.no_shared_cache import NoSharedCacheMiddleware
 from app.core.origin_guard import OriginGuardMiddleware
+from app.core.wake_up import WakeUpMiddleware
 from app.schemas.common import ErrorInfo, ErrorResponse, HealthResponse
 
 # Configure logging
@@ -136,9 +139,11 @@ def create_app() -> FastAPI:
     if runs_on_lambda():
         app.add_middleware(FinishFirstMiddleware)
 
-    # Added last, so it runs first: refuse traffic that skipped Cloudflare.
+    # Runs before all of the above: refuse traffic that skipped Cloudflare.
     if settings.ORIGIN_VERIFY_SECRET:
         app.add_middleware(OriginGuardMiddleware, secret=settings.ORIGIN_VERIFY_SECRET)
+    if runs_on_lambda():
+        app.add_middleware(WakeUpMiddleware)  # the timer comes from AWS itself, not through Cloudflare
 
     # Include routers
     app.include_router(v1_router)
@@ -173,6 +178,8 @@ def create_app() -> FastAPI:
             status_code = status.HTTP_410_GONE
         elif isinstance(exc, RateLimitException):
             status_code = status.HTTP_429_TOO_MANY_REQUESTS
+        elif isinstance(exc, EmailNotSentException):
+            status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         elif isinstance(exc, InvalidStateException):
             status_code = status.HTTP_409_CONFLICT
         elif isinstance(exc, ValidationException):
@@ -203,6 +210,25 @@ def create_app() -> FastAPI:
                     code="VALIDATION_ERROR",
                     message="Request validation failed",
                     details=details,
+                )
+            ).model_dump(),
+        )
+
+    @app.exception_handler(DataError)
+    async def unstorable_value_handler(request: Request, exc: DataError) -> JSONResponse:
+        """A value PostgreSQL can't take, such as a NUL character or a number past its largest.
+
+        Logged because it could be one of ours, without the value: it can be something private.
+        """
+        route = getattr(request.scope.get("route"), "path", "an unknown route")
+        logging.warning("The database refused a value on %s: %s", route, type(exc.orig).__name__)
+
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content=ErrorResponse(
+                error=ErrorInfo(
+                    code="VALIDATION_ERROR",
+                    message="Something you entered can't be used. Please check it and try again.",
                 )
             ).model_dump(),
         )

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -41,14 +41,31 @@ async def check_phone_exists(db: AsyncSession, phone: str) -> bool:
 
 async def check_email_exists(db: AsyncSession, email: str) -> bool:
     """Check if email already exists."""
-    result = await db.execute(select(User).where(User.email == email, User.deleted_at.is_(None)))
-    return result.scalar_one_or_none() is not None
+    return await get_user_by_email(db, email) is not None
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
-    """Find an active user by email."""
-    result = await db.execute(select(User).where(User.email == email, User.deleted_at.is_(None)))
+    """Find an active user by email, whatever its capitals.
+
+    Older accounts keep the capitals they joined with, and two of them can
+    differ in nothing else. Then the exact one is meant.
+    """
+    result = await db.execute(
+        select(User)
+        .where(func.lower(User.email) == email.lower(), User.deleted_at.is_(None))
+        .order_by((User.email == email).desc(), User.created_at)
+        .limit(1)
+    )
     return result.scalar_one_or_none()
+
+
+def code_address(user: User | None, typed: str) -> str:
+    """The address a code is sent to and kept under: the account's own, however it was typed.
+
+    So a code opens only the account it was sent to, and the limits on codes
+    are the same for every way to write an address, with an account or without.
+    """
+    return user.email if user else typed.lower()
 
 
 async def create_user(db: AsyncSession, signup_data: SignupRequest) -> User:
@@ -114,8 +131,13 @@ async def create_otp(
     phone_or_email: str,
     purpose: str = "signup",
     code: str | None = None,
+    emailed: bool = True,
 ) -> tuple[str, OTPAttempt]:
-    """Create a new OTP for verification: random, unless ``code`` fixes it."""
+    """Create a new OTP for verification: random, unless ``code`` fixes it.
+
+    With ``emailed=False`` nobody gets the code. It is only there so that an
+    address without an account has the same limits and answers as any other.
+    """
     await delete_old_codes(db)
 
     # Check rate limit
@@ -133,7 +155,7 @@ async def create_otp(
 
     # Generate OTP
     otp_plain = code or generate_otp()
-    otp_hashed = hash_otp(otp_plain)
+    otp_hashed = hash_otp(phone_or_email, otp_plain)
 
     # Create OTP attempt
     otp_attempt = OTPAttempt(
@@ -145,10 +167,18 @@ async def create_otp(
 
     db.add(otp_attempt)
     await db.flush()
-    await usage_service.record_code_email(db, phone_or_email)
+    if emailed:
+        await usage_service.record_code_email(db, phone_or_email)
     await db.refresh(otp_attempt)
 
     return otp_plain, otp_attempt
+
+
+async def forget_codes(db: AsyncSession, address: str) -> None:
+    """Start an address's hourly limit again, for someone who asked for codes before they had an account."""
+    await db.execute(
+        delete(OTPAttempt).where(OTPAttempt.phone_or_email == address).execution_options(synchronize_session=False)
+    )
 
 
 async def verify_otp_code(
@@ -194,7 +224,7 @@ async def verify_otp_code(
         raise ValidationException("Maximum OTP attempts exceeded. Please request a new one.")
     otp_attempt.attempts = attempts_used
 
-    if not verify_otp(otp_code, otp_attempt.otp_hash):
+    if not verify_otp(phone_or_email, otp_code, otp_attempt.otp_hash):
         # InvalidOTPException tells the route to commit the spent guess before
         # the error response; get_db would otherwise roll it back.
         raise InvalidOTPException(f"Invalid OTP. {OTP_MAX_ATTEMPTS - attempts_used} attempts remaining.")
@@ -232,21 +262,6 @@ async def mark_email_verified(db: AsyncSession, user: User) -> User:
         user.verification_level = max(user.verification_level or 0, VerificationLevel.PHONE_EMAIL_VERIFIED.value)
     await db.flush()
     await db.refresh(user)
-    return user
-
-
-async def get_user_by_phone_or_email(db: AsyncSession, phone_or_email: str) -> User:
-    """Get user by phone or email."""
-    # Try phone first (assuming it starts with +)
-    if phone_or_email.startswith("+"):
-        result = await db.execute(select(User).where(User.phone == phone_or_email, User.deleted_at.is_(None)))
-    else:
-        result = await db.execute(select(User).where(User.email == phone_or_email, User.deleted_at.is_(None)))
-
-    user = result.scalar_one_or_none()
-    if not user:
-        raise NotFoundException("User not found")
-
     return user
 
 

@@ -7,6 +7,8 @@ import type { PostCaseInfo, UserInfo } from "@/lib/types/api";
 
 const api = vi.hoisted(() => ({ offerHelp: vi.fn(), withdrawHelp: vi.fn() }));
 vi.mock("@/lib/api/cases", () => api);
+const users = vi.hoisted(() => ({ addInvite: vi.fn() }));
+vi.mock("@/lib/api/users", () => users);
 
 import { JoinCase } from "@/components/posts/join-case";
 
@@ -23,7 +25,42 @@ const button = (name: RegExp) => screen.queryByRole("button", { name });
 beforeEach(() => {
   vi.resetAllMocks();
   onChanged.mockResolvedValue(undefined);
-  useAuthStore.getState().setSession("t", { id: "me", name: "Me", roles: ["helper"] } as UserInfo);
+  useAuthStore.getState().setSession("t", { id: "me", name: "Me", roles: ["helper"], needs_invite: true } as UserInfo);
+});
+
+describe("JoinCase without an invite code", () => {
+  const add = (code: string) => {
+    fireEvent.change(screen.getByLabelText("Invite code"), { target: { value: code } });
+    fireEvent.click(screen.getByRole("button", { name: "Add code" }));
+  };
+
+  it("says what's missing and asks for the code instead of offering to join", async () => {
+    users.addInvite.mockResolvedValue(undefined);
+    show({ needs_invite: true, needs_id: true });
+    expect(screen.getByText(/you need an invite code\. visiting also needs a verified id/i)).toBeTruthy();
+    expect(button(/ask to join/i)).toBeNull();
+    add(" HEAL-ABC123 ");
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(users.addInvite).toHaveBeenCalledWith("t", "HEAL-ABC123");
+    expect(useAuthStore.getState().user?.needs_invite).toBe(false);
+  });
+
+  it("keeps the code and says why when it can't be used", async () => {
+    users.addInvite.mockRejectedValue(new ApiError("Invite code has expired", 410));
+    show({ needs_invite: true });
+    add("HEAL-OLD123");
+    expect((await screen.findByRole("alert")).textContent).toBe("Invite code has expired");
+    expect(screen.getByLabelText<HTMLInputElement>("Invite code").value).toBe("HEAL-OLD123");
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("carries on when the code was added already", async () => {
+    users.addInvite.mockRejectedValue(new ApiError("You already have an invite", 409));
+    show({ needs_invite: true });
+    add("HEAL-ABC123");
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("JoinCase", () => {

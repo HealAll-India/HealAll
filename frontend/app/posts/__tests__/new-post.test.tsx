@@ -68,3 +68,13 @@ describe("Asking while the server is being updated", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe("Asking without an invite code", () => {
+  it("says the HealAll team checks it and that it's one request at a time", async () => {
+    api.getSocieties.mockResolvedValue({ societies: [] });
+    useAuthStore.getState().setSession("t", { ...ME, needs_invite: true });
+    render(<NewPostPage />);
+    expect(await screen.findByText(/once the healall team approves it/i)).toBeTruthy();
+    expect(screen.getByText(/one request at a time/i)).toBeTruthy();
+  });
+});

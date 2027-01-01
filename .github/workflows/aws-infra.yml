@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "infra/aws/cloudformation/**"
-      - ".github/workflows/aws-infra.yml"
+      - "infra/aws/cloudformation/healall-media.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check that CI may update the stack
+        if: vars.AWS_DEPLOY_ROLE_ARN == ''
+        run: |
+          echo "::error::This change is NOT live: the repository variable AWS_DEPLOY_ROLE_ARN isn't set. Set it (infra/aws/cloudformation/README.md), or apply the change with deploy.sh."
+          exit 1
+
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
 
       - name: Configure AWS credentials via OIDC

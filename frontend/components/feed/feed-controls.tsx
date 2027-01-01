@@ -47,6 +47,7 @@ export function FeedControls({ filters, searchInput, cities, societies = [], onS
             placeholder="Search requests"
             autoComplete="off"
             enterKeyHint="search"
+            maxLength={100}
             value={searchInput}
             onChange={(e) => onSearchInput(e.target.value)}
           />

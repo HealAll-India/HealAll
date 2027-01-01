@@ -3,12 +3,17 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ExpiredException, NotFoundException
 from app.core.security import generate_invite_code
 from app.models.invite import InviteCode
+
+
+def _in_capitals(code: str) -> str:
+    """Codes are compared in capitals, because people type them in small letters too."""
+    return code.strip().upper()
 
 
 async def create_invite_code(
@@ -38,7 +43,7 @@ async def create_invite_code(
 async def get_invite_by_code(db: AsyncSession, code: str) -> InviteCode:
     """Get invite code by code string."""
     result = await db.execute(
-        select(InviteCode).where(InviteCode.code == code, InviteCode.revoked == False)  # noqa: E712
+        select(InviteCode).where(func.upper(InviteCode.code) == _in_capitals(code), InviteCode.revoked == False)  # noqa: E712
     )
     invite = result.scalar_one_or_none()
 
@@ -67,7 +72,7 @@ async def validate_and_use_invite(db: AsyncSession, code: str) -> InviteCode:
     result = await db.execute(
         update(InviteCode)
         .where(
-            InviteCode.code == code,
+            func.upper(InviteCode.code) == _in_capitals(code),
             InviteCode.revoked == False,  # noqa: E712
             InviteCode.expires_at > datetime.now(UTC),
             InviteCode.use_count < InviteCode.max_uses,

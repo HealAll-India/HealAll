@@ -98,8 +98,8 @@ value: raise `ThrottleRate` in the CloudFormation console if you need more.
   sends them before responding when it runs on Lambda.
 - **Migrations run in `deploy.sh`,** not at start-up, so cold starts don't race
   each other on the schema.
-- **Rate limits are per instance.** slowapi keeps counts in memory, and Lambda
-  may run a few instances and recycle them, so limits are looser than on one
-  server. Pointing slowapi at Redis would make them shared.
+- **Rate limits are shared.** slowapi keeps its counts in Redis, so they hold
+  however many instances Lambda runs. While Redis is down, each instance counts
+  on its own.
 - **Limits.** API Gateway times out at 30 s and accepts 10 MB request bodies.
   Media uploads go straight to S3 with presigned URLs, so neither matters.

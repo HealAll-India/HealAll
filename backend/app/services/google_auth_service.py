@@ -18,6 +18,7 @@ from app.core.exceptions import (
 )
 from app.models.user import User
 from app.schemas.auth import GoogleSignupRequest
+from app.services import auth_service
 
 settings = get_settings()
 
@@ -28,10 +29,10 @@ _google_request = google_requests.Request()
 async def verify_google_token(token: str, expected_nonce: str | None = None) -> dict:
     """Verify a Google ID token and return its payload.
 
-    When ``expected_nonce`` is provided, the token's ``nonce`` claim must
-    match it exactly. Google Identity Services embeds the raw nonce we set
-    on the client into this claim, so a token minted for one login attempt
-    cannot be replayed against a different (freshly issued) nonce.
+    The token's ``nonce`` claim must match ``expected_nonce`` exactly. Google
+    Identity Services embeds the raw nonce we set on the client into this
+    claim, so a token minted for one login attempt cannot be replayed against
+    a different (freshly issued) nonce, or with none at all.
 
     Raises UnauthenticatedException if the token or nonce is invalid.
     Raises ValidationException if GOOGLE_CLIENT_ID is not configured.
@@ -54,7 +55,7 @@ async def verify_google_token(token: str, expected_nonce: str | None = None) -> 
     if payload.get("email_verified") is not True:
         raise UnauthenticatedException("Google account email is not verified")
 
-    if expected_nonce is not None and payload.get("nonce") != expected_nonce:
+    if payload.get("nonce") != expected_nonce:
         # Token was not minted for the nonce this request claims — reject to
         # block replay / token-injection.
         raise UnauthenticatedException("Google token nonce mismatch")
@@ -68,12 +69,6 @@ async def get_user_by_google_sub(db: AsyncSession, google_sub: str) -> User | No
     return result.scalar_one_or_none()
 
 
-async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
-    """Find an active user by email."""
-    result = await db.execute(select(User).where(User.email == email, User.deleted_at.is_(None)))
-    return result.scalar_one_or_none()
-
-
 async def get_user_by_phone(db: AsyncSession, phone: str) -> User | None:
     """Find an active user by phone."""
     result = await db.execute(select(User).where(User.phone == phone, User.deleted_at.is_(None)))
@@ -83,10 +78,8 @@ async def get_user_by_phone(db: AsyncSession, phone: str) -> User | None:
 async def link_google_sub(db: AsyncSession, user: User, google_sub: str) -> User:
     """Attach a Google sub to an existing user on first Google login."""
     user.google_sub = google_sub
-    db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    return user
+    # Google has checked that the email is theirs, also if they never typed our code.
+    return await auth_service.mark_email_verified(db, user)
 
 
 async def resolve_existing_google_user(db: AsyncSession, google_payload: dict) -> User | None:
@@ -102,7 +95,7 @@ async def resolve_existing_google_user(db: AsyncSession, google_payload: dict) -
     if user:
         return user
 
-    user = await get_user_by_email(db, email)
+    user = await auth_service.get_user_by_email(db, email)
     if user:
         await link_google_sub(db, user, google_sub)
         return user
@@ -125,7 +118,7 @@ async def create_google_user(
     google_sub: str = google_payload["sub"]
 
     # Check for duplicates
-    if await get_user_by_email(db, email) is not None:
+    if await auth_service.get_user_by_email(db, email) is not None:
         raise DuplicateException("Email already registered")
 
     existing_phone = await db.execute(select(User).where(User.phone == signup_data.phone, User.deleted_at.is_(None)))
@@ -138,7 +131,7 @@ async def create_google_user(
     user = User(
         name=name,
         phone=signup_data.phone,
-        email=email,
+        email=email.lower(),
         city=signup_data.city,
         age_range=signup_data.age_range.value,
         roles=[role.value for role in signup_data.roles],
@@ -173,7 +166,7 @@ async def resolve_google_login(db: AsyncSession, google_payload: dict) -> User:
         return user
 
     # Link on first Google login for users who signed up via OTP
-    user = await get_user_by_email(db, email)
+    user = await auth_service.get_user_by_email(db, email)
     if user:
         await link_google_sub(db, user, google_sub)
         return user

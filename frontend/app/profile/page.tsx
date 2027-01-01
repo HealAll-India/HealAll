@@ -7,6 +7,7 @@ import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "luci
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
 import { BlockedMembersCard } from "@/components/profile/blocked-members-card";
+import { AddInviteCard } from "@/components/profile/add-invite-card";
 import { IdCheckCard } from "@/components/profile/id-check-card";
 import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
@@ -113,7 +114,6 @@ export default function ProfilePage() {
         name: profile.name,
         city: profile.city,
         bio: profile.bio ?? "",
-        avatar_url: profile.avatar_url ?? "",
         // Only to an API that knows tags: it says so by sending one, or null.
         ...(profile.member_tag === undefined ? {} : { member_tag: profile.member_tag }),
       });
@@ -283,6 +283,10 @@ export default function ProfilePage() {
             </a>
           </section>
 
+          {profile.needs_invite ? (
+            <AddInviteCard token={token} onAdded={() => setProfile((p) => p ? { ...p, needs_invite: false } : p)} />
+          ) : null}
+
           <IdCheckCard token={token} />
 
           {profile.age_range === "13-17" && <AgeConfirmCard onUpdated={setProfile} />}
@@ -413,7 +417,7 @@ export default function ProfilePage() {
             {COMMUNITY_IS_OPEN ? (
               <Link href="/community">Community on WhatsApp<ChevronRight size={18} aria-hidden="true" /></Link>
             ) : null}
-            {MEMBERS_PAGE_OPEN ? (
+            {MEMBERS_PAGE_OPEN && !profile.needs_invite ? (
               <Link href="/members">Members<ChevronRight size={18} aria-hidden="true" /></Link>
             ) : null}
             <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>

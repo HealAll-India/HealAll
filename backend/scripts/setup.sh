@@ -45,15 +45,10 @@ echo ""
 echo "📦 Installing Python dependencies..."
 if command -v uv &> /dev/null; then
     echo "Using uv for faster installation..."
-    if ! uv pip install -e ".[dev]"; then
-        echo -e "${YELLOW}⚠️  Editable install failed, falling back to requirements files${NC}"
-        uv pip install -r requirements.txt -r requirements-dev.txt
-    fi
+    uv pip install --require-hashes -r requirements-dev.txt
+    uv pip install --no-deps -e .
 else
-    if ! pip install -e ".[dev]"; then
-        echo -e "${YELLOW}⚠️  Editable install failed, falling back to requirements files${NC}"
-        pip install -r requirements.txt -r requirements-dev.txt
-    fi
+    make install
 fi
 echo -e "${GREEN}✅ Dependencies installed${NC}"
 echo ""
@@ -124,5 +119,4 @@ echo "   (Request OTP to login)"
 echo ""
 echo "📚 For more information, see:"
 echo "   - ${YELLOW}README.md${NC}"
-echo "   - ${YELLOW}../IMPLEMENTATION_STATUS.md${NC}"
 echo ""

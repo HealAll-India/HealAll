@@ -6,12 +6,20 @@ import { HomeAbout } from "@/components/landing/home-about";
 import { HomeFilm } from "@/components/landing/home-film";
 import { HomeGetApp } from "@/components/landing/home-get-app";
 import { LiveStats } from "@/components/landing/live-stats";
-import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SocialLinks } from "@/components/social/social-links";
+import { INSTAGRAM_URL } from "@/lib/data/social";
+import { publicPage } from "@/lib/seo";
 
 const SITE_URL = "https://healallindia.com";
+
+export const metadata = publicPage({
+  title: "HealAll: Helping in Any Way Possible",
+  description:
+    "India's invite-only mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
+  path: "/",
+});
 
 const LANDING_JSON_LD = [
   {
@@ -24,7 +32,8 @@ const LANDING_JSON_LD = [
       "India's invite-only mutual-aid community. Verified members helping each other with blood, medicine, shelter, food, fees, and mentorship.",
     "areaServed": { "@type": "Country", "name": "India" },
     "sameAs": [
-      "https://github.com/HealAll-India/HealAll"
+      "https://github.com/HealAll-India/HealAll",
+      INSTAGRAM_URL
     ]
   },
   {
@@ -32,12 +41,7 @@ const LANDING_JSON_LD = [
     "@type": "WebSite",
     "name": "HealAll",
     "url": SITE_URL,
-    "inLanguage": "en-IN",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${SITE_URL}/feed?q={query}`,
-      "query-input": "required name=query"
-    }
+    "inLanguage": "en-IN"
   }
 ];
 
@@ -71,7 +75,7 @@ const CATEGORIES = [
 
 export default function HomePage() {
   return (
-    <>
+    <main className="home">
       <JsonLd data={LANDING_JSON_LD} id="ld-landing" />
       <AuthRedirect />
 
@@ -119,15 +123,19 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right: live feed preview card */}
+          {/* Right: who sees requests, and the live totals */}
           <div className="land__device">
             <div className="land__feed">
               <div className="land__feed-head">
                 <div className="logo-mark" style={{ width: 28, height: 28, borderRadius: 8 }} aria-hidden="true" />
-                <span className="land__feed-title">Feed · live</span>
+                <span className="land__feed-title">Help requests</span>
                 <LiveFeedHeadCount />
               </div>
-              <LiveFeedPreview limit={3} />
+              <div className="land__members">
+                <strong>Only members see requests</strong>
+                <p>They come from real people in need, so they aren&apos;t shown on this page.</p>
+                <Link href="/login">Sign in to see who needs help</Link>
+              </div>
               <LiveImpactStrip />
             </div>
           </div>
@@ -143,7 +151,7 @@ export default function HomePage() {
             <div key={h.title} className="howcard">
               <div className="howcard__step">{h.step}</div>
               <div className="howcard__big">{h.big}</div>
-              <h3 className="howcard__title">{h.title}</h3>
+              <h2 className="howcard__title">{h.title}</h2>
               <p className="howcard__text">{h.text}</p>
             </div>
           ))}
@@ -337,6 +345,6 @@ export default function HomePage() {
       </section>
 
       <ReportIssueFab />
-    </>
+    </main>
   );
 }

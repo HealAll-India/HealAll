@@ -1,0 +1,14 @@
+# The workflows pin each action to a commit, so a fix only arrives when someone
+# moves the pin. One PR a month does that for all of them.
+#
+# Packages aren't listed here: Dependabot opens security updates for those
+# without this file.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

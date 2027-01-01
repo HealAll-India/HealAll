@@ -113,6 +113,7 @@ PARAMS=(
   "ApiDomainName=${DOMAIN}"
   "CertificateArn=${CERT_ARN}"
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
+  "KeepAliveMinutes=5"
   "MemorySize=${MEMORY_SIZE:-1769}"
   "ThrottleRate=${THROTTLE_RATE:-10}"
   "SecretsVersion=${SECRETS_VERSION}"

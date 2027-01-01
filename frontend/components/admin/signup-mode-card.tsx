@@ -66,7 +66,7 @@ export function SignupModeCard({ canChange }: { canChange: boolean }) {
       </div>
       <p className="signup-mode__text">
         {open
-          ? `Anyone 18 or over can join without a code, up to ${mode.daily_limit} people a day. ${mode.joined_last_24h} joined that way in the last 24 hours. Codes still work.`
+          ? `Anyone 18 or over can join without a code, up to ${mode.daily_limit} people a day. ${mode.joined_last_24h} joined that way in the last 24 hours. Until they add a code they can only look, and ask for help one request at a time, which your team checks.`
           : "People need a code from this page to join."}
       </p>
       {mode.changed_at ? (
@@ -84,7 +84,7 @@ export function SignupModeCard({ canChange }: { canChange: boolean }) {
       ) : confirming ? (
         <div className="signup-mode__confirm">
           <p>
-            Anyone on the internet will be able to join HealAll straight away. Publish the new Terms and privacy
+            Anyone on the internet will be able to join HealAll straight away. Without a code they can only look, and ask for help. Publish the new Terms and privacy
             policy first, and make sure someone is checking reports.
           </p>
           <div className="signup-mode__actions">

@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.constants import UserRole
 from app.core.exceptions import ForbiddenException
 from app.core.security import create_access_token
@@ -273,7 +274,7 @@ async def test_a_blocked_member_cannot_be_made_coordinator(
     db_session.add(UserBlock(blocker_id=pair[0], blocked_id=pair[1]))
     await db_session.commit()
     assert await _choose_coordinator(client, case, admin, member) == 403
-    assert await _sees_address(client, case, member) is False
+    assert (await client.get(f"/v1/posts/{case.post_id}", headers=_auth(member))).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -303,17 +304,20 @@ async def test_blocking_takes_the_two_off_each_others_cases(
     response = await client.post(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))
     assert response.status_code == 201, response.text
 
-    async def check() -> None:
+    async def check(during_the_block: bool) -> None:
         for on, gone in ((case, member), (own_case, author)):
-            assert await _sees_address(client, on, gone) is False
+            if during_the_block:
+                assert (await client.get(f"/v1/posts/{on.post_id}", headers=_auth(gone))).status_code == 404
+            else:
+                assert await _sees_address(client, on, gone) is False
             assert (await client.get(f"/v1/cases/{on.id}/notes", headers=_auth(gone))).status_code == 403
             assert await _sees_address(client, on, bystander) is True
 
-    await check()
+    await check(during_the_block=True)
     # They can't get it back by being unblocked, only by a new yes.
     unblocked = await client.delete(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))
     assert unblocked.status_code == 204
-    await check()
+    await check(during_the_block=False)
     if place in {"active", "pending"}:
         asked = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(member))
         # A no from the author counts for a week. Someone who left can ask again.
@@ -447,3 +451,43 @@ async def test_a_helper_being_removed_cannot_become_coordinator_meanwhile(
 
     await db_session.refresh(case)
     assert case.owner_id is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("id_checks", [False, True])
+async def test_the_author_is_told_who_sees_the_address(
+    client: AsyncClient, db_session: AsyncSession, case: Case, monkeypatch: pytest.MonkeyPatch, id_checks: bool
+):
+    """The helpers list answers for everyone at once, by the same rule as the request's own page."""
+    monkeypatch.setattr(get_settings(), "ID_VERIFICATION_ENABLED", id_checks)
+    accepted, waiting = CaseHelperStatus.ACTIVE, CaseHelperStatus.PENDING
+    people = {
+        "accepted": (await _user(db_session, "0010"), accepted, False, True),
+        "accepted, no ID": (await _user(db_session, "0011"), accepted, True, not id_checks),
+        "accepted, ID checked": (await _user(db_session, "0012"), accepted, True, True),
+        "waiting": (await _user(db_session, "0013"), waiting, False, False),
+        "waiting, coordinates": (await _user(db_session, "0014"), waiting, False, True),
+        "waiting, admin": (await _user(db_session, "0015", ADMIN), waiting, False, True),
+        "waiting, checked it": (await _user(db_session, "0016", VERIFIER), waiting, False, True),
+        "waiting, checked another": (await _user(db_session, "0017", VERIFIER), waiting, False, False),
+        "waiting, checked it, role gone": (await _user(db_session, "0018"), waiting, False, False),
+    }
+    people["accepted, ID checked"][0].verification_level = 2
+    case.owner_id = people["waiting, coordinates"][0].id
+    for who in ("waiting, checked it", "waiting, checked it, role gone"):
+        db_session.add(_checked(case.post_id, people[who][0], VerificationDecision.VERIFIED))
+    other = await _live_case(db_session, await _user(db_session, "0019"), people["waiting, checked another"][0])
+    # Accepted on another request: that says nothing about this one.
+    db_session.add(CaseHelper(case_id=other.id, user_id=people["waiting"][0].id, status=accepted.value))
+    for user, status, needs_id, _ in people.values():
+        db_session.add(CaseHelper(case_id=case.id, user_id=user.id, status=status.value, needs_id=needs_id))
+    await db_session.commit()
+
+    author = await db_session.scalar(select(User).join(Post, Post.author_id == User.id).where(Post.id == case.post_id))
+    listed = await client.get(f"/v1/cases/{case.id}/helpers", headers=_auth(author))
+    told = {row["member"]["id"]: row["sees_address"] for row in listed.json()}
+    assert {who: told[str(user.id)] for who, (user, *_) in people.items()} == {
+        who: sees for who, (*_, sees) in people.items()
+    }
+    for who, (user, *_, sees) in people.items():
+        assert await _sees_address(client, case, user) is sees, who

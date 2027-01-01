@@ -169,7 +169,7 @@ if python3 -c "from app.main import app" 2>/dev/null; then
     echo -e "${GREEN}✅ Python imports work${NC}"
 else
     echo -e "${RED}❌ Python imports failed${NC}"
-    echo "   Run: pip install -e \".[dev]\""
+    echo "   Run: make install"
     ERRORS=$((ERRORS + 1))
 fi
 echo ""

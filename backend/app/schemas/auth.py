@@ -13,11 +13,12 @@ _PHONE_SEPARATORS = re.compile(r"[\s\-().]")
 
 
 def normalize_phone_or_email(value: str) -> str:
-    """Write a typed identifier the way signup stored it, since lookups are exact.
+    """Write a typed identifier the way signup stored it.
 
     Phones become +91XXXXXXXXXX whether typed as "98765 43210", "098765-43210",
-    "91 98765 43210" or "+91 98765 43210". Emails are normalised exactly as
-    signup's EmailStr does.
+    "91 98765 43210" or "+91 98765 43210", since lookups are exact. Emails are
+    normalised as signup's EmailStr does, and keep their capitals: see
+    ``auth_service.get_user_by_email``.
     """
     value = value.strip()
     if "@" in value:
@@ -71,7 +72,8 @@ class SignupRequest(BaseModel):
 
     name: str = Field(..., min_length=2, max_length=120)
     phone: str = Field(..., pattern=r"^\+91\d{10}$")
-    email: EmailStr
+    # Saved without capitals: nobody remembers later which ones they typed.
+    email: Annotated[EmailStr, AfterValidator(str.lower)]
     city: str = Field(..., min_length=2, max_length=100)
     age_range: Annotated[AgeRange, AfterValidator(reject_under_18)]
     invite_code: InviteCodeInput = None
@@ -170,6 +172,8 @@ class UserInfo(BaseModel):
     roles: list[str]
     verification_level: int
     avatar_url: str | None = None
+    # They joined without an invite code, so they can only look around and ask for help.
+    needs_invite: bool = False
 
 
 class GoogleSignupRequest(BaseModel):

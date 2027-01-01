@@ -1,17 +1,19 @@
 import Link from "next/link";
 
 import { MEMBERS_LIST_OPENS } from "@/lib/data/members";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Privacy Policy · HealAll",
   description: "How HealAll collects, uses, and protects your personal information.",
-};
+  path: "/privacy-policy",
+});
 
 export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 30, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: January 1, 2027</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Privacy Policy</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           HealAll (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your privacy.
@@ -108,6 +110,8 @@ export default function PrivacyPolicyPage() {
             If you add your society to a request, signed-in members see it next to your name until you remove it. They
             see that a request is for someone else, but only you and our verifiers see who that is to you. People who
             aren&rsquo;t signed in see neither.
+            Anyone with the link to your open request can read the request and see its city, but not your name or the
+            comments. We ask search engines not to list requests.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
           </li>
           <li>
@@ -202,7 +206,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and three localStorage entries:
+          We use one essential cookie, three localStorage entries and one sessionStorage entry:
         </p>
         <ul>
           <li>
@@ -221,6 +225,11 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong><code>healall-id-notice-closed</code> (localStorage)</strong>: when you closed the notice about
             verifying your ID, so we leave it closed for 14 days. It holds only that time.
+          </li>
+          <li>
+            <strong><code>healall-code-address</code> (sessionStorage)</strong>: the email address we sent your sign-up
+            code to, so the next page can check the code. We empty it once the code works, and it goes when you close
+            the tab.
           </li>
         </ul>
         <p>

@@ -22,6 +22,79 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.10",
+    date: "2027-01-01",
+    title: "Blocks, photos and sign-in, tidied up",
+    items: [
+      { tag: "fix", text: "After a block, neither of you can open the other's requests or their comments, not even with a direct link." },
+      { tag: "fix", text: "Capital letters in your email address no longer matter when you sign in." },
+      { tag: "fix", text: "When you change or remove your profile photo, the old one is taken down." },
+      { tag: "fix", text: "Report issue now tells you when a report couldn't be sent, and reminds you to leave out names and phone numbers." }
+    ]
+  },
+  {
+    version: "v0.21.9",
+    date: "2027-01-01",
+    title: "Clear word when a code can't be sent",
+    items: [
+      { tag: "fix", text: "If HealAll can't email your sign-in code, the page now says so and points you to Google, instead of saying the code was sent." }
+    ]
+  },
+  {
+    version: "v0.21.8",
+    date: "2027-01-01",
+    title: "First names until you add a code",
+    items: [
+      { tag: "feature", text: "People without an invite code will see members' first names only, and no members list. Members see what they saw before." },
+      { tag: "feature", text: "Without a code you can still start a chat with a helper you accepted on your own request." }
+    ]
+  },
+  {
+    version: "v0.21.7",
+    date: "2027-01-01",
+    title: "What an invite code opens",
+    items: [
+      { tag: "feature", text: "Posting, commenting, chatting and helping need an invite code. Everyone who is a member today already has theirs, so nothing changes for them." },
+      { tag: "feature", text: "Anyone without a code will be able to look around, and ask for help with one request at a time that the HealAll team checks first." },
+      { tag: "fix", text: "Invite codes typed in small letters work too." }
+    ]
+  },
+  {
+    version: "v0.21.6",
+    date: "2027-01-01",
+    title: "Help requests are for members",
+    items: [
+      { tag: "feature", text: "Only members see the list of help requests, who asked, and the comments. Search engines are told not to list requests." },
+      { tag: "feature", text: "Someone you send a request's link to still sees the request and its city, without the name of the person who asked." }
+    ]
+  },
+  {
+    version: "v0.21.5",
+    date: "2026-12-31",
+    title: "ID photos at any angle",
+    items: [
+      { tag: "fix", text: "Verify your ID reads the Aadhaar QR code from photos that are slanted, bent, dark or a little blurred. The photo still stays on your device." },
+      { tag: "feature", text: "A sideways photo of another ID can be turned upright before you send it." }
+    ]
+  },
+  {
+    version: "v0.21.3",
+    date: "2026-12-31",
+    items: [
+      { tag: "fix", text: "The news bar on the home page is there from the start, so it no longer pushes the page down." },
+    ],
+  },
+  {
+    version: "v0.21.2",
+    date: "2026-12-31",
+    title: "Lighter pages, better link previews",
+    items: [
+      { tag: "fix", text: "Announcements show as soon as the page opens, and nothing jumps while they load." },
+      { tag: "fix", text: "Every page downloads about 270 KB less on a first visit. The Hindi letters now load only when a page has Hindi on it." },
+      { tag: "fix", text: "A shared link to a HealAll page shows that page's own title and a proper picture, not the home page's." }
+    ]
+  },
+  {
     version: "v0.21.1",
     date: "2026-12-30",
     title: "Faster pages",

@@ -41,6 +41,11 @@ Parameters:
       bills is ingestion past the 5 GB a month free tier, which this API stays
       far below (INFO level, one access line per request, no bodies).
 
+  KeepAliveMinutes:
+    Type: Number
+    MinValue: 2
+    Description: Set in deploy.sh. Whole minutes between the calls that keep copies of the API awake.
+
   SecretsVersion:
     Type: String
     Default: ""
@@ -199,6 +204,34 @@ Resources:
       FunctionName: !Ref ApiFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  # Lambda stops a copy of the API after some idle minutes, and the next visitor
+  # waits about six seconds for a new one. This wakes four copies at a time,
+  # because one page asks for several things at once and a copy answers one
+  # request at a time. The app holds each call for half a second so they don't
+  # all land on the same copy (backend/app/core/wake_up.py); it doesn't touch
+  # the database. Rules like this are free, and four calls every
+  # KeepAliveMinutes use a few percent of Lambda's free monthly allowance.
+  KeepAliveRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub healall-api-${Environment}-keepalive
+      Description: Keeps four copies of the API awake.
+      ScheduleExpression: !Sub rate(${KeepAliveMinutes} minutes)
+      State: ENABLED
+      Targets:
+        - {Id: copy1, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy2, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy3, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy4, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+
+  KeepAlivePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt KeepAliveRule.Arn
 
   ApiDomain:
     Type: AWS::ApiGatewayV2::DomainName

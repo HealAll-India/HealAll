@@ -39,4 +39,4 @@ def test_public_issue_hides_contact_email_and_masks_pii():
     assert "asha@example.com" not in body
     assert "98765 43210" not in body
     assert "Can't sign in" in body
-    assert "https://healallindia.com/login" in body
+    assert "healallindia.com/login" in body

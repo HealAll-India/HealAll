@@ -55,10 +55,12 @@ async def seen_through(db: AsyncSession, user: User) -> datetime:
 
 
 async def count_unread(db: AsyncSession, user: User) -> int:
-    """How many announcements the member hasn't seen."""
-    since = await seen_through(db, user)
+    """How many announcements the member hasn't seen: those after ``seen_through``, in one trip to the database."""
+    seen = select(AnnouncementRead.seen_through).where(AnnouncementRead.user_id == user.id).scalar_subquery()
     count = await db.scalar(
-        select(func.count(Announcement.id)).where(Announcement.deleted_at.is_(None), Announcement.created_at > since)
+        select(func.count(Announcement.id)).where(
+            Announcement.deleted_at.is_(None), Announcement.created_at > func.coalesce(seen, user.created_at)
+        )
     )
     return count or 0
 

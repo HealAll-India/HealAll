@@ -48,19 +48,6 @@ enum API {
         ])
     }
 
-    static func publicFeed(page: Int, category: String?) async throws -> FeedPage {
-        try await client.get(
-            "/v1/public/posts", query: ["page": String(page), "category": category], signedIn: false)
-    }
-
-    static func publicPost(_ id: UUID) async throws -> PostSummary {
-        try await client.get("/v1/public/posts/\(id.path)", signedIn: false)
-    }
-
-    static func publicComments(_ id: UUID) async throws -> [Comment] {
-        try await client.get("/v1/public/posts/\(id.path)/comments", signedIn: false)
-    }
-
     static func post(_ id: UUID) async throws -> PostDetail { try await client.get("/v1/posts/\(id.path)") }
 
     static func myPosts(page: Int = 1) async throws -> FeedPage {

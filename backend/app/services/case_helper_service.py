@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
@@ -21,15 +21,14 @@ from app.core.exceptions import (
 )
 from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
 from app.models.post import Post
-from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import identity_service, user_service
+from app.services import identity_service, signup_service, user_service
 from app.services.case_service import (
     VERIFIER_ROLES,
-    can_see_exact_location,
     get_case_and_post,
     has_any_role,
     is_on_case,
+    who_can_see_exact_location,
 )
 
 # After a no, how long until the same person can ask again. Same as for messages.
@@ -47,16 +46,6 @@ class ViewerOnCase:
     ask_again_at: datetime | None = None
     # For the author only: how many people are waiting for their answer.
     waiting: int = 0
-
-
-def _no_block_with(author_id):
-    """SQL condition: neither the helper nor ``author_id`` has blocked the other."""
-    return ~exists().where(
-        or_(
-            and_(UserBlock.blocker_id == author_id, UserBlock.blocked_id == CaseHelper.user_id),
-            and_(UserBlock.blocked_id == author_id, UserBlock.blocker_id == CaseHelper.user_id),
-        )
-    )
 
 
 async def viewer_on_cases(db: AsyncSession, cases: list[tuple[Case, Post]], viewer: User) -> dict[UUID, ViewerOnCase]:
@@ -83,7 +72,7 @@ async def viewer_on_cases(db: AsyncSession, cases: list[tuple[Case, Post]], view
                 CaseHelper.status == CaseHelperStatus.PENDING.value,
                 User.deleted_at.is_(None),
                 User.is_active.is_(True),
-                _no_block_with(viewer.id),
+                user_service.no_block_between(viewer.id, CaseHelper.user_id),
             )
             .group_by(CaseHelper.case_id)
         )
@@ -136,6 +125,7 @@ async def offer_help_on_case(db: AsyncSession, case_id: UUID, current_user: User
 
     if post.author_id == current_user.id:
         raise ForbiddenException("You can't join your own request as a helper")
+    signup_service.ensure_invited(current_user)
     if case.status not in JOINABLE_STATUSES:
         raise InvalidStateException("Cannot join a case that is closed or pending closure")
     if await user_service.is_user_blocked(db, post.author_id, current_user.id):
@@ -171,7 +161,9 @@ async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> l
     active = CaseHelper.status == CaseHelperStatus.ACTIVE.value
     # Leaves out offers that couldn't be accepted now.
     waiting = and_(
-        CaseHelper.status == CaseHelperStatus.PENDING.value, User.is_active.is_(True), _no_block_with(current_user.id)
+        CaseHelper.status == CaseHelperStatus.PENDING.value,
+        User.is_active.is_(True),
+        user_service.no_block_between(current_user.id, CaseHelper.user_id),
     )
     rows = await db.execute(
         select(CaseHelper, User)
@@ -183,7 +175,9 @@ async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> l
         )
         .order_by(CaseHelper.offered_at, CaseHelper.id)
     )
-    return [(helper, user, await can_see_exact_location(db, post, user)) for helper, user in rows.all()]
+    found = rows.all()
+    seeing = await who_can_see_exact_location(db, post, [user for _, user in found])
+    return [(helper, user, user.id in seeing) for helper, user in found]
 
 
 def _say_no(case: Case, post: Post, helper: CaseHelper, actor: User) -> None:

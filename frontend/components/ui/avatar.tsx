@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import { useState } from "react";
 
 type AvatarSize = "sm" | "md" | "lg" | "xl";
 
@@ -34,17 +37,19 @@ interface Props {
 }
 
 /**
- * Initials on a soft tint (dark text, ≥ 4.6 : 1) or the member's photo.
+ * Initials on a soft tint (dark text, ≥ 4.6 : 1) or the member's photo. Initials
+ * too when the photo is gone: it is deleted as soon as the member changes it.
  * Decorative by default — the name is always rendered next to it.
  */
 export function Avatar({ name, src, size = "md", className }: Props) {
+  const [gone, setGone] = useState<string | null>(null);
   const classes = ["avatar", `avatar--${size}`, `avatar--tone-${toneOf(name)}`, className]
     .filter(Boolean)
     .join(" ");
   return (
     <span className={classes} aria-hidden="true">
-      {src ? (
-        <Image src={src} alt="" width={PX[size]} height={PX[size]} className="avatar__img" unoptimized />
+      {src && src !== gone ? (
+        <Image src={src} alt="" width={PX[size]} height={PX[size]} className="avatar__img" unoptimized onError={() => setGone(src)} />
       ) : (
         initialsOf(name)
       )}

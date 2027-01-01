@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bundledRead } from "@/lib/api/bundle";
 
@@ -56,5 +56,31 @@ describe("bundledRead", () => {
     fetchMock.mockClear();
     await Promise.all([bundledRead("/v1/feed", "t"), bundledRead("/v1/posts", "t")]);
     expect(called(fetchMock).map((url) => url.pathname)).toEqual(["/api/v1/batch", "/api/v1/feed"]);
+  });
+
+  describe("while the server is busy", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    const twoReads = () => Promise.all([bundledRead("/v1/feed", "t"), bundledRead("/v1/posts", "t")]);
+
+    it.each([429, 503])("waits and sends the same bundle again after a %s", async (busy) => {
+      const fetchMock = vi.fn(async () => json([{ status: 200, body: 1 }, { status: 200, body: 2 }]));
+      fetchMock.mockResolvedValueOnce(json({ message: "Service Unavailable" }, busy));
+      vi.stubGlobal("fetch", fetchMock);
+      const answers = twoReads();
+      await vi.advanceTimersByTimeAsync(1_100);
+      expect((await answers).map((answer) => answer.status)).toEqual([200, 200]);
+      expect(called(fetchMock).map((url) => url.pathname)).toEqual(["/api/v1/batch", "/api/v1/batch"]);
+    });
+
+    it("gives up after three more tries, without asking one by one", async () => {
+      const fetchMock = vi.fn(async () => json({ message: "Service Unavailable" }, 503));
+      vi.stubGlobal("fetch", fetchMock);
+      const answers = twoReads();
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect((await answers).map((answer) => answer.status)).toEqual([503, 503]);
+      expect(called(fetchMock).map((url) => url.pathname)).toEqual(Array(4).fill("/api/v1/batch"));
+    });
   });
 });

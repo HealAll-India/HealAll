@@ -16,7 +16,7 @@ from app.core.limiter import limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.comment import CommentAuthor, CommentResponse, CreateCommentRequest
-from app.services import comment_service, push_service
+from app.services import comment_service, push_service, user_service
 
 router = APIRouter(tags=["comments"])
 
@@ -26,7 +26,7 @@ router = APIRouter(tags=["comments"])
     response_model=CommentResponse,
     status_code=status.HTTP_201_CREATED,
 )
-@limiter.limit("60/minute")
+@limiter.shared_limit("60/minute", scope="comments")
 async def create_comment(
     request: Request,
     post_id: UUID,
@@ -89,7 +89,7 @@ async def list_comments(
             post_id=comment.post_id,
             author=CommentAuthor(
                 id=comment.author_id,
-                name=author_map[comment.author_id].name,
+                name=user_service.shown_name(author_map[comment.author_id], current_user),
                 verification_level=author_map[comment.author_id].verification_level,
             ),
             body=comment.body,

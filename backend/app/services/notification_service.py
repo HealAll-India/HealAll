@@ -5,15 +5,37 @@ from __future__ import annotations
 import asyncio
 import logging
 import smtplib
+import ssl
+import time
 from abc import ABC, abstractmethod
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from enum import Enum
 
 from app.core.config import get_settings
+from app.services.triage_masking import mask_pii
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
+
+
+# How long to stop promising codes after Resend says it won't send any more today.
+EMAIL_DOWN_SECONDS = 300
+_email_down_until = 0.0
+
+
+def _note_email_is_down() -> None:
+    global _email_down_until
+    _email_down_until = time.time() + EMAIL_DOWN_SECONDS
+
+
+def email_is_down() -> bool:
+    """Whether Resend refused every email a moment ago: out of its daily or monthly quota, or the key is off.
+
+    Kept in this server's memory. Checked before looking anyone up, so that
+    the answer is the same whether or not an address has an account.
+    """
+    return time.time() < _email_down_until
 
 
 # ---------------------------------------------------------------------------
@@ -40,6 +62,10 @@ class NotificationProvider(ABC):
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         """Send an email. Returns True on success."""
 
+    async def try_email(self, to: str, subject: str, body: str) -> SendOutcome:
+        """Send an email, and say whether it certainly didn't go out."""
+        return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.UNKNOWN
+
     async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
         """Send an email that must not arrive twice. ``key`` is the same on every try."""
         return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.UNKNOWN
@@ -51,15 +77,29 @@ class NotificationProvider(ABC):
 
 
 class ConsoleProvider(NotificationProvider):
-    """Logs notifications to the console instead of sending them."""
+    """Logs notifications to the console instead of sending them.
+
+    Never in production: whoever can read the log could sign in as anyone. There
+    it refuses, so that people hear that no code is coming.
+    """
 
     async def send_sms(self, phone: str, message: str) -> bool:
+        if settings.APP_ENV == "production":
+            logger.error("A text message wasn't sent: HealAll has no SMS provider")
+            return False
         logger.info("[CONSOLE SMS] To: %s | Message: %s", phone, message)
         return True
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
+        if settings.APP_ENV == "production":
+            logger.error("An email wasn't sent: RESEND_API_KEY isn't set")
+            _note_email_is_down()
+            return False
         logger.info("[CONSOLE EMAIL] To: %s | Subject: %s | Body: %s", to, subject, body)
         return True
+
+    async def try_email(self, to: str, subject: str, body: str) -> SendOutcome:
+        return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.REFUSED
 
 
 # ---------------------------------------------------------------------------
@@ -100,7 +140,7 @@ class SMTPProvider(NotificationProvider):
         msg = self._build_message(to, subject, body)
         with smtplib.SMTP(self._host, self._port) as smtp:
             smtp.ehlo()
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())  # without one, Python checks no certificate
             smtp.login(self._user, self._password)
             smtp.sendmail(self._from_email, [to], msg.as_string())
         return True
@@ -153,6 +193,9 @@ class ResendProvider(NotificationProvider):
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         return await self._send(to, subject, body) is SendOutcome.SENT
 
+    async def try_email(self, to: str, subject: str, body: str) -> SendOutcome:
+        return await self._send(to, subject, body)
+
     async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
         """Resend sends one email per key for 24 hours, however often it is asked."""
         return await self._send(to, subject, body, key)
@@ -189,8 +232,11 @@ class ResendProvider(NotificationProvider):
                 if resp.status_code in (200, 201):
                     logger.info("Resend email sent")
                     return SendOutcome.SENT
-                logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
+                # Masked: some refusals quote an address.
+                logger.error("Resend email failed: status=%s body=%s", resp.status_code, mask_pii(resp.text)[:500])
                 # 409: the key was used before, so an earlier try may have sent it.
+                if resp.status_code in (401, 403) or (resp.status_code == 429 and "quota" in resp.text):
+                    _note_email_is_down()
                 certain = 400 <= resp.status_code < 500 and resp.status_code not in (408, 409)
                 return SendOutcome.REFUSED if certain else SendOutcome.UNKNOWN
         except Exception:
@@ -246,7 +292,7 @@ async def send_email_once(to: str, subject: str, body: str, key: str) -> SendOut
     return await _provider.send_email_once(to, subject, body, key)
 
 
-async def send_otp_email(email: str, otp_code: str, purpose: str = "verification") -> None:
+async def send_otp_email(email: str, otp_code: str, purpose: str = "verification") -> SendOutcome:
     """Send an OTP via email.
 
     ``purpose`` defaults to 'verification' so existing 2-arg call sites continue to work.
@@ -254,15 +300,15 @@ async def send_otp_email(email: str, otp_code: str, purpose: str = "verification
     from app.services.email_templates import otp_email as build_otp_email
 
     subject, html_body = build_otp_email(otp_code, purpose)
-    await _provider.send_email(email, subject, html_body)
+    return await _provider.try_email(email, subject, html_body)
 
 
-async def send_signup_help_email(email: str) -> bool:
+async def send_signup_help_email(email: str) -> SendOutcome:
     """Tell someone who signed up with a phone number already in use what to do next."""
     from app.services.email_templates import signup_help_email
 
     subject, html_body = signup_help_email()
-    return await _provider.send_email(email, subject, html_body)
+    return await _provider.try_email(email, subject, html_body)
 
 
 async def send_welcome_email(email: str, name: str) -> bool:

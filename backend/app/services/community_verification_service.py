@@ -8,11 +8,13 @@ and a Case is created automatically (mirroring `verification_service`).
 Guards:
 - Voter cannot be the author.
 - Voter must have verification_level >= 1.
-- Voter who joined without an invite must be ID-verified, or three throwaway
-  accounts could approve their own request.
+- Voter who joined without an invite needs to add a code first, or three
+  throwaway accounts could approve their own request.
 - One vote per user per post (DB UNIQUE constraint).
 - Post must be in SUBMITTED status.
-- Requests for a child go to staff verifiers only.
+- Requests for a child, and from members without an invite code, go to staff
+  verifiers only.
+- Nobody sees or votes on a request across a block, whoever blocked whom.
 - Post row is SELECT ... FOR UPDATE locked before threshold transition to
   avoid two concurrent APPROVE votes both performing the side effects.
 """
@@ -35,6 +37,7 @@ from app.core.exceptions import (
 from app.models.case import Case, CaseStatus
 from app.models.post import OnBehalfOf, Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User
+from app.services import signup_service, user_service
 
 PENDING_STATUS = PostStatus.SUBMITTED.value
 
@@ -43,8 +46,7 @@ def ensure_can_vote(user: User) -> None:
     """Raise unless this member may help decide which requests go live."""
     if user.verification_level < VerificationLevel.PHONE_EMAIL_VERIFIED:
         raise ForbiddenException("Only verified members (L1+) can vote on community verification")
-    if user.joined_without_invite and user.verification_level < VerificationLevel.ID_VERIFIED:
-        raise ForbiddenException("You can help check requests once your ID is verified")
+    signup_service.ensure_invited(user)
 
 
 async def list_pending_for_user(
@@ -54,17 +56,20 @@ async def list_pending_for_user(
     per_page: int = 20,
 ) -> tuple[list[Post], int]:
     """Posts the user can still vote on: SUBMITTED, not authored by them,
-    not already voted on, not for a child."""
+    not already voted on, not for the team alone to check, and not across a block."""
     voted_subq = select(PostVerificationVote.post_id).where(PostVerificationVote.voter_id == voter_id).subquery()
 
     base = (
         select(Post)
+        .join(User, User.id == Post.author_id)
         .where(
+            User.joined_without_invite.is_(False),
             Post.status == PENDING_STATUS,
             Post.deleted_at.is_(None),
             Post.author_id != voter_id,
             Post.on_behalf_of.is_distinct_from(OnBehalfOf.CHILD.value),
             Post.id.notin_(select(voted_subq.c.post_id)),
+            user_service.no_block_between(Post.author_id, voter_id),
         )
         .order_by(Post.updated_at.asc())
     )
@@ -144,6 +149,12 @@ async def cast_vote(
 
     if post.on_behalf_of == OnBehalfOf.CHILD.value:
         raise ForbiddenException("The HealAll team checks requests for a child")
+
+    if await db.scalar(select(User.joined_without_invite).where(User.id == post.author_id)):
+        raise ForbiddenException("The HealAll team checks this request")
+
+    if await user_service.is_user_blocked(db, post.author_id, voter.id):
+        raise ForbiddenException("You can't vote on this member's request")
 
     if post.status != PENDING_STATUS:
         raise InvalidStateException(f"Post is not pending community verification (status={post.status})")

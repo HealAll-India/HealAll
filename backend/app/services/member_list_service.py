@@ -25,10 +25,11 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import AgeRange, VerificationLevel
-from app.core.exceptions import NotFoundException, UnauthenticatedException, ValidationException
+from app.core.exceptions import ForbiddenException, NotFoundException, UnauthenticatedException, ValidationException
 from app.core.local_cache import LocalCache
 from app.models.privacy import UserBlock, UserPrivacySettings
 from app.models.user import User, UserSkill
+from app.services import signup_service
 
 # Whether members who never chose are on the list. The only place this is
 # decided: a member's own choice is stored, "never chose" is stored as NULL.
@@ -56,6 +57,7 @@ class Viewer:
 
     id: UUID
     listed: bool
+    invited: bool
     blocked: frozenset[UUID]
 
 
@@ -92,6 +94,12 @@ def forget() -> None:
 def require_open() -> None:
     if not LIST_IS_OPEN:
         raise NotFoundException("The member list isn't open yet")
+
+
+def require_invited(viewer: Viewer) -> None:
+    """Anyone can sign up once that is open, so the list waits for an invite code."""
+    if not viewer.invited:
+        raise ForbiddenException(signup_service.NEEDS_INVITE)
 
 
 def is_listed(choice: bool | None) -> bool:
@@ -132,6 +140,7 @@ async def _load_viewer(db: AsyncSession, user_id: UUID) -> Viewer:
         await db.execute(
             select(
                 User.is_active,
+                User.joined_without_invite,
                 UserPrivacySettings.show_in_members,
                 blocked_by_viewer.scalar_subquery().label("blocked"),
                 blocked_viewer.scalar_subquery().label("blocked_by"),
@@ -147,6 +156,7 @@ async def _load_viewer(db: AsyncSession, user_id: UUID) -> Viewer:
     return Viewer(
         id=user_id,
         listed=is_listed(row.show_in_members),
+        invited=not row.joined_without_invite,
         blocked=frozenset([*(row.blocked or ()), *(row.blocked_by or ())]),
     )
 

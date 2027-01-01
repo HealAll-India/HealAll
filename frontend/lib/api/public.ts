@@ -14,8 +14,6 @@ import { newestAnnouncement } from "@/lib/data/announcements";
 import type { Announcement, AnnouncementList } from "@/lib/types/api";
 import type {
   LandingStatsResponse,
-  PublicCommentResponse,
-  PublicFeedResponse,
   PublicPostDetail
 } from "@/lib/types/public";
 
@@ -70,6 +68,11 @@ export interface LatestAnnouncement {
   created_at: string;
 }
 
+/** The first page of announcements, as visitors see it. Null when the API can't say. */
+export function getAnnouncements(): Promise<AnnouncementList | null> {
+  return publicGet<AnnouncementList>("/v1/announcements", 60);
+}
+
 /** The newest announcement, whatever is pinned above it. Null when there is none, or the API can't say. */
 export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null> {
   const list = await publicGet<AnnouncementList>("/v1/announcements", 300);
@@ -97,58 +100,8 @@ export async function findAnnouncement(id: string): Promise<Announcement | "gone
   }
 }
 
-export function getPublicFeed(params: {
-  page?: number;
-  per_page?: number;
-  city?: string;
-  category?: string;
-  urgency?: string;
-} = {}) {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) {
-    if (v === undefined || v === null || v === "") continue;
-    qs.set(k, String(v));
-  }
-  const suffix = qs.toString();
-  return publicGet<PublicFeedResponse>(
-    `/v1/public/posts${suffix ? `?${suffix}` : ""}`
-  );
-}
-
+/** A request as someone with its link sees it before signing in: no name, no comments. */
 export function getPublicPost(postId: string) {
   const safe = encodeURIComponent(postId);
   return publicGet<PublicPostDetail>(`/v1/public/posts/${safe}`);
-}
-
-/**
- * Fetch variant used by `generateMetadata` that distinguishes a confirmed
- * "not public" (404) from a transient backend failure. Without this the
- * metadata path would emit `noindex` on a network blip, telling crawlers
- * to deindex perfectly valid public posts.
- *
- * `status` is the backend HTTP status, or null when the fetch itself
- * threw (DNS / TCP / TLS / abort). Treat null as transient.
- */
-export async function getPublicPostForMeta(
-  postId: string
-): Promise<{ post: PublicPostDetail | null; status: number | null }> {
-  const safe = encodeURIComponent(postId);
-  const url = `${PUBLIC_API_BASE}/v1/public/posts/${safe}`;
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 30 }
-    });
-    if (!res.ok) {
-      return { post: null, status: res.status };
-    }
-    return { post: (await res.json()) as PublicPostDetail, status: res.status };
-  } catch {
-    return { post: null, status: null };
-  }
-}
-
-export function listPublicComments(postId: string) {
-  const safe = encodeURIComponent(postId);
-  return publicGet<PublicCommentResponse[]>(`/v1/public/posts/${safe}/comments`);
 }

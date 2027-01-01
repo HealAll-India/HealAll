@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { verifyOtp } from "@/lib/api/auth";
 import { ApiError }  from "@/lib/api/client";
+import { codeAddress, rememberCodeAddress } from "@/lib/code-address";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useAuthRedirect } from "@/lib/hooks/use-auth-redirect";
 import { useEarlyInput } from "@/lib/hooks/use-early-input";
@@ -29,7 +30,7 @@ export default function VerifyOtpPage() {
   });
 
   useEffect(() => {
-    const value = new URLSearchParams(window.location.search).get("phone_or_email");
+    const value = codeAddress();
     if (value) setPhoneOrEmail(value);
   }, []);
 
@@ -51,11 +52,13 @@ export default function VerifyOtpPage() {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    if (!phoneOrEmail) { setError("This page no longer knows your email address."); return; }
     setLoading(true);
     try {
       const res = await verifyOtp({ phone_or_email: phoneOrEmail, otp_code: digits.join("") });
       if (res.access_token && res.user) {
         // Fully verified — auto-login and go to feed
+        rememberCodeAddress("");
         setSession(res.access_token, res.user);
         router.push("/feed");
       } else {
@@ -112,7 +115,7 @@ export default function VerifyOtpPage() {
           </div>
         </form>
         {message ? <p className="success">{message}</p> : null}
-        {error   ? <p className="error">{error}</p>     : null}
+        {error   ? <p className="error">{error} {phoneOrEmail ? null : <a href="/login">Log in to get a new code</a>}</p> : null}
         <p style={{ textAlign: "center", fontSize: "12px", color: "#9ca3af", marginTop: "20px" }}>
           Wrong address?{" "}<a href="/signup" style={{ color: "#16a34a", fontWeight: 600 }}>Go back</a>
         </p>

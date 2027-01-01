@@ -22,6 +22,7 @@ export default function NewPostPage() {
   const router = useRouter();
   const hydrated = useHydrated();
   const token = useAuthStore((state) => state.accessToken);
+  const needsInvite = useAuthStore((state) => state.user?.needs_invite === true);
 
   const [loading, setLoading] = useState(false);
   const [submitNow, setSubmitNow] = useState(true);
@@ -67,7 +68,7 @@ export default function NewPostPage() {
       }
       if (submitNow) {
         await submitPost(token, created.id);
-        setMessage("Sent. Verified members will review your request.");
+        setMessage(needsInvite ? "Sent. The HealAll team will check your request." : "Sent. Verified members will review your request.");
       } else {
         setMessage("Saved as a draft.");
       }
@@ -98,7 +99,14 @@ export default function NewPostPage() {
           </Link>
           <header className="compose-head">
             <h1 className="compose-head__title">Ask for help</h1>
-            <p className="compose-head__sub">Say what you need and by when. Verified members nearby will see it once the community approves it.</p>
+            <p className="compose-head__sub">
+              Say what you need and by when. Members nearby will see it once {needsInvite ? "the HealAll team" : "the community"} approves it.
+            </p>
+            {needsInvite ? (
+              <p className="compose-hint">
+                Without an invite code you can have one request at a time. Have a code? <Link href="/profile#invite-code">Add it</Link>
+              </p>
+            ) : null}
           </header>
 
           <form className="compose-form" onSubmit={handleSubmit}>

@@ -2,41 +2,50 @@
 
 from uuid import UUID
 
-from sqlalchemy import case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, any_, case, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.exceptions import DuplicateException, NotFoundException, ValidationException
 from app.models.comment import Comment
-from app.models.message import Message
+from app.models.message import Conversation, Message
 from app.models.post import Post, PostStatus
 from app.models.report import Report, ReportReason, ReportStatus, ReportTargetType
 from app.models.report_triage import ReportTriage, TriageSeverity
 from app.models.user import User
+from app.services.case_service import ADMIN_ROLES, MODERATION_ROLES, has_any_role
 
 
-async def _validate_target_exists(db: AsyncSession, target_type: ReportTargetType, target_id: UUID) -> None:
+async def _reported_member_id(
+    db: AsyncSession, target_type: ReportTargetType, target_id: UUID, reporter_id: UUID
+) -> UUID:
+    """Who is being reported. Raises unless the target exists and the reporter could have seen it."""
     if target_type == ReportTargetType.POST:
         # Only public posts: GET /v1/posts/{id} 404s for anything else, so the
         # moderators handling the report couldn't open it.
-        result = await db.execute(
-            select(Post.id).where(
-                Post.id == target_id,
-                Post.deleted_at.is_(None),
-                Post.status.in_((PostStatus.ACTIVE.value, PostStatus.RESOLVED.value)),
-            )
+        query = select(Post.author_id).where(
+            Post.id == target_id,
+            Post.deleted_at.is_(None),
+            Post.status.in_((PostStatus.ACTIVE.value, PostStatus.RESOLVED.value)),
         )
     elif target_type == ReportTargetType.COMMENT:
-        result = await db.execute(select(Comment.id).where(Comment.id == target_id, Comment.deleted_at.is_(None)))
+        query = select(Comment.author_id).where(Comment.id == target_id, Comment.deleted_at.is_(None))
     elif target_type == ReportTargetType.MESSAGE:
-        result = await db.execute(select(Message.id).where(Message.id == target_id))
+        # Messages are private: only the two in the chat can have read one.
+        query = (
+            select(Message.sender_id)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(Message.id == target_id, or_(Conversation.user_a == reporter_id, Conversation.user_b == reporter_id))
+        )
     elif target_type == ReportTargetType.USER:
-        result = await db.execute(select(User.id).where(User.id == target_id, User.deleted_at.is_(None)))
+        query = select(User.id).where(User.id == target_id, User.deleted_at.is_(None))
     else:
         raise ValidationException("Unsupported report target type")
 
-    if result.scalar_one_or_none() is None:
+    member_id = await db.scalar(query)
+    if member_id is None:
         raise NotFoundException(f"{target_type.value} target not found")
+    return member_id
 
 
 async def create_report(
@@ -48,10 +57,8 @@ async def create_report(
     description: str | None,
 ) -> Report:
     """Create report and reject duplicates by same reporter on same target."""
-    await _validate_target_exists(db, target_type, target_id)
-
-    # Prevent self-reporting when the target is a user
-    if target_type == ReportTargetType.USER and target_id == reporter_id:
+    # Prevent self-reporting, also of something they wrote
+    if await _reported_member_id(db, target_type, target_id, reporter_id) == reporter_id:
         raise ValidationException("You cannot report yourself")
 
     existing_result = await db.execute(
@@ -87,8 +94,23 @@ async def get_report_by_id(db: AsyncSession, report_id: UUID) -> Report:
     return report
 
 
+def _about_the_team_or(moderator: User) -> ColumnElement[bool]:
+    """SQL condition: the report is about ``moderator`` or someone on the team, or something they wrote."""
+    members = select(User.id).where(
+        or_(User.id == moderator.id, *(role == any_(User.roles) for role in MODERATION_ROLES))
+    )
+    targets = {
+        ReportTargetType.USER: members,
+        ReportTargetType.POST: select(Post.id).where(Post.author_id.in_(members)),
+        ReportTargetType.COMMENT: select(Comment.id).where(Comment.author_id.in_(members)),
+        ReportTargetType.MESSAGE: select(Message.id).where(Message.sender_id.in_(members)),
+    }
+    return or_(*(and_(Report.target_type == kind.value, Report.target_id.in_(ids)) for kind, ids in targets.items()))
+
+
 async def list_reports(
     db: AsyncSession,
+    viewer: User,
     status: ReportStatus | None = None,
     page: int = 1,
     per_page: int = 20,
@@ -96,10 +118,16 @@ async def list_reports(
 ) -> tuple[list[Report], int]:
     """List reports with optional status filter.
 
+    Moderators don't get reports about themselves or the team. They can't act on
+    those (see moderation_service), and a report names whoever sent it. Admins
+    get every report, so none goes unseen.
+
     ``urgent_first`` (AI triage enabled) sorts reason=crisis reports, and reports
     whose AI triage came back urgent, ahead of everything else.
     """
     query = select(Report)
+    if not has_any_role(viewer, ADMIN_ROLES):
+        query = query.where(~_about_the_team_or(viewer))
     if status:
         query = query.where(Report.status == status.value)
 

@@ -14,8 +14,6 @@ Two rules keep accounts apart:
   are handed to new people, ids are not.
 """
 
-import hashlib
-import hmac
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -35,7 +33,7 @@ from app.core.exceptions import (
     NotFoundException,
     ValidationException,
 )
-from app.core.security import hash_token
+from app.core.security import hash_token, keyed_hash
 from app.models.user import User
 from app.models.whatsapp import WhatsAppCheck
 from app.services import auth_service
@@ -78,10 +76,6 @@ def require_on() -> None:
 
 def _is_member_only(user: User) -> bool:
     return set(user.roles) <= {UserRole.HELPER.value, UserRole.HELP_SEEKER.value}
-
-
-def _keyed(purpose: str, value: str) -> str:
-    return hmac.new(settings.APP_SECRET_KEY.encode(), f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
 
 
 async def start(db: AsyncSession, user: User | None, user_agent: str) -> Started:
@@ -130,7 +124,7 @@ async def receive(db: AsyncSession, message: Incoming) -> None:
     elif not wording.same_text(message.text, expected):
         check.problem = CHANGED
     else:
-        sender_key = _keyed("whatsapp-sender", message.user_id or message.phone or "")
+        sender_key = keyed_hash("whatsapp-sender", message.user_id or message.phone or "")
         recent = await db.scalar(select(func.count(WhatsAppCheck.id)).where(WhatsAppCheck.sender_key == sender_key))
         if (recent or 0) >= MAX_PER_SENDER_PER_HOUR:
             check.problem = TOO_MANY
@@ -273,7 +267,7 @@ def unlink(user: User) -> None:
 def known_browser_value(user: User) -> str:
     """Cookie for a browser this member used WhatsApp sign-in on. Changes when they link again."""
     linked_at = user.whatsapp_linked_at.astimezone(UTC).isoformat() if user.whatsapp_linked_at else ""
-    return _keyed("whatsapp-known-browser", f"{user.id}:{linked_at}")
+    return keyed_hash("whatsapp-known-browser", f"{user.id}:{linked_at}")
 
 
 def is_known_browser(user: User, cookie: str | None) -> bool:
@@ -282,7 +276,7 @@ def is_known_browser(user: User, cookie: str | None) -> bool:
 
 def _not_me_key() -> str:
     # Its own key, so this token can never pass for an access token.
-    return _keyed("whatsapp-not-me", "key")
+    return keyed_hash("whatsapp-not-me", "key")
 
 
 def not_me_link(user: User) -> str:
