@@ -433,7 +433,7 @@ async def test_blocked_members_can_neither_offer_nor_be_accepted(
 
     await helper.remove(ravi)
     assert (await helper.offer()).status_code == 403
-    assert await helper.sees_address() is False
+    assert (await helper.client.get(helper.post_url, headers=helper.headers)).status_code == 404
 
 
 @pytest.mark.asyncio

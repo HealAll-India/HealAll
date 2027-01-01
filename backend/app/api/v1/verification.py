@@ -32,12 +32,13 @@ router = APIRouter(prefix="/verification", tags=["verification"])
     dependencies=[VERIFIER_DEPENDENCY],
 )
 async def get_verification_queue(
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=50),
 ) -> VerificationQueueResponse:
     """List submitted posts pending verifier action."""
-    posts, total = await verification_service.get_pending_posts(db, page=page, per_page=per_page)
+    posts, total = await verification_service.get_pending_posts(db, current_user, page=page, per_page=per_page)
 
     author_ids = list({post.author_id for post in posts})
     author_map: dict[UUID, User] = {}
