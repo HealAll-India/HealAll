@@ -3,7 +3,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -44,38 +43,28 @@ async def get_feed(
         per_page=per_page,
     )
 
-    # Get all unique author IDs
-    author_ids = list({post.author_id for post in posts})
-
-    # Fetch all authors in one query
-    authors_result = await db.execute(select(User).where(User.id.in_(author_ids)))
-    authors = {author.id: author for author in authors_result.scalars().all()}
-
-    items = []
-    for post in posts:
-        author = authors.get(post.author_id)
-        if author:
-            items.append(
-                PostSummary(
-                    id=post.id,
-                    title=post.title,
-                    description=post.description[:200] + "..." if len(post.description) > 200 else post.description,
-                    category=post.category,
-                    urgency=post.urgency,
-                    city=post.city,
-                    pincode=post.pincode,
-                    society=post.society,
-                    for_someone_else=post.on_behalf_of is not None,
-                    status=post.status,
-                    author=AuthorInfo(
-                        id=author.id,
-                        name=user_service.shown_name(author, current_user),
-                        verification_level=author.verification_level,
-                        id_verified=identity_service.shown_id_verified(author),
-                    ),
-                    created_at=post.created_at,
-                )
-            )
+    items = [
+        PostSummary(
+            id=post.id,
+            title=post.title,
+            description=post.description[:200] + "..." if len(post.description) > 200 else post.description,
+            category=post.category,
+            urgency=post.urgency,
+            city=post.city,
+            pincode=post.pincode,
+            society=post.society,
+            for_someone_else=post.on_behalf_of is not None,
+            status=post.status,
+            author=AuthorInfo(
+                id=author.id,
+                name=user_service.shown_name(author, current_user),
+                verification_level=author.verification_level,
+                id_verified=identity_service.shown_id_verified(author),
+            ),
+            created_at=post.created_at,
+        )
+        for post, author in posts
+    ]
 
     return FeedResponse(
         items=items,

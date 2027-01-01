@@ -1,6 +1,6 @@
 """Admin-only aggregate queries."""
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, ScalarSelect, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.case import Case, CaseStatus
@@ -15,46 +15,20 @@ _PENDING_REPORT_STATUSES = {ReportStatus.PENDING.value, ReportStatus.REVIEWING.v
 
 async def get_platform_stats(db: AsyncSession) -> AdminStatsResponse:
     """Return platform-wide counts for the admin dashboard. Single round-trip via subqueries."""
-    total_users, verified_users, suspended_users = (
-        await db.execute(
-            select(
-                func.count(User.id),
-                func.count(User.id).filter(User.verification_level >= 1),
-                func.count(User.id).filter(User.is_active.is_(False)),
-            ).where(User.deleted_at.is_(None))
+
+    def count(model: type[User | Post | Case | Report], *where: ColumnElement[bool]) -> ScalarSelect[int]:
+        return select(func.count(model.id)).where(*where).scalar_subquery()
+
+    members, posts = User.deleted_at.is_(None), Post.deleted_at.is_(None)
+    totals = await db.execute(
+        select(
+            count(User, members).label("total_users"),
+            count(User, members, User.verification_level >= 1).label("verified_users"),
+            count(User, members, User.is_active.is_(False)).label("suspended_users"),
+            count(Post, posts, Post.status == PostStatus.ACTIVE.value).label("active_posts"),
+            count(Post, posts, Post.status == PostStatus.SUBMITTED.value).label("pending_verifications"),
+            count(Case, Case.status.in_(_OPEN_CASE_STATUSES)).label("open_cases"),
+            count(Report, Report.status.in_(_PENDING_REPORT_STATUSES)).label("pending_reports"),
         )
-    ).one()
-
-    (active_posts,) = (
-        await db.execute(
-            select(func.count(Post.id)).where(
-                Post.status == PostStatus.ACTIVE.value,
-                Post.deleted_at.is_(None),
-            )
-        )
-    ).one()
-
-    (pending_verifications,) = (
-        await db.execute(
-            select(func.count(Post.id)).where(
-                Post.status == PostStatus.SUBMITTED.value,
-                Post.deleted_at.is_(None),
-            )
-        )
-    ).one()
-
-    (open_cases,) = (await db.execute(select(func.count(Case.id)).where(Case.status.in_(_OPEN_CASE_STATUSES)))).one()
-
-    (pending_reports,) = (
-        await db.execute(select(func.count(Report.id)).where(Report.status.in_(_PENDING_REPORT_STATUSES)))
-    ).one()
-
-    return AdminStatsResponse(
-        total_users=total_users,
-        verified_users=verified_users,
-        suspended_users=suspended_users,
-        active_posts=active_posts,
-        open_cases=open_cases,
-        pending_verifications=pending_verifications,
-        pending_reports=pending_reports,
     )
+    return AdminStatsResponse(**totals.one()._mapping)

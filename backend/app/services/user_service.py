@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, delete, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.core.constants import UserRole, VerificationLevel
 from app.core.exceptions import DuplicateException, ForbiddenException, NotFoundException
@@ -28,9 +28,9 @@ def shown_name(person: User, viewer: User) -> str:
 async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User:
     """Get user by ID with skills loaded."""
     result = await db.execute(
-        select(User).options(selectinload(User.skills)).where(User.id == user_id, User.deleted_at.is_(None))
+        select(User).options(joinedload(User.skills)).where(User.id == user_id, User.deleted_at.is_(None))
     )
-    user = result.scalar_one_or_none()
+    user = result.unique().scalar_one_or_none()
 
     if not user:
         raise NotFoundException("User not found")

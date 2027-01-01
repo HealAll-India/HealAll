@@ -25,10 +25,10 @@ from app.models.user import User
 from app.services import identity_service, signup_service, user_service
 from app.services.case_service import (
     VERIFIER_ROLES,
-    can_see_exact_location,
     get_case_and_post,
     has_any_role,
     is_on_case,
+    who_can_see_exact_location,
 )
 
 # After a no, how long until the same person can ask again. Same as for messages.
@@ -175,7 +175,9 @@ async def list_helpers(db: AsyncSession, case_id: UUID, current_user: User) -> l
         )
         .order_by(CaseHelper.offered_at, CaseHelper.id)
     )
-    return [(helper, user, await can_see_exact_location(db, post, user)) for helper, user in rows.all()]
+    found = rows.all()
+    seeing = await who_can_see_exact_location(db, post, [user for _, user in found])
+    return [(helper, user, user.id in seeing) for helper, user in found]
 
 
 def _say_no(case: Case, post: Post, helper: CaseHelper, actor: User) -> None:
