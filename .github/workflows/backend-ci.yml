@@ -175,7 +175,7 @@ jobs:
           - shard: cases-messages
             paths: >-
               tests/integration/test_removed_verifier.py
-              tests/test_health.py
+              tests/test_health.py tests/test_wake_up.py
               tests/integration/test_cases.py
               tests/integration/test_case_closing.py
               tests/integration/test_case_helpers.py

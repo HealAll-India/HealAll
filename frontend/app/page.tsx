@@ -6,7 +6,6 @@ import { HomeAbout } from "@/components/landing/home-about";
 import { HomeFilm } from "@/components/landing/home-film";
 import { HomeGetApp } from "@/components/landing/home-get-app";
 import { LiveStats } from "@/components/landing/live-stats";
-import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SocialLinks } from "@/components/social/social-links";
@@ -124,15 +123,19 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right: live feed preview card */}
+          {/* Right: who sees requests, and the live totals */}
           <div className="land__device">
             <div className="land__feed">
               <div className="land__feed-head">
                 <div className="logo-mark" style={{ width: 28, height: 28, borderRadius: 8 }} aria-hidden="true" />
-                <span className="land__feed-title">Feed · live</span>
+                <span className="land__feed-title">Help requests</span>
                 <LiveFeedHeadCount />
               </div>
-              <LiveFeedPreview limit={3} />
+              <div className="land__members">
+                <strong>Only members see requests</strong>
+                <p>They come from real people in need, so they aren&apos;t shown on this page.</p>
+                <Link href="/login">Sign in to see who needs help</Link>
+              </div>
               <LiveImpactStrip />
             </div>
           </div>

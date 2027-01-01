@@ -94,7 +94,6 @@
   align-items: flex-start;
   gap: 10px;
 }
-.public-post-view__avatar,
 .pd-avatar {
   width: 44px;
   height: 44px;
@@ -112,7 +111,6 @@
 .pd-author-meta { flex: 1; }
 .public-post-view__author-name,
 .pd-author-name { font-size: 14px; font-weight: 700; color: var(--text); }
-.public-post-view__author-sub,
 .pd-author-sub { font-size: 11px; color: var(--text-subtle); }
 .public-post-view__title,
 .pd-title { margin: 4px 0 0; font-size: 20px; font-weight: 800; }
