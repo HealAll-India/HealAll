@@ -2,10 +2,10 @@
 #
 # One-shot bootstrap deploy for the HealAll media CFN stack.
 #
-# Run this once locally (root credentials are fine) to provision the buckets
-# and IAM identities.  Afterwards, the GitHub Actions workflow
-# (.github/workflows/aws-infra.yml) keeps the stack in sync on every push to
-# main that touches infra/aws/cloudformation/.
+# Run this once locally, as an IAM admin and not as the root user, to provision
+# the buckets and IAM identities.  Afterwards, the GitHub Actions workflow
+# (.github/workflows/aws-infra.yml) applies changes to the template on main,
+# once the repository variable AWS_DEPLOY_ROLE_ARN is set.
 #
 # Prerequisites:
 #   * awscli v2 installed and `aws sts get-caller-identity` works.
