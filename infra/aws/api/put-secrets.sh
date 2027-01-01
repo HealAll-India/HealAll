@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Put the API's secrets from .env.<env> into the Secrets Manager secret
-# healall-api-<env>/app, which the bootstrap stack creates. The Lambda
-# function reads that secret at start-up. Run it by hand, with an admin
+# Put the API's secrets from .env.<env> into one encrypted Parameter Store
+# entry, /healall-api-<env>/app, replacing what is there. The Lambda function
+# reads it at start-up. Run it by hand, with an admin
 # login, whenever a secret changes; CI never writes it.
 #
 # Usage:
@@ -13,7 +13,7 @@ set -euo pipefail
 
 ENVIRONMENT="${ENVIRONMENT:-prod}"
 REGION="${AWS_REGION:-ap-south-1}"
-SECRET_ID="healall-api-${ENVIRONMENT}/app"
+PARAMETER="/healall-api-${ENVIRONMENT}/app"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ENV_FILE="${ENV_FILE:-${HERE}/.env.${ENVIRONMENT}}"
 
@@ -32,6 +32,7 @@ for name in "${REQUIRED[@]}"; do
   [ -n "${!name:-}" ] || { echo "${name} is empty in ${ENV_FILE}" >&2; exit 1; }
 done
 
+# The free Standard tier holds up to 4 KB, which is plenty for these.
 # Build the JSON in Python so quotes and & in values are escaped properly, and
 # pass it on stdin so it never shows in the process list.
 export SECRET_NAMES="${REQUIRED[*]} ${OPTIONAL[*]}"
@@ -39,7 +40,7 @@ python3 -c '
 import json, os
 names = os.environ["SECRET_NAMES"].split()
 print(json.dumps({n: os.environ[n] for n in names if os.environ.get(n)}))
-' | aws secretsmanager put-secret-value --region "${REGION}" --secret-id "${SECRET_ID}" \
-      --secret-string file:///dev/stdin --query VersionId --output text >/dev/null
+' | aws ssm put-parameter --region "${REGION}" --name "${PARAMETER}" --type SecureString \
+      --tier Standard --overwrite --value file:///dev/stdin --query Version --output text >/dev/null
 
-echo "==> Updated ${SECRET_ID} in ${REGION}"
+echo "==> Updated ${PARAMETER} in ${REGION}"

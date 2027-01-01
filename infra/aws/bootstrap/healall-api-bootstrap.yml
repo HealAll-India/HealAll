@@ -11,7 +11,9 @@ Description: >
       on main of HealAll-India/HealAll, limited to the healall-api resources
     * ECR repository healall-api (keeps the last 5 images)
     * A monthly AWS Budgets alarm for the whole account, emailed to you
-    * Secret healall-api-prod/app (set by put-secrets.sh; CI only reads it)
+    * Secret healall-api-prod/app, the old home of the API's secrets. They now
+      live in Parameter Store at /healall-api-prod/app (set by put-secrets.sh;
+      CI only reads it)
     * Policy healall-api-prod-runtime: what the function may do
 
   Free except ECR storage (about $0.10 per GB-month) and the secret
@@ -121,8 +123,11 @@ Resources:
               StringLike:
                 "aws:sourceArn": !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:healall-api-*"
 
-  # The API's secrets as one JSON object. CloudFormation creates it with a
-  # placeholder and never touches the value again; put-secrets.sh sets it.
+  # Where the API's secrets used to live. Unused once the API reads
+  # /healall-api-<env>/app from Parameter Store, which is free; remove it, and
+  # the two statements that read it, after that. Until then don't edit its
+  # properties, not even the description: an update of this resource could put
+  # the "{}" placeholder back over the real secrets.
   AppSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -139,6 +144,12 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
+          # The default key (aws/ssm) lets whoever may read the parameter
+          # decrypt it, so no KMS statement is needed.
+          - Sid: ReadAppParameter
+            Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/healall-api-${Environment}/app"
           - Sid: ReadAppSecret
             Effect: Allow
             Action: secretsmanager:GetSecretValue
@@ -348,6 +359,10 @@ Resources:
               # and the two app keys from it, so they live in one place. Only
               # main can assume this role, and main can already ship code that
               # reads the secret at runtime, so this widens nothing in practice.
+              - Sid: ReadAppParameterForMigrations
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/healall-api-${Environment}/app"
               - Sid: ReadAppSecretForMigrations
                 Effect: Allow
                 Action: secretsmanager:GetSecretValue
@@ -392,7 +407,7 @@ Outputs:
   RepositoryUri:
     Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/healall-api"
   AppSecretArn:
-    Description: Fill it with infra/aws/api/put-secrets.sh.
+    Description: The old secret. put-secrets.sh now fills /healall-api-<env>/app in Parameter Store.
     Value: !Ref AppSecret
   RuntimePolicyArn:
     Value: !Ref ApiRuntimePolicy
