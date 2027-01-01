@@ -13,7 +13,7 @@ WORKDIR /build
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 COPY requirements.txt ./
-RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+RUN pip install --no-cache-dir --no-compile --require-hashes -r requirements.txt
 
 # Runtime: the virtualenv, the adapter and the code, run as a non-root user
 # (here and in deploy.sh's `docker run` migration step). The app only reads
@@ -34,6 +34,12 @@ ENV PATH=/opt/venv/bin:$PATH \
 
 WORKDIR /app
 COPY . .
+# Python compiles a file when it is imported, unless the result is on disk. The
+# base image has none for the standard library and Lambda's disk is read-only,
+# so every cold start would do it again. unchecked-hash: the result counts
+# whatever the files' dates are after the trip to Lambda. A file that can't be
+# compiled is no reason to stop a deploy.
+RUN python -m compileall -q --invalidation-mode unchecked-hash /usr/local/lib /opt/venv/lib app || true
 USER app
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
