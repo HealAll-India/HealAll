@@ -83,7 +83,6 @@ When generating or modifying code in `backend/app/services/**`:
 ## Infrastructure quirks (production)
 
 - **Railway blocks SMTP ports 25/465/587** — use `ResendProvider` (HTTPS to api.resend.com, port 443).
-- **bcrypt pinned `>=4.0.1,<4.1`** in `backend/pyproject.toml`. passlib 1.7.4 breaks on bcrypt ≥4.1 (removed `__about__`). **Never** remove the upper bound.
 - **Celery worker is a separate Railway service** — code is in `backend/app/worker/`, command: `celery -A app.worker.celery_app worker --loglevel=info`.
 
 ---
