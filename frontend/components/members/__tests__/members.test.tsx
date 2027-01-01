@@ -38,6 +38,17 @@ describe("MembersPage", () => {
     expect(api.apiGet).not.toHaveBeenCalled();
   });
 
+  it("asks for an invite code first, then shows the list once one is added", async () => {
+    useAuthStore.getState().updateSession({ ...PRIYA, needs_invite: true });
+    api.apiGet.mockResolvedValue(page([member("Asha")]));
+    render(<MembersPage />);
+    expect(screen.getByText(/you need an invite code to see/i)).toBeTruthy();
+    expect(api.apiGet).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Invite code"), { target: { value: "HEAL-ABC123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add code" }));
+    expect(await screen.findByText("Asha")).toBeTruthy();
+  });
+
   it("shows each member, keeping their own tag apart from HealAll's badge", async () => {
     api.apiGet.mockResolvedValue(page([
       member("Asha", { skills: ["A", "B", "C", "D", "E", "F"], member_tag: "student", is_you: true }),

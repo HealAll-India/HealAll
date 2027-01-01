@@ -111,7 +111,7 @@ export function AccountMenu({ user, onSignOut }: Props) {
           <Link role="menuitem" href="/cases" className="menu__item">
             <Users size={18} aria-hidden="true" /> Cases
           </Link>
-          {MEMBERS_PAGE_OPEN ? (
+          {MEMBERS_PAGE_OPEN && !user.needs_invite ? (
             <Link role="menuitem" href="/members" className="menu__item">
               <Contact size={18} aria-hidden="true" /> Members
             </Link>

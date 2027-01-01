@@ -15,6 +15,7 @@ from app.core.exceptions import (
     NotFoundException,
     RateLimitException,
 )
+from app.models.case import Case, CaseHelper, CaseHelperStatus
 from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, Message
 from app.models.post import Post
 from app.models.privacy import UserBlock
@@ -93,6 +94,22 @@ async def _open_chat(db: AsyncSession, one: UUID, other: UUID, post_id: UUID | N
     )
 
 
+async def _accepted_to_help(db: AsyncSession, helper_id: UUID, post_id: UUID | None, author_id: UUID) -> bool:
+    """Whether the author of this request accepted this member as a helper on it."""
+    found = await db.scalar(
+        select(CaseHelper.id)
+        .join(Case, Case.id == CaseHelper.case_id)
+        .join(Post, Post.id == Case.post_id)
+        .where(
+            Post.id == post_id,
+            Post.author_id == author_id,
+            CaseHelper.user_id == helper_id,
+            CaseHelper.status == CaseHelperStatus.ACTIVE.value,
+        )
+    )
+    return found is not None
+
+
 async def request_consent(
     db: AsyncSession,
     current_user: User,
@@ -100,7 +117,8 @@ async def request_consent(
     post_id: UUID | None,
 ) -> DMConsentRequest:
     """Create DM consent request, enforcing block and cooldown rules."""
-    signup_service.ensure_invited(current_user)
+    if current_user.joined_without_invite and not await _accepted_to_help(db, to_user_id, post_id, current_user.id):
+        signup_service.ensure_invited(current_user)
     if current_user.id == to_user_id:
         raise ForbiddenException("Cannot request DM consent from yourself")
 
@@ -343,7 +361,7 @@ async def list_conversations(db: AsyncSession, current_user: User) -> list[Conve
             ConversationSummary(
                 conversation=conversation,
                 other_member_id=other_id,
-                other_member_name=FORMER_MEMBER_NAME if gone else other.name,
+                other_member_name=FORMER_MEMBER_NAME if gone else user_service.shown_name(other, current_user),
                 other_member_avatar_url=None if gone else other.avatar_url,
                 last_message=None if is_blocked else newest_message,
                 latest_message_at=newest_message.created_at if newest_message else None,
