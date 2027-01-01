@@ -69,12 +69,6 @@ async def get_user_by_google_sub(db: AsyncSession, google_sub: str) -> User | No
     return result.scalar_one_or_none()
 
 
-async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
-    """Find an active user by email."""
-    result = await db.execute(select(User).where(User.email == email, User.deleted_at.is_(None)))
-    return result.scalar_one_or_none()
-
-
 async def get_user_by_phone(db: AsyncSession, phone: str) -> User | None:
     """Find an active user by phone."""
     result = await db.execute(select(User).where(User.phone == phone, User.deleted_at.is_(None)))
@@ -101,7 +95,7 @@ async def resolve_existing_google_user(db: AsyncSession, google_payload: dict) -
     if user:
         return user
 
-    user = await get_user_by_email(db, email)
+    user = await auth_service.get_user_by_email(db, email)
     if user:
         await link_google_sub(db, user, google_sub)
         return user
@@ -124,7 +118,7 @@ async def create_google_user(
     google_sub: str = google_payload["sub"]
 
     # Check for duplicates
-    if await get_user_by_email(db, email) is not None:
+    if await auth_service.get_user_by_email(db, email) is not None:
         raise DuplicateException("Email already registered")
 
     existing_phone = await db.execute(select(User).where(User.phone == signup_data.phone, User.deleted_at.is_(None)))
@@ -137,7 +131,7 @@ async def create_google_user(
     user = User(
         name=name,
         phone=signup_data.phone,
-        email=email,
+        email=email.lower(),
         city=signup_data.city,
         age_range=signup_data.age_range.value,
         roles=[role.value for role in signup_data.roles],
@@ -172,7 +166,7 @@ async def resolve_google_login(db: AsyncSession, google_payload: dict) -> User:
         return user
 
     # Link on first Google login for users who signed up via OTP
-    user = await get_user_by_email(db, email)
+    user = await auth_service.get_user_by_email(db, email)
     if user:
         await link_google_sub(db, user, google_sub)
         return user

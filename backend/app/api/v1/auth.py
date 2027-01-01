@@ -15,6 +15,7 @@ from app.core.exceptions import (
     DuplicateException,
     EmailNotSentException,
     InvalidOTPException,
+    NotFoundException,
     UnauthenticatedException,
 )
 from app.core.limiter import client_ip, limiter
@@ -60,18 +61,22 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
     )
 
 
-async def _check_otp(db: AsyncSession, phone_or_email: str, otp_code: str) -> None:
-    """Verify an OTP, keeping a wrong guess on the attempt counter.
+async def _check_otp(db: AsyncSession, typed: str, otp_code: str) -> User:
+    """Verify an OTP and return whose it is, keeping a wrong guess on the attempt counter.
 
     get_db rolls back when a route raises, which would also undo the counter
     increment and leave OTP_MAX_ATTEMPTS unenforced. So a wrong guess is
     committed before its error goes back.
     """
+    user = await auth_service.get_user_by_email(db, typed)
     try:
-        await auth_service.verify_otp_code(db, phone_or_email, otp_code)
+        await auth_service.verify_otp_code(db, auth_service.code_address(user, typed), otp_code)
     except InvalidOTPException:
         await db.commit()
         raise
+    if user is None:
+        raise NotFoundException("User not found")
+    return user
 
 
 async def _wait_as_if_emailed(started: float) -> None:
@@ -226,11 +231,7 @@ async def verify_otp(
 
     Once the email is verified, the member reaches verification level 1.
     """
-    # Verify OTP
-    await _check_otp(db, verify_data.phone_or_email, verify_data.otp_code)
-
-    # Get user
-    user = await auth_service.get_user_by_phone_or_email(db, verify_data.phone_or_email)
+    user = await _check_otp(db, verify_data.phone_or_email, verify_data.otp_code)
 
     # Codes only go by email, so this verifies the email address.
     user = await auth_service.mark_email_verified(db, user)
@@ -278,8 +279,8 @@ async def resend_otp(
     # be used to mail strangers. All else is the same either way, down to a code
     # that nobody gets, so that no answer from here, /token or /verify-otp tells
     # which addresses have accounts.
-    address = resend_data.phone_or_email
-    user = await auth_service.get_user_by_email(db, address)
+    user = await auth_service.get_user_by_email(db, resend_data.phone_or_email)
+    address = auth_service.code_address(user, resend_data.phone_or_email)
     code = auth_service.review_code_for(user) if user else None
     otp, _ = await auth_service.create_otp(db, address, purpose="login", code=code, emailed=user is not None)
     await db.commit()
@@ -304,11 +305,7 @@ async def login(
 
     Returns access token and sets refresh token in httpOnly cookie.
     """
-    # Verify OTP
-    await _check_otp(db, login_data.phone_or_email, login_data.otp_code)
-
-    # Get user
-    user = await auth_service.get_user_by_phone_or_email(db, login_data.phone_or_email)
+    user = await _check_otp(db, login_data.phone_or_email, login_data.otp_code)
     if not user.email_verified:
         # The code went to this address, as the one at sign-up did.
         user = await auth_service.mark_email_verified(db, user)

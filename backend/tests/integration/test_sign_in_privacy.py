@@ -16,6 +16,7 @@ from app.core.constants import OTP_MAX_ATTEMPTS
 from app.models.invite import InviteCode
 from app.models.usage import DailyCodeEmails
 from app.models.user import OTPAttempt, User
+from app.schemas.auth import GoogleSignupRequest
 from app.services import auth_service, google_auth_service, notification_service
 
 MEMBER, STRANGER = "member@example.com", "stranger@example.com"
@@ -67,8 +68,9 @@ async def test_every_answer_is_the_same_with_or_without_an_account(
         given = [await _post(client, "resend-otp", phone_or_email=address)]
         for _ in range(OTP_MAX_ATTEMPTS + 1):
             given.append(await _post(client, path, phone_or_email=address, otp_code="999999"))
-        for _ in range(5):  # the fifth is one code too many this hour
-            given.append(await _post(client, "resend-otp", phone_or_email=address))
+        for typed in (address, address.upper(), address.title(), address, address.upper()):
+            # The fifth is one code too many this hour, however it is typed.
+            given.append(await _post(client, "resend-otp", phone_or_email=typed))
         return [(answer.status_code, answer.text) for answer in given]
 
     of_a_member = await answers(MEMBER)
@@ -115,6 +117,98 @@ async def test_trying_to_sign_in_first_does_not_stop_someone_from_joining(
     joined = await client.post("/v1/auth/signup", json=form)
     assert joined.status_code == 201, joined.text
     assert sent == [STRANGER]
+
+
+async def _add(db: AsyncSession, name: str, email: str, number: int) -> User:
+    """Somebody who joined when addresses were still saved as typed."""
+    user = User(
+        name=name,
+        phone=f"+9198111{number:05}",
+        email=email,
+        city="Pune",
+        age_range="25-34",
+        roles=["helper"],
+        phone_verified=True,
+    )
+    db.add(user)
+    await db.commit()
+    return user
+
+
+@pytest.mark.parametrize("path", ["token", "verify-otp"])
+async def test_an_address_can_be_typed_with_other_capitals(
+    client: AsyncClient, db_session: AsyncSession, sent: list[str], monkeypatch: pytest.MonkeyPatch, path: str
+):
+    monkeypatch.setattr(auth_service, "generate_otp", lambda: "111111")
+    priya = await _add(db_session, "Priya", "Priya@example.com", 31)
+
+    assert (await _post(client, "resend-otp", phone_or_email="priya@example.com")).status_code == 200
+    assert sent == ["Priya@example.com"]  # where the account's mail has always gone
+    answer = await _post(client, path, phone_or_email="PRIYA@example.com", otp_code="111111")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["user"]["id"] == str(priya.id)
+
+
+async def test_a_code_opens_only_the_account_it_was_sent_to(
+    client: AsyncClient, db_session: AsyncSession, sent: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    """Two older accounts can differ in nothing but capitals: then the one typed is meant."""
+    monkeypatch.setattr(auth_service, "generate_otp", lambda: "111111")
+    first, second = "Ravi@example.com", "ravi@example.com"
+    accounts = {email: await _add(db_session, "Ravi", email, n) for n, email in enumerate((first, second), 41)}
+
+    assert (await _post(client, "resend-otp", phone_or_email=first)).status_code == 200
+    assert sent == [first]
+    assert (await _post(client, "token", phone_or_email=second, otp_code="111111")).status_code == 404
+    answer = await _post(client, "token", phone_or_email=first, otp_code="111111")
+    assert answer.json()["user"]["id"] == str(accounts[first].id)
+
+
+async def test_joining_twice_with_other_capitals_makes_one_account(
+    client: AsyncClient, db_session: AsyncSession, sent: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(auth_service, "generate_otp", lambda: "111111")
+    expires = datetime.now(UTC) + timedelta(days=1)
+    db_session.add(InviteCode(code="HEAL-JOINNOW", created_by=uuid4(), max_uses=2, expires_at=expires))
+    await db_session.commit()
+    form = {
+        "name": "Meera",
+        "city": "Pune",
+        "age_range": "25-34",
+        "invite_code": "HEAL-JOINNOW",
+        "roles": ["help_seeker"],
+    }
+    for email, phone in (("Meera@Example.com", "+919811100051"), ("meera@example.com", "+919811100052")):
+        joined = await client.post("/v1/auth/signup", json={**form, "email": email, "phone": phone})
+        assert joined.status_code == 201, joined.text
+
+    assert (await db_session.scalars(select(User.email))).all() == ["meera@example.com"]
+    assert sent == ["meera@example.com"] * 2
+    answer = await _post(client, "verify-otp", phone_or_email="Meera@Example.com", otp_code="111111")
+    assert answer.status_code == 200, answer.text
+
+
+async def test_google_finds_an_account_whatever_the_capitals(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    priya = await _add(db_session, "Priya", "Priya@example.com", 61)
+    payload = {"sub": "google-3", "email": "priya@Example.com", "name": "Priya", "email_verified": True}
+
+    async def verified(*_: object, **__: object) -> dict:
+        return payload
+
+    monkeypatch.setattr(google_auth_service, "verify_google_token", verified)
+    answer = await client.post("/v1/auth/google/login", json={"id_token": "a-google-token"})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["user"]["id"] == str(priya.id)
+
+
+async def test_an_account_made_with_google_is_saved_without_capitals(db_session: AsyncSession):
+    form = GoogleSignupRequest(
+        id_token="a-google-token", phone="+919811100071", city="Pune", age_range="25-34", roles=["helper"]
+    )
+    payload = {"sub": "google-4", "email": "Kiran@Example.com", "name": "Kiran"}
+    assert (await google_auth_service.create_google_user(db_session, form, payload)).email == "kiran@example.com"
 
 
 async def test_a_stolen_hash_says_nothing_without_our_key(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch):
