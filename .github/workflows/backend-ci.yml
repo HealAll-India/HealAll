@@ -226,6 +226,11 @@ jobs:
           --health-retries 5
 
     env:
+      # Python 3.12's own line counter: quicker than coverage's default, and it
+      # also counts lines that run inside SQLAlchemy's async layer.
+      COVERAGE_CORE: sysmon
+      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
+
       # App
       APP_ENV: development
       APP_DEBUG: "false"
@@ -290,6 +295,7 @@ jobs:
         working-directory: backend
 
       - name: Upload coverage
+        if: env.HAS_CODECOV_TOKEN == 'true'
         uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac  # v5
         with:
           files: backend/coverage-${{ matrix.shard }}.xml
