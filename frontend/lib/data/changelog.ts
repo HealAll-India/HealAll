@@ -22,6 +22,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.7",
+    date: "2027-01-01",
+    title: "An invite code to help in person",
+    items: [
+      { tag: "feature", text: "Joining someone's case to help needs an invite code. Everyone who is a member today already has theirs, so nothing changes for them." },
+      { tag: "fix", text: "Invite codes typed in small letters work too." }
+    ]
+  },
+  {
     version: "v0.21.6",
     date: "2027-01-01",
     title: "Help requests are for members",
