@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -75,8 +75,8 @@ async def add_skill(db: AsyncSession, user_id: UUID, skill: str) -> UserSkill:
     if existing:
         raise DuplicateException(f"Skill '{skill}' already added")
 
-    count = select(func.count()).select_from(UserSkill).where(UserSkill.user_id == user_id)
-    if (await db.scalar(count) or 0) >= MAX_SKILLS:
+    listed = await db.scalars(select(UserSkill.id).where(UserSkill.user_id == user_id))
+    if len(listed.all()) >= MAX_SKILLS:
         raise ValidationException(f"You can list up to {MAX_SKILLS} skills")
 
     user_skill = UserSkill(user_id=user_id, skill=skill)
