@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, any_, case, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -96,7 +96,9 @@ async def get_report_by_id(db: AsyncSession, report_id: UUID) -> Report:
 
 def _about_the_team_or(moderator: User) -> ColumnElement[bool]:
     """SQL condition: the report is about ``moderator`` or someone on the team, or something they wrote."""
-    members = select(User.id).where(or_(User.id == moderator.id, *(User.roles.any(role) for role in MODERATION_ROLES)))
+    members = select(User.id).where(
+        or_(User.id == moderator.id, *(role == any_(User.roles) for role in MODERATION_ROLES))
+    )
     targets = {
         ReportTargetType.USER: members,
         ReportTargetType.POST: select(Post.id).where(Post.author_id.in_(members)),
