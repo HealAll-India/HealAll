@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - name: Browse the live site in the simulator, signed out
+      - name: Open the app on the live site, signed out
         working-directory: ios
         env:
           TEST_RUNNER_LIVE: "1"
@@ -135,9 +135,9 @@ jobs:
             nohup uvicorn app.main:app --port 8001 --timeout-keep-alive 75 >> "$RUNNER_TEMP/api.log" 2>&1 &
           nohup python ../ios/scripts/test_helper.py "$RUNNER_TEMP/api.log" > "$RUNNER_TEMP/helper.log" 2>&1 &
           for port in 8000 8001; do
-            for _ in $(seq 30); do curl -sf localhost:$port/v1/public/posts > /dev/null && break; sleep 1; done
+            for _ in $(seq 30); do curl -sf localhost:$port/v1/public/stats > /dev/null && break; sleep 1; done
           done
-          curl -sf localhost:8000/v1/public/posts | head -c 300
+          curl -sf localhost:8000/v1/public/stats | head -c 300
 
       - name: Test in the simulator
         working-directory: ios

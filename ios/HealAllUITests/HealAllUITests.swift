@@ -25,9 +25,10 @@ final class HealAllUITests: XCTestCase {
 
     // MARK: Tests, in the order they run
 
-    func test1GuestCanBrowseWithoutAnAccount() throws {
+    func test1GuestSeesNewsButNoRequests() throws {
         start(signedOut: true)
-        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Requests are for members"].waitForExistence(timeout: 20))
+        XCTAssertFalse(card("O+ blood needed").exists, "A request shows without signing in")
         snap("01-guest")
         if try serverHas("/v1/announcements") {
             XCTAssertTrue(app.buttons["Announcements"].waitForExistence(timeout: 10))
@@ -35,12 +36,8 @@ final class HealAllUITests: XCTestCase {
             XCTAssertTrue(text(containing: "The case page has a new look").waitForExistence(timeout: 10))
             snap("04-guest-announcements")
             back()
-            XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 10))
         }
-        card("O+ blood needed").tap()
-        XCTAssertTrue(app.buttons["Sign in to help"].waitForExistence(timeout: 10))
-        snap("02-guest-request")
-        app.buttons["Sign in to help"].tap()
+        app.buttons["Sign in"].tap()
         XCTAssertTrue(app.buttons["Email me a code"].waitForExistence(timeout: 5))
         snap("03-sign-in")
     }
@@ -217,7 +214,7 @@ final class HealAllUITests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
         start(signedOut: true)
-        XCTAssertTrue(card("O+ blood needed").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Requests are for members"].waitForExistence(timeout: 20))
         snap("70-dark-large-text")
     }
 

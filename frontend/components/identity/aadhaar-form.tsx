@@ -13,7 +13,7 @@ import { AADHAAR_CONSENT } from "@/lib/identity/consent";
 import { FileProblem, PasswordNeeded } from "@/lib/identity/read-file";
 
 const PROBLEM = {
-  none: "We couldn't find the large QR code. Take a sharp, close photo of just the QR code in good light, or use the e-Aadhaar PDF.",
+  none: "We couldn't find the large QR code. Hold the phone flat above it and take a sharp, close photo in good light, or use the e-Aadhaar PDF.",
   old: "This is an older Aadhaar QR code that can't be checked safely. Nothing was sent. Download a new e-Aadhaar from UIDAI, or choose another ID.",
 } as const;
 
