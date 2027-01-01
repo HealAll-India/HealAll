@@ -54,6 +54,11 @@ const CHILD_PENDING =
 const NO_CODE_PENDING =
   "Only you and the HealAll team can see this request for now. The team checks it, then it shows in the feed.";
 
+/** Requests the members don't vote on. */
+function teamChecks(post: PostResponse, needsInvite: boolean): boolean {
+  return post.on_behalf_of === "child" || needsInvite;
+}
+
 function submittedText(post: PostResponse, needsInvite: boolean): string {
   if (post.on_behalf_of === "child") return CHILD_PENDING;
   return needsInvite ? NO_CODE_PENDING : PENDING.submitted.body;
@@ -277,7 +282,7 @@ export default function PostDetailClient() {
             <section className="notice notice--warning pd-pending" role="status">
               <pending.Icon size={20} aria-hidden="true" />
               <div>
-                <strong>{pending.title}</strong>
+                <strong>{post.status === "submitted" && teamChecks(post, needsInvite) ? "Waiting for the HealAll team" : pending.title}</strong>
                 <p>{post.status === "submitted" ? submittedText(post, needsInvite) : pending.body}</p>
               </div>
             </section>

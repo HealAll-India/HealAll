@@ -177,6 +177,8 @@
 .pd-section-title { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-bold); font-family: var(--font-sans); }
 .pd-count { color: var(--text-subtle); font-weight: var(--fw-medium); }
 .pd-muted { margin: 0; font-size: var(--fs-small); color: var(--text-subtle); }
+.pd-muted a,
+.compose-hint a { color: var(--primary); font-weight: var(--fw-semibold); }
 .pd-join__action { justify-self: start; }
 .pd-pending { align-items: flex-start; }
 .pd-pending strong { display: block; margin-bottom: 2px; }
