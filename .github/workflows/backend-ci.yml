@@ -161,6 +161,7 @@ jobs:
             paths: >-
               tests/integration/test_posts.py
               tests/integration/test_feed.py
+              tests/integration/test_odd_input.py
               tests/integration/test_society_and_behalf.py
               tests/test_society.py
               tests/integration/test_comments.py
