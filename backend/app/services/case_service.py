@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from types import EllipsisType
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
@@ -93,7 +93,12 @@ async def is_on_case(db: AsyncSession, case: Case, post: Post, user: User) -> bo
 
 
 async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bool:
-    """Whether ``user`` may see the post's street address and exact pin.
+    """Whether ``user`` may see the post's street address and exact pin."""
+    return user.id in await who_can_see_exact_location(db, post, [user])
+
+
+async def who_can_see_exact_location(db: AsyncSession, post: Post, users: list[User]) -> set[UUID]:
+    """Which of ``users`` may see the post's street address and exact pin.
 
     The author, admins, the verifiers who checked this post, the case's
     coordinator and helpers the author accepted see it. Everyone else gets
@@ -103,26 +108,31 @@ async def can_see_exact_location(db: AsyncSession, post: Post, user: User) -> bo
     While ID checks are on, a helper accepted since then also needs a verified
     ID. The area, the case and its notes stay open to them without one.
     """
-    if post.author_id == user.id or has_any_role(user, ADMIN_ROLES):
-        return True
+    seeing = {user.id for user in users if user.id == post.author_id or has_any_role(user, ADMIN_ROLES)}
+    others = [user for user in users if user.id not in seeing]
+    if not others:
+        return seeing
 
-    if await checked_it_as_verifier(db, post.id, user):
-        return True
-
+    # Same rule as checked_it_as_verifier: only while they still hold a verifier role.
+    checked = select(Verification.verifier_id).where(
+        Verification.post_id == post.id,
+        Verification.verifier_id.in_([user.id for user in others if has_any_role(user, VERIFIER_ROLES)]),
+    )
+    coordinating = select(Case.owner_id).where(Case.post_id == post.id, Case.owner_id.in_([user.id for user in others]))
     helping = (
-        (CaseHelper.case_id == Case.id)
-        & (CaseHelper.user_id == user.id)
-        & (CaseHelper.status == CaseHelperStatus.ACTIVE.value)
+        select(CaseHelper.user_id)
+        .join(Case, Case.id == CaseHelper.case_id)
+        .where(
+            Case.post_id == post.id,
+            CaseHelper.user_id.in_([user.id for user in others]),
+            CaseHelper.status == CaseHelperStatus.ACTIVE.value,
+        )
     )
-    if identity_service.is_enabled() and not identity_service.id_verified(user):
-        helping &= CaseHelper.needs_id.is_(False)
-    team = await db.execute(
-        select(Case.id)
-        .outerjoin(CaseHelper, helping)
-        .where(Case.post_id == post.id, or_(Case.owner_id == user.id, CaseHelper.id.is_not(None)))
-        .limit(1)
-    )
-    return team.scalar_one_or_none() is not None
+    if identity_service.is_enabled():
+        verified = [user.id for user in others if identity_service.id_verified(user)]
+        helping = helping.where(or_(CaseHelper.needs_id.is_(False), CaseHelper.user_id.in_(verified)))
+    found = await db.execute(union(checked, coordinating, helping))
+    return seeing | set(found.scalars())
 
 
 async def _get_helper_counts(db: AsyncSession, case_ids: list[UUID]) -> dict[UUID, int]:

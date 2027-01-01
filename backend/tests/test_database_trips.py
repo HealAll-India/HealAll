@@ -3,11 +3,19 @@
 import time
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import event, text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app.core.constants import UserRole
+from app.core.security import create_access_token
 from app.db import session as db_session_module
 from app.db.session import create_engine
+from app.models.announcement import Announcement
+from app.models.case import Case, CaseHelper
+from app.models.post import Post
+from app.models.report import Report
+from app.models.user import User, UserSkill
 from tests.conftest import TEST_DATABASE_URL, ensure_test_database_exists
 
 
@@ -91,3 +99,145 @@ async def test_what_we_tell_sqlalchemy_is_what_the_database_answers(pooled):
     assert ours.default_isolation_level == theirs.default_isolation_level
     assert ours._backslash_escapes == theirs._backslash_escapes
     assert statements == ["SELECT 1"]
+
+
+class _Member:
+    """Somebody signed in, and how many trips a page takes them."""
+
+    def __init__(self, client: AsyncClient, user: User, trips: list[str]):
+        self.client, self.user, self.trips = client, user, trips
+        token = create_access_token(subject=str(user.id), roles=user.roles, verification_level=user.verification_level)
+        self.headers = {"Authorization": f"Bearer {token}"}
+
+    async def read(self, path: str) -> tuple[dict | list, int]:
+        self.trips.clear()
+        response = await self.client.get(path, headers=self.headers)
+        assert response.status_code == 200, response.text
+        return response.json(), len(self.trips)
+
+
+@pytest.fixture
+async def member(client: AsyncClient, db_session: AsyncSession, engine):
+    """Adds a member with these roles. Finding out who is asking is a page's first trip."""
+    trips: list[str] = []
+    event.listen(engine.sync_engine, "before_cursor_execute", lambda *args: trips.append(args[2]))
+    added = 0
+
+    async def add(*roles: str, **fields) -> _Member:
+        nonlocal added
+        added += 1
+        user = User(
+            name=f"Member {added}",
+            phone=f"+9147777{added:05}",
+            email=f"trips_{added}@example.com",
+            city="Pune",
+            age_range="25-34",
+            roles=[UserRole.HELPER.value, *roles],
+            **fields,
+        )
+        db_session.add(user)
+        await db_session.commit()
+        return _Member(client, user, trips)
+
+    return add
+
+
+def _request(author: _Member, **fields) -> Post:
+    words = {"title": "Groceries for a week", "description": "I can't leave the house for a week."}
+    return Post(author_id=author.user.id, category="on_ground", urgency="normal", city="Pune", **words, **fields)
+
+
+async def test_a_page_of_the_feed_is_one_trip(db_session: AsyncSession, member):
+    reader, *authors = [await member() for _ in range(4)]
+    db_session.add_all([_request(author, status="active") for author in authors])
+    await db_session.commit()
+
+    page, trips = await reader.read("/v1/feed?per_page=2")
+    assert (len(page["items"]), page["total"], page["has_next"]) == (2, 3, True)
+    assert trips == 2
+
+    page, trips = await reader.read("/v1/feed?city=Nowhere")
+    assert (page["items"], page["total"], page["has_next"]) == ([], 0, False)
+    assert trips == 2
+
+    # Nothing on the page to bring the total along, so it is asked for.
+    page, _ = await reader.read("/v1/feed?per_page=2&page=9")
+    assert (page["items"], page["total"], page["has_next"]) == ([], 3, False)
+
+
+async def test_counting_unread_announcements_is_one_trip(db_session: AsyncSession, member):
+    reader = await member()
+    db_session.add_all([Announcement(title="Hello", body="News"), Announcement(title="More", body="News")])
+    await db_session.commit()
+
+    assert await reader.read("/v1/announcements/unread") == ({"unread": 2}, 2)
+
+
+async def test_the_helpers_list_takes_as_many_trips_for_five_as_for_one(db_session: AsyncSession, member):
+    author = await member()
+    post = _request(author, status="active")
+    db_session.add(post)
+    await db_session.flush()
+    case = Case(post_id=post.id)
+    db_session.add(case)
+    await db_session.flush()
+
+    for helpers in (1, 5):
+        while len((await author.read(f"/v1/cases/{case.id}/helpers"))[0]) < helpers:
+            db_session.add(CaseHelper(case_id=case.id, user_id=(await member()).user.id, status="active"))
+            await db_session.commit()
+        listed, trips = await author.read(f"/v1/cases/{case.id}/helpers")
+        assert (len(listed), trips) == (helpers, 4)
+
+
+async def test_a_profile_comes_with_its_skills(db_session: AsyncSession, member):
+    asha, ravi = await member(), await member()
+    db_session.add_all([UserSkill(user_id=asha.user.id, skill=skill) for skill in ("Cooking", "Driving")])
+    await db_session.commit()
+    await asha.read("/v1/users/me")  # the first visit also saves the default privacy settings
+
+    db_session.expunge_all()
+    mine, trips = await asha.read("/v1/users/me")
+    assert (sorted(mine["skills"]), trips) == (["Cooking", "Driving"], 3)
+
+    db_session.expunge_all()
+    theirs, trips = await ravi.read(f"/v1/users/{asha.user.id}")
+    assert (sorted(theirs["skills"]), trips) == (["Cooking", "Driving"], 4)
+
+
+async def test_the_admin_totals_are_one_trip(db_session: AsyncSession, member):
+    admin = await member(UserRole.ADMIN.value, verification_level=2)
+    await member(verification_level=1, is_active=False)
+    author = await member()
+    gone = await member(verification_level=1)
+    gone.user.soft_delete()
+    posts = [_request(author, status=status) for status in ("active", "active", "submitted", "resolved", "draft")]
+    removed = _request(author, status="active")
+    removed.soft_delete()
+    db_session.add_all([*posts, removed])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Case(post_id=posts[0].id),
+            Case(post_id=posts[1].id, status="reopened"),
+            Case(post_id=posts[3].id, status="closed"),
+        ]
+    )
+    for post, status in zip(posts, ("pending", "reviewing", "resolved"), strict=False):
+        db_session.add(
+            Report(reporter_id=author.user.id, target_type="post", target_id=post.id, reason="spam", status=status)
+        )
+    await db_session.commit()
+
+    assert await admin.read("/v1/admin/stats") == (
+        {
+            "total_users": 3,
+            "verified_users": 2,
+            "suspended_users": 1,
+            "active_posts": 2,
+            "open_cases": 2,
+            "pending_verifications": 1,
+            "pending_reports": 2,
+        },
+        2,
+    )

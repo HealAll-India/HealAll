@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.constants import UserRole
 from app.core.exceptions import ForbiddenException
 from app.core.security import create_access_token
@@ -447,3 +448,43 @@ async def test_a_helper_being_removed_cannot_become_coordinator_meanwhile(
 
     await db_session.refresh(case)
     assert case.owner_id is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("id_checks", [False, True])
+async def test_the_author_is_told_who_sees_the_address(
+    client: AsyncClient, db_session: AsyncSession, case: Case, monkeypatch: pytest.MonkeyPatch, id_checks: bool
+):
+    """The helpers list answers for everyone at once, by the same rule as the request's own page."""
+    monkeypatch.setattr(get_settings(), "ID_VERIFICATION_ENABLED", id_checks)
+    accepted, waiting = CaseHelperStatus.ACTIVE, CaseHelperStatus.PENDING
+    people = {
+        "accepted": (await _user(db_session, "0010"), accepted, False, True),
+        "accepted, no ID": (await _user(db_session, "0011"), accepted, True, not id_checks),
+        "accepted, ID checked": (await _user(db_session, "0012"), accepted, True, True),
+        "waiting": (await _user(db_session, "0013"), waiting, False, False),
+        "waiting, coordinates": (await _user(db_session, "0014"), waiting, False, True),
+        "waiting, admin": (await _user(db_session, "0015", ADMIN), waiting, False, True),
+        "waiting, checked it": (await _user(db_session, "0016", VERIFIER), waiting, False, True),
+        "waiting, checked another": (await _user(db_session, "0017", VERIFIER), waiting, False, False),
+        "waiting, checked it, role gone": (await _user(db_session, "0018"), waiting, False, False),
+    }
+    people["accepted, ID checked"][0].verification_level = 2
+    case.owner_id = people["waiting, coordinates"][0].id
+    for who in ("waiting, checked it", "waiting, checked it, role gone"):
+        db_session.add(_checked(case.post_id, people[who][0], VerificationDecision.VERIFIED))
+    other = await _live_case(db_session, await _user(db_session, "0019"), people["waiting, checked another"][0])
+    # Accepted on another request: that says nothing about this one.
+    db_session.add(CaseHelper(case_id=other.id, user_id=people["waiting"][0].id, status=accepted.value))
+    for user, status, needs_id, _ in people.values():
+        db_session.add(CaseHelper(case_id=case.id, user_id=user.id, status=status.value, needs_id=needs_id))
+    await db_session.commit()
+
+    author = await db_session.scalar(select(User).join(Post, Post.author_id == User.id).where(Post.id == case.post_id))
+    listed = await client.get(f"/v1/cases/{case.id}/helpers", headers=_auth(author))
+    told = {row["member"]["id"]: row["sees_address"] for row in listed.json()}
+    assert {who: told[str(user.id)] for who, (user, *_) in people.items()} == {
+        who: sees for who, (*_, sees) in people.items()
+    }
+    for who, (user, *_, sees) in people.items():
+        assert await _sees_address(client, case, user) is sees, who
