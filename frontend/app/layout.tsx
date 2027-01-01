@@ -8,7 +8,7 @@ import { PwaSetup } from "@/components/pwa/pwa-setup";
 import { getLatestAnnouncement } from "@/lib/api/public";
 import { isRecentNews } from "@/lib/data/announcements";
 import { CountVisit } from "@/components/visitors/count-visit";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { PageSpeed } from "@/components/visitors/page-speed";
 
 // Self-hosted at build time (CSP-safe: no request to Google at runtime).
 // Noto Sans ships Devanagari in the same family; next/font emits a
@@ -76,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <GoogleAuthProvider>
           <AppShell latestNews={latestNews}>{children}</AppShell>
         </GoogleAuthProvider>
-        <SpeedInsights />
+        <PageSpeed />
         <PwaSetup />
         <FreshVersion />
         <CountVisit />
