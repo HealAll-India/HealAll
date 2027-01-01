@@ -273,7 +273,7 @@ async def test_a_blocked_member_cannot_be_made_coordinator(
     db_session.add(UserBlock(blocker_id=pair[0], blocked_id=pair[1]))
     await db_session.commit()
     assert await _choose_coordinator(client, case, admin, member) == 403
-    assert await _sees_address(client, case, member) is False
+    assert (await client.get(f"/v1/posts/{case.post_id}", headers=_auth(member))).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -303,17 +303,20 @@ async def test_blocking_takes_the_two_off_each_others_cases(
     response = await client.post(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))
     assert response.status_code == 201, response.text
 
-    async def check() -> None:
+    async def check(during_the_block: bool) -> None:
         for on, gone in ((case, member), (own_case, author)):
-            assert await _sees_address(client, on, gone) is False
+            if during_the_block:
+                assert (await client.get(f"/v1/posts/{on.post_id}", headers=_auth(gone))).status_code == 404
+            else:
+                assert await _sees_address(client, on, gone) is False
             assert (await client.get(f"/v1/cases/{on.id}/notes", headers=_auth(gone))).status_code == 403
             assert await _sees_address(client, on, bystander) is True
 
-    await check()
+    await check(during_the_block=True)
     # They can't get it back by being unblocked, only by a new yes.
     unblocked = await client.delete(f"/v1/users/{blocked.id}/block", headers=_auth(blocker))
     assert unblocked.status_code == 204
-    await check()
+    await check(during_the_block=False)
     if place in {"active", "pending"}:
         asked = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(member))
         # A no from the author counts for a week. Someone who left can ask again.

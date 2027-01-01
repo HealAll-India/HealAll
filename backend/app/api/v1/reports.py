@@ -57,6 +57,7 @@ async def create_report(
     dependencies=[Depends(require_any_role(MODERATION_ROLES))],
 )
 async def list_reports(
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     status: ReportStatus | None = Query(default=ReportStatus.PENDING),
     page: int = Query(1, ge=1),
@@ -65,6 +66,7 @@ async def list_reports(
     """List reports for moderators/admins (pending by default)."""
     reports, total = await report_service.list_reports(
         db=db,
+        viewer=current_user,
         status=status,
         page=page,
         per_page=per_page,

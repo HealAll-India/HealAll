@@ -1,12 +1,18 @@
 """Integration tests for the moderation API endpoints."""
 
+from uuid import uuid4
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
 from app.core.security import create_access_token
+from app.models.comment import Comment
+from app.models.post import Post, PostStatus
 from app.models.report import (
+    ModerationAction,
     ModerationActionType,
     Report,
     ReportReason,
@@ -348,3 +354,144 @@ async def test_ban_user_admin(
     data = response.json()
     assert data["action"] == ModerationActionType.BAN.value
     assert data["expires_at"] is None
+
+
+# ---------------------------------------------------------------------------
+# A report about the team, or about the moderator who opens it
+# ---------------------------------------------------------------------------
+
+
+async def _member(db: AsyncSession, number: int, *roles: UserRole) -> User:
+    user = User(
+        name=f"Member {number}",
+        phone=f"+9122222223{number:02d}",
+        email=f"mod_member_{number}@example.com",
+        city="Pune",
+        age_range="25-34",
+        roles=[role.value for role in roles] or [UserRole.HELPER.value],
+    )
+    db.add(user)
+    await db.flush()
+    return user
+
+
+async def _report_about(db: AsyncSession, kind: ReportTargetType, member: User, reporter: User) -> Report:
+    """A waiting report about ``member``, or about something they wrote."""
+    target_id = member.id
+    if kind != ReportTargetType.USER:
+        post = Post(
+            author_id=(member if kind == ReportTargetType.POST else reporter).id,
+            title="Groceries for a week",
+            description="I can't leave the house for a week and need groceries.",
+            category="on_ground",
+            urgency="normal",
+            city="Pune",
+            status=PostStatus.ACTIVE.value,
+        )
+        db.add(post)
+        await db.flush()
+        target_id = post.id
+        if kind == ReportTargetType.COMMENT:
+            comment = Comment(post_id=post.id, author_id=member.id, body="Something rude")
+            db.add(comment)
+            await db.flush()
+            target_id = comment.id
+    report = Report(
+        reporter_id=reporter.id,
+        target_type=kind.value,
+        target_id=target_id,
+        reason=ReportReason.HARASSMENT.value,
+        status=ReportStatus.PENDING.value,
+    )
+    db.add(report)
+    await db.commit()
+    return report
+
+
+@pytest.mark.parametrize("kind", [ReportTargetType.USER, ReportTargetType.POST, ReportTargetType.COMMENT])
+@pytest.mark.parametrize("about", ["themselves", "a moderator", "an admin"])
+@pytest.mark.parametrize("action", [ModerationActionType.DISMISS, ModerationActionType.WARN])
+async def test_naming_someone_else_doesnt_get_a_moderator_past_the_rules(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    regular_user: User,
+    target_user: User,
+    kind: ReportTargetType,
+    about: str,
+    action: ModerationActionType,
+):
+    """Closing a report decides on the member it is about, whoever the action names."""
+    moderator = await _member(db_session, 1, UserRole.MODERATOR)
+    reported = moderator
+    if about != "themselves":
+        reported = await _member(db_session, 2, UserRole.MODERATOR if about == "a moderator" else UserRole.ADMIN)
+    report = await _report_about(db_session, kind, reported, regular_user)
+
+    response = await client.post(
+        "/v1/moderation/actions",
+        json={
+            "report_id": str(report.id),
+            "target_user_id": str(target_user.id),
+            "action": action.value,
+            "reason": "Nothing to see here.",
+        },
+        headers=_auth_headers(moderator),
+    )
+
+    assert response.status_code == 403, response.text
+    await db_session.refresh(report)
+    assert report.status == ReportStatus.PENDING.value
+    assert (await db_session.scalars(select(ModerationAction))).all() == []
+
+
+async def test_a_moderator_can_still_act_on_a_different_member(
+    client: AsyncClient, db_session: AsyncSession, regular_user: User, target_user: User, pending_report: Report
+):
+    """A report can turn out to be someone else's doing. The form offers that."""
+    moderator = await _member(db_session, 1, UserRole.MODERATOR)
+    other = await _member(db_session, 2)
+    await db_session.commit()
+
+    response = await client.post(
+        "/v1/moderation/actions",
+        json={
+            "report_id": str(pending_report.id),
+            "target_user_id": str(other.id),
+            "action": ModerationActionType.WARN.value,
+            "reason": "They were the one sending it.",
+        },
+        headers=_auth_headers(moderator),
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["target_user_id"] == str(other.id)
+    await db_session.refresh(pending_report)
+    assert pending_report.status == ReportStatus.RESOLVED.value
+
+
+async def test_a_report_about_something_gone_can_still_be_closed(
+    client: AsyncClient, db_session: AsyncSession, regular_user: User, target_user: User
+):
+    """Deleting an account takes what its member wrote with it, so there is nobody left to check."""
+    moderator = await _member(db_session, 1, UserRole.MODERATOR)
+    report = Report(
+        reporter_id=regular_user.id,
+        target_type=ReportTargetType.COMMENT.value,
+        target_id=uuid4(),
+        reason=ReportReason.SPAM.value,
+        status=ReportStatus.PENDING.value,
+    )
+    db_session.add(report)
+    await db_session.commit()
+
+    response = await client.post(
+        "/v1/moderation/actions",
+        json={
+            "report_id": str(report.id),
+            "target_user_id": str(target_user.id),
+            "action": ModerationActionType.DISMISS.value,
+            "reason": "The comment is gone.",
+        },
+        headers=_auth_headers(moderator),
+    )
+    assert response.status_code == 201, response.text

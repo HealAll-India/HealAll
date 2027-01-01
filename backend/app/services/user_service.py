@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import ColumnElement, and_, delete, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -179,6 +179,16 @@ async def is_user_blocked(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) 
         .limit(1)  # two rows when both blocked each other
     )
     return result.scalar_one_or_none() is not None
+
+
+def no_block_between(one, other) -> ColumnElement[bool]:
+    """SQL condition: neither of two members, given as ids or columns, has blocked the other."""
+    return ~exists().where(
+        or_(
+            and_(UserBlock.blocker_id == one, UserBlock.blocked_id == other),
+            and_(UserBlock.blocker_id == other, UserBlock.blocked_id == one),
+        )
+    )
 
 
 # Staff accounts can't delete themselves in the app: their moderation actions

@@ -24,6 +24,12 @@ VERIFIER_ROLES = {
     UserRole.ADMIN.value,
     UserRole.HEAD_ADMIN.value,
 }
+# Whoever handles reports has to be able to open what was reported.
+MODERATION_ROLES = {
+    UserRole.MODERATOR.value,
+    UserRole.ADMIN.value,
+    UserRole.HEAD_ADMIN.value,
+}
 
 
 def has_any_role(user: User, roles: set[str]) -> bool:
