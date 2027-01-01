@@ -17,52 +17,25 @@ from pydantic import BaseModel
 
 
 class PublicAuthorInfo(BaseModel):
-    """Display-only subset of an author for public surfaces."""
+    """Never says who asked: the id is zero and the name is a placeholder. Only the verification level is real."""
 
     id: UUID
     name: str
     verification_level: int
 
 
-class PublicPostSummary(BaseModel):
-    """Card-shape post for the landing feed."""
+class PublicPostDetail(BaseModel):
+    """An open request, as someone with its link sees it before signing in."""
 
     id: UUID
     title: str
-    description: str  # truncated in the service
+    description: str
     category: str
     urgency: str
     city: str
     status: str
     helper_count: int
     author: PublicAuthorInfo
-    created_at: datetime
-
-
-class PublicPostDetail(PublicPostSummary):
-    """Full description; same set of fields. Explicit subclass keeps the
-    contract obvious for the FastAPI response_model."""
-
-
-class PublicFeedResponse(BaseModel):
-    items: list[PublicPostSummary]
-    page: int
-    per_page: int
-    total: int
-    has_next: bool
-
-
-class PublicCommentAuthor(BaseModel):
-    id: UUID
-    name: str
-    verification_level: int
-
-
-class PublicCommentResponse(BaseModel):
-    id: UUID
-    post_id: UUID
-    author: PublicCommentAuthor
-    body: str
     created_at: datetime
 
 
