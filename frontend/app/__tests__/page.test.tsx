@@ -255,7 +255,7 @@ describe("Community Guidelines — embedded PDF viewer", () => {
 
   it("renders the pdf-viewer bar with title 'HealAll · Community Guidelines v1.1'", () => {
     expect(
-      screen.getByText(/HealAll · Community Guidelines v1\.0/i)
+      screen.getByText(/HealAll · Community Guidelines v1\.1/i)
     ).toBeInTheDocument();
   });
 
