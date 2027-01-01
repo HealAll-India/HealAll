@@ -16,7 +16,7 @@ export function AuthRequired() {
           </>
         }
       >
-        Sign in to see requests from other members and offer help.
+        Sign in to see requests and ask for help.
       </EmptyState>
     </div>
   );

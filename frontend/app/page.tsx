@@ -144,7 +144,7 @@ export default function HomePage() {
         {/* How it works */}
         <div className="land__how">
           {[
-            { step: "Step 1", big: "👋", title: "Join for free", text: "Sign up with Google or your email, with your real name and city. To help in person, you also need an invite code and a verified ID." },
+            { step: "Step 1", big: "👋", title: "Join for free", text: "Sign up with Google or your email, with your real name and city. Look around and ask for help. To comment, chat and help others, add an invite code." },
             { step: "Step 2", big: "🆘", title: "Ask for what you need", text: "Be specific. Blood by 6 PM. Insulin by Tuesday. Shelter for a week. Verified members nearby see it instantly." },
             { step: "Step 3", big: "🤝", title: "Help shows up", text: "Real people offering real help. DM, coordinate, get it done. Then pay it forward when it's your turn." },
           ].map(h => (

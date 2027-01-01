@@ -35,7 +35,8 @@ export default function TermsPage() {
         <ul>
           <li>You must be at least 18 years old. HealAll is not for anyone under 18, even with a parent&apos;s consent, and we close an account once we learn it belongs to someone under 18.</li>
           <li>You can join without an invite code while sign-up is open to everyone. We may limit new sign-ups, pause them, or ask for an invite code at any time.</li>
-          <li>To help in person, you need an invite code to join someone&apos;s case, and a verified ID to see their exact address.</li>
+          <li>Without an invite code you can only look around, and ask for help with one request at a time. Our team checks that request before other members see it, and you can answer people about it.</li>
+          <li>You need an invite code to comment, chat and help others. To see the exact address of someone you&apos;re helping, you also need a verified ID.</li>
           <li>You must provide accurate information during registration.</li>
           <li>One account per person. Creating duplicate accounts may result in suspension.</li>
         </ul>

@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li><strong>Account details:</strong> Full name, phone number, email address, city, age range</li>
           <li><strong>Roles:</strong> Whether you are seeking help, offering help, or both</li>
-          <li><strong>Invite code (if you add one):</strong> You need one only to help on someone&rsquo;s case. We check that the code is valid and keep a record of whether you have added one</li>
+          <li><strong>Invite code (if you add one):</strong> You need one to comment, chat and help others, but not to join or ask for help. We check that the code is valid and keep a record of whether you have added one</li>
           <li><strong>Profile information:</strong> Bio, skills, avatar image, and a tag you pick for yourself (all optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
           <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>

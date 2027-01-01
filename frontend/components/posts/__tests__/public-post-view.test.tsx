@@ -25,7 +25,9 @@ it("shows a visitor the request and its city, never who asked, and the way in", 
   expect(await screen.findByText("O+ blood needed")).toBeInTheDocument();
   expect(screen.getByText("Delhi")).toBeInTheDocument();
   expect(container).not.toHaveTextContent("Meera");
-  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=%2Fposts%2Fp1");
+  for (const link of screen.getAllByRole("link", { name: "Sign in" })) {
+    expect(link).toHaveAttribute("href", "/login?next=%2Fposts%2Fp1");
+  }
 });
 
 it("says so when a request isn't open to visitors", async () => {
