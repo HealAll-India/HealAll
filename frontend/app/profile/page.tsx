@@ -114,7 +114,6 @@ export default function ProfilePage() {
         name: profile.name,
         city: profile.city,
         bio: profile.bio ?? "",
-        avatar_url: profile.avatar_url ?? "",
         // Only to an API that knows tags: it says so by sending one, or null.
         ...(profile.member_tag === undefined ? {} : { member_tag: profile.member_tag }),
       });
