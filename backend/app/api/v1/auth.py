@@ -1,5 +1,6 @@
 """Authentication endpoints."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response, status
@@ -10,6 +11,7 @@ from app.core.after_response import after_response
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
+    EmailNotSentException,
     InvalidOTPException,
     NotFoundException,
     UnauthenticatedException,
@@ -30,6 +32,7 @@ from app.schemas.auth import (
     VerifyOTPResponse,
 )
 from app.services import auth_service, invite_service, notification_service, signup_service, usage_service
+from app.services.notification_service import SendOutcome
 
 # Celery tasks available for when worker service is deployed on Railway:
 # from app.worker.tasks import send_otp_email as celery_send_otp_email
@@ -67,6 +70,32 @@ async def _check_otp(db: AsyncSession, phone_or_email: str, otp_code: str) -> No
         raise
 
 
+async def _email_code[**P](
+    background_tasks: BackgroundTasks,
+    send: Callable[P, Awaitable[SendOutcome]],
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> None:
+    """Email a code, and raise if it certainly didn't go out. Call it after the commit.
+
+    Only on Lambda, where the email goes before the answer, is that known in time.
+    """
+    outcome: SendOutcome | None = None
+
+    async def send_and_note() -> None:
+        nonlocal outcome
+        outcome = await send(*args, **kwargs)
+
+    await after_response(background_tasks, send_and_note)
+    if outcome is SendOutcome.REFUSED:
+        raise EmailNotSentException()
+
+
+def _ensure_email_works() -> None:
+    if notification_service.email_is_down():
+        raise EmailNotSentException()
+
+
 def _user_info(user: User) -> UserInfo:
     """The signed-in member as returned with a token."""
     return UserInfo(
@@ -96,6 +125,7 @@ async def signup(
 
     Requires a valid invite code unless a head admin has opened sign-up.
     """
+    _ensure_email_works()
     # Check this first so the steps below can't be used without an invite to
     # probe which emails and phone numbers have accounts.
     await signup_service.check_may_sign_up(db, signup_data.invite_code, signup_data.bot_check_token, client_ip(request))
@@ -110,7 +140,7 @@ async def signup(
         email_otp, _ = await auth_service.create_otp(db, existing_user.email, purpose="login")
         await db.commit()
 
-        await after_response(
+        await _email_code(
             background_tasks, notification_service.send_otp_email, existing_user.email, email_otp, "login"
         )
         return SignupResponse(
@@ -126,7 +156,7 @@ async def signup(
         # per-address send limit, and /verify-otp, the same as a fresh signup.
         await auth_service.create_otp(db, signup_data.email, purpose="signup")
         await db.commit()
-        await after_response(background_tasks, notification_service.send_signup_help_email, signup_data.email)
+        await _email_code(background_tasks, notification_service.send_signup_help_email, signup_data.email)
         return SignupResponse(
             id=None,
             name=signup_data.name,
@@ -154,7 +184,7 @@ async def signup(
     await db.commit()
 
     # Send email OTP in background (switch to celery_send_otp_email.delay() when worker deployed)
-    await after_response(background_tasks, notification_service.send_otp_email, user.email, email_otp, "signup")
+    await _email_code(background_tasks, notification_service.send_otp_email, user.email, email_otp, "signup")
 
     pending = []
     if not user.email_verified:
@@ -228,6 +258,7 @@ async def resend_otp(
 
     Rate limited to 5 requests per hour.
     """
+    _ensure_email_works()
     # Only send to addresses that belong to an account, so this endpoint
     # can't be used to mail or text strangers. Answer the same either way so
     # it doesn't reveal which addresses have accounts.
@@ -240,7 +271,7 @@ async def resend_otp(
         code = auth_service.review_code_for(user)
         otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login", code=code)
         await db.commit()
-        await after_response(
+        await _email_code(
             background_tasks, notification_service.send_otp_email, resend_data.phone_or_email, otp, "login"
         )
 

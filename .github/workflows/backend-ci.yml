@@ -153,6 +153,7 @@ jobs:
               tests/integration/test_under_18.py
               tests/integration/test_open_signup.py
               tests/integration/test_invite_to_help.py
+              tests/integration/test_code_not_sent.py
               tests/integration/test_session_refresh.py
               tests/integration/test_otp_attempt_limit.py
               tests/integration/test_code_deletion.py

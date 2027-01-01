@@ -22,6 +22,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.9",
+    date: "2027-01-01",
+    title: "Clear word when a code can't be sent",
+    items: [
+      { tag: "fix", text: "If HealAll can't email your sign-in code, the page now says so and points you to Google, instead of saying the code was sent." }
+    ]
+  },
+  {
     version: "v0.21.8",
     date: "2027-01-01",
     title: "First names until you add a code",
