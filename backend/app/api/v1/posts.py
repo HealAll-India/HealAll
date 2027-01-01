@@ -24,7 +24,7 @@ from app.schemas.post import (
     UpdatePostRequest,
     area_coordinate,
 )
-from app.services import case_helper_service, case_service, identity_service, post_service
+from app.services import case_helper_service, case_service, identity_service, post_service, user_service
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -104,6 +104,7 @@ async def get_post(
 
     exact = await case_service.can_see_exact_location(db, post, current_user)
     response = _post_to_response(post, author, exact_location=exact, own=post.author_id == current_user.id)
+    response.author.name = user_service.shown_name(author, current_user)
     if found := await case_helper_service.post_case(db, post.id, current_user):
         case, helper = found
         response.case = PostCaseInfo(

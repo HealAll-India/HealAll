@@ -18,6 +18,13 @@ from app.schemas.user import UpdatePrivacyRequest, UserProfileUpdate
 from app.services import identity_service, text_filter
 
 
+def shown_name(person: User, viewer: User) -> str:
+    """The name ``viewer`` sees for a member: first names only until they add an invite code."""
+    if viewer.joined_without_invite and person.id != viewer.id:
+        return next(iter((person.name or "").split()), "Someone")
+    return person.name
+
+
 async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User:
     """Get user by ID with skills loaded."""
     result = await db.execute(

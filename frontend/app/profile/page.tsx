@@ -418,7 +418,7 @@ export default function ProfilePage() {
             {COMMUNITY_IS_OPEN ? (
               <Link href="/community">Community on WhatsApp<ChevronRight size={18} aria-hidden="true" /></Link>
             ) : null}
-            {MEMBERS_PAGE_OPEN ? (
+            {MEMBERS_PAGE_OPEN && !profile.needs_invite ? (
               <Link href="/members">Members<ChevronRight size={18} aria-hidden="true" /></Link>
             ) : null}
             <Link href="/changelog">What&apos;s new<ChevronRight size={18} aria-hidden="true" /></Link>

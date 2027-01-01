@@ -138,6 +138,7 @@ async def add_invite(
     """Add an invite code to an account made without one, which lets the member do everything."""
     await signup_service.add_invite(db, current_user.id, payload.invite_code)
     await db.commit()
+    member_list_service.forget()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -176,9 +177,12 @@ async def get_user_profile(
 
         raise ForbiddenException("Cannot view this profile")
 
+    # Sharing them with members doesn't mean anyone who signs up.
+    contacts = not current_user.joined_without_invite
+
     return PublicUserProfile(
         id=user.id,
-        name=user.name,
+        name=user_service.shown_name(user, current_user),
         city=user.city if privacy.show_full_city else None,
         age_range=user.age_range,
         bio=user.bio,
@@ -186,8 +190,8 @@ async def get_user_profile(
         roles=user.roles,
         verification_level=user.verification_level,
         skills=[skill.skill for skill in user.skills],
-        email=user.email if privacy.show_email else None,
-        phone=user.phone if privacy.show_phone else None,
+        email=user.email if privacy.show_email and contacts else None,
+        phone=user.phone if privacy.show_phone and contacts else None,
     )
 
 

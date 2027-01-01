@@ -32,6 +32,7 @@ async def list_members(
     """Members who are on the list, by name, a page at a time."""
     member_list_service.require_open()
     viewer = await member_list_service.get_viewer(db, UUID(user_id))
+    member_list_service.require_invited(viewer)
     page = await member_list_service.get_page(db, city=city, skill=skill, cursor=cursor)
     choices = None if cursor else await member_list_service.get_choices(db)
 
