@@ -1,6 +1,8 @@
 """Integration tests for web push: subscriptions, triggers and delivery (push services stubbed)."""
 
+import asyncio
 import json
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -387,14 +389,15 @@ async def test_comment_notifies_the_post_author_but_not_themself(
 
 
 @pytest.mark.asyncio
-async def test_help_offer_notifies_the_author_and_case_owner(
+async def test_help_offer_notifies_the_author_and_nobody_else(
     client: AsyncClient, db_session: AsyncSession, priya: User, arjun: User, meera: User, push_on, sent: list[dict]
 ):
     case = await _case(db_session, priya, owner=meera)
 
     response = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(arjun))
     assert response.status_code == 201
-    assert {call["user_id"] for call in sent} == {priya.id, meera.id}
+    # Not the coordinator: only the author may see who is waiting.
+    assert [call["user_id"] for call in sent] == [priya.id]
     for call in sent:
         assert call["title"] == "Someone offered to help"
         assert call["body"] == "Arjun offered to help with your case"
@@ -431,8 +434,35 @@ async def test_help_offer_across_a_block_notifies_nobody(
         await _block(db_session, arjun, priya)
 
     response = await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(arjun))
-    assert response.status_code == 201
+    assert response.status_code == 403
     assert sent == []
+
+
+@pytest.mark.asyncio
+async def test_only_accepting_an_offer_notifies_the_helper(
+    client: AsyncClient, db_session: AsyncSession, priya: User, arjun: User, meera: User, push_on, sent: list[dict]
+):
+    case = await _case(db_session, priya)
+    for helper in (arjun, meera):
+        assert (await client.post(f"/v1/cases/{case.id}/helpers", headers=_auth(helper))).status_code == 201
+    sent.clear()
+
+    declined = await client.post(f"/v1/cases/{case.id}/helpers/{meera.id}/decline", headers=_auth(priya))
+    assert declined.status_code == 200
+    assert sent == []
+
+    accepted = await client.post(f"/v1/cases/{case.id}/helpers/{arjun.id}/accept", headers=_auth(priya))
+    assert accepted.status_code == 200
+    assert sent == [
+        {
+            "user_id": arjun.id,
+            "title": "You're on the case",
+            "body": "Priya accepted your offer to help",
+            "url": f"/cases/{case.id}",
+            "tag": f"helpers-{case.id}",
+        }
+    ]
+    _assert_no_content(sent[0])
 
 
 @pytest.mark.asyncio
@@ -557,6 +587,92 @@ async def test_notify_user_never_raises(priya: User, push_on, monkeypatch):
     await push_service.notify_user(priya.id, "t", "b", "/", "tag")
 
 
+@pytest.mark.asyncio
+async def test_notify_everyone_reaches_active_members_and_tidies_up(
+    db_session: AsyncSession, priya: User, arjun: User, meera: User, push_on, own_session, monkeypatch
+):
+    await _subscribe_rows(db_session, priya, ["phone", "laptop"])
+    await _subscribe_rows(db_session, arjun, ["gone", "broken"])
+    await _subscribe_rows(db_session, meera, ["closed-account"])
+    meera.is_active = False
+    await db_session.commit()
+    outcomes = {"gone": "GONE", "broken": "FAILED"}
+    deliveries: list[tuple[str, dict]] = []
+
+    def fake_deliver(endpoint, p256dh, auth, payload):
+        name = endpoint.removeprefix(FCM)
+        deliveries.append((name, json.loads(payload)))
+        return push_service._Outcome[outcomes.get(name, "DELIVERED")]
+
+    monkeypatch.setattr(push_service, "_deliver", fake_deliver)
+    await push_service.notify_everyone("News from HealAll", "x" * 130, "/announcements", "announcement-1")
+
+    assert sorted(name for name, _ in deliveries) == ["broken", "gone", "laptop", "phone"]
+    assert deliveries[0][1] == {
+        "title": "News from HealAll",
+        "body": "x" * 120,
+        "url": "/announcements",
+        "tag": "announcement-1",
+    }
+    rows = {row.endpoint.removeprefix(FCM): row.last_success_at for row in await _rows(db_session)}
+    assert set(rows) == {"phone", "laptop", "broken", "closed-account"}
+    assert rows["phone"] and rows["laptop"] and not rows["broken"] and not rows["closed-account"]
+
+
+@pytest.mark.asyncio
+async def test_notify_everyone_sends_a_few_at_a_time_and_stops_in_time(
+    db_session: AsyncSession, priya: User, push_on, own_session, monkeypatch, caplog
+):
+    names = [f"device-{i:02d}" for i in range(12)]
+    await _subscribe_rows(db_session, priya, names)
+    monkeypatch.setattr(push_service, "BROADCAST_WORKERS", 3)
+    monkeypatch.setattr(push_service, "BROADCAST_SECONDS", 0.5)
+    lock, release = threading.Lock(), threading.Event()
+    running, most, started = 0, 0, 0
+
+    def slow_after_six(*args):
+        nonlocal running, most, started
+        with lock:
+            running, started = running + 1, started + 1
+            most, mine = max(most, running), started
+        if mine > 6:
+            release.wait(10)
+        with lock:
+            running -= 1
+        return push_service._Outcome.DELIVERED
+
+    monkeypatch.setattr(push_service, "_deliver", slow_after_six)
+    try:
+        with caplog.at_level("INFO", logger=push_service.__name__):
+            await asyncio.wait_for(push_service.notify_everyone("t", "b", "/announcements", "tag"), timeout=5)
+    finally:
+        release.set()
+
+    assert most <= 3
+    assert started == 9, "the three stuck sends were the last to start"
+    assert sum(row.last_success_at is not None for row in await _rows(db_session)) == 6
+    assert "delivered to 6 of 12 devices, 6 not tried" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_notify_everyone_does_nothing_while_off_and_never_raises(
+    db_session: AsyncSession, priya: User, monkeypatch, push_off
+):
+    def broken_session():
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(push_service, "async_session_maker", broken_session)
+    monkeypatch.setattr(push_service, "logger", SimpleNamespace(warning=lambda *args: warnings.append(args)))
+    warnings: list[tuple] = []
+    await push_service.notify_everyone("t", "b", "/announcements", "tag")
+    assert warnings == [], "push is off, so it never reached the database"
+
+    monkeypatch.setattr(get_settings(), "VAPID_PUBLIC_KEY", "test-public-key")
+    monkeypatch.setattr(get_settings(), "VAPID_PRIVATE_KEY", "test-private-key")
+    await push_service.notify_everyone("t", "b", "/announcements", "tag")
+    assert len(warnings) == 1
+
+
 @pytest.mark.parametrize(
     ("status", "expected"),
     [(404, "GONE"), (410, "GONE"), (429, "FAILED"), (500, "FAILED"), (None, "FAILED")],
@@ -581,6 +697,8 @@ def test_deliver_signs_with_vapid_and_reports_network_errors(monkeypatch, push_o
     assert seen["vapid_private_key"] == "test-private-key"
     assert seen["vapid_claims"] == {"sub": "mailto:hello@healallindia.com"}
     assert seen["subscription_info"] == {"endpoint": f"{FCM}x", "keys": {"p256dh": P256DH, "auth": AUTH}}
+    # Anything less may wait on an idle phone, where Chrome drops the pushes behind it.
+    assert seen["headers"] == {"Urgency": "high"}
 
     def offline(**kwargs):
         raise ConnectionError("no route")

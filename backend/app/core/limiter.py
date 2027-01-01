@@ -6,11 +6,14 @@ order registers the undecorated function with FastAPI, so the limit silently
 never runs (tests/test_rate_limits.py guards this).
 """
 
+from ipaddress import IPv6Address, ip_address
+
 from fastapi import Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.core.config import Settings, get_settings
+from app.core.security import decode_access_token
 
 # Set by the proxies in front of the API, most specific first: Cloudflare's
 # visitor IP, then the client IP from the hosting edge.
@@ -34,6 +37,36 @@ def client_ip(request: Request) -> str:
     return get_remote_address(request)
 
 
+def client_network(request: Request) -> str:
+    """Like ``client_ip``, but a whole IPv6 /64 counts as one visitor.
+
+    One connection usually holds a /64, so its owner could otherwise use a new
+    address for every request.
+    """
+    ip = client_ip(request)
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is None:
+        return f"{IPv6Address(int(address) >> 64 << 64)}/64"
+    return ip
+
+
+def member_or_network(request: Request) -> str:
+    """Rate-limit key: the member when signed in, wherever they connect from.
+
+    Phones on one mobile network share an IP, someone copying data can change
+    theirs, and members' reads arrive through the website, whose servers would
+    otherwise count as one visitor. Without a valid token it is the visitor.
+    """
+    token = request.headers.get("authorization", "").removeprefix("Bearer ")
+    try:
+        return f"member:{decode_access_token(token)['sub']}"
+    except (ValueError, KeyError):
+        return client_network(request)
+
+
 def storage_uri(settings: Settings) -> str | None:
     """Where the rate-limit counters live.
 
@@ -50,7 +83,7 @@ def storage_uri(settings: Settings) -> str | None:
 _STORAGE_URI = storage_uri(get_settings())
 
 limiter = Limiter(
-    key_func=client_ip,
+    key_func=member_or_network,
     default_limits=["200/minute"],
     storage_uri=_STORAGE_URI,
     # If Redis is unreachable, keep limiting per instance instead of failing

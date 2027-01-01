@@ -2,13 +2,25 @@ import Link from "next/link";
 import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { HomeCommunity } from "@/components/community/home-community";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
+import { HomeAbout } from "@/components/landing/home-about";
 import { HomeFilm } from "@/components/landing/home-film";
+import { HomeGetApp } from "@/components/landing/home-get-app";
 import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedPreview } from "@/components/landing/live-feed-preview";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
+import { SocialLinks } from "@/components/social/social-links";
+import { INSTAGRAM_URL } from "@/lib/data/social";
+import { publicPage } from "@/lib/seo";
 
 const SITE_URL = "https://healallindia.com";
+
+export const metadata = publicPage({
+  title: "HealAll: Helping in Any Way Possible",
+  description:
+    "India's mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
+  path: "/",
+});
 
 const LANDING_JSON_LD = [
   {
@@ -21,7 +33,8 @@ const LANDING_JSON_LD = [
       "India's mutual-aid community. Neighbours helping each other with blood, medicine, shelter, food, fees, and mentorship.",
     "areaServed": { "@type": "Country", "name": "India" },
     "sameAs": [
-      "https://github.com/HealAll-India/HealAll"
+      "https://github.com/HealAll-India/HealAll",
+      INSTAGRAM_URL
     ]
   },
   {
@@ -29,12 +42,7 @@ const LANDING_JSON_LD = [
     "@type": "WebSite",
     "name": "HealAll",
     "url": SITE_URL,
-    "inLanguage": "en-IN",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${SITE_URL}/feed?q={query}`,
-      "query-input": "required name=query"
-    }
+    "inLanguage": "en-IN"
   }
 ];
 
@@ -68,7 +76,7 @@ const CATEGORIES = [
 
 export default function HomePage() {
   return (
-    <>
+    <main className="home">
       <JsonLd data={LANDING_JSON_LD} id="ld-landing" />
       <AuthRedirect />
 
@@ -96,6 +104,8 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="land__lock"><span aria-hidden="true">🔒</span><span>Free, and for people 18 and over. Questions? Write to <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</span></div>
+
+            <SocialLinks />
 
             <LiveStats />
 
@@ -131,22 +141,24 @@ export default function HomePage() {
         {/* How it works */}
         <div className="land__how">
           {[
-            { step: "Step 1", big: "👋", title: "Join for free", text: "Sign up with Google or your email. No invite code needed. Your real name, your real city." },
+            { step: "Step 1", big: "👋", title: "Join for free", text: "Sign up with Google or your email, with your real name and city. To help in person, you also need an invite code and a verified ID." },
             { step: "Step 2", big: "🆘", title: "Ask for what you need", text: "Be specific. Blood by 6 PM. Insulin by Tuesday. Shelter for a week. Verified members nearby see it instantly." },
             { step: "Step 3", big: "🤝", title: "Help shows up", text: "Real people offering real help. DM, coordinate, get it done. Then pay it forward when it's your turn." },
           ].map(h => (
             <div key={h.title} className="howcard">
               <div className="howcard__step">{h.step}</div>
               <div className="howcard__big">{h.big}</div>
-              <h3 className="howcard__title">{h.title}</h3>
+              <h2 className="howcard__title">{h.title}</h2>
               <p className="howcard__text">{h.text}</p>
             </div>
           ))}
         </div>
       </section>
 
+      <HomeAbout />
       <HomeFilm />
       <HomeCommunity />
+      <HomeGetApp />
 
       {/* ── Community Guidelines ── */}
       <section id="community-guidelines" className="hsec">
@@ -330,6 +342,6 @@ export default function HomePage() {
       </section>
 
       <ReportIssueFab />
-    </>
+    </main>
   );
 }

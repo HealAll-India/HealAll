@@ -78,7 +78,7 @@ Most apps optimise for engagement. We optimise for **human outcomes**.
 | Module | What it does | Status |
 |--------|-------------|--------|
 | 🔐 **Auth & Invite Codes** | OTP via SMS/email, JWT + refresh tokens, RBAC (User/Moderator/Admin/HeadAdmin) | ✅ Live |
-| 📝 **Posts & Feed** | Create requests, filtered public feed, soft-delete, submit for verification | ✅ Live |
+| 📝 **Posts & Feed** | Create requests, filtered feed for members, soft-delete, submit for verification | ✅ Live |
 | 📋 **Cases** | Full lifecycle (open → helpers → closure request → closed), notes, case helpers | ✅ Live |
 | 💬 **Messaging** | Consent-gated DMs (must request before messaging), threaded conversations | ✅ Live |
 | 🛡️ **Moderation** | Reports, warn/suspend/ban, role hierarchy (moderators can't touch admins) | ✅ Live |

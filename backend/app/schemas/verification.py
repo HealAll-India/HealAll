@@ -28,6 +28,8 @@ class VerificationQueueItem(BaseModel):
     category: str
     urgency: str
     city: str
+    society: str | None = None
+    on_behalf_of: str | None = None
     author: AuthorInfo
     submitted_at: datetime
 

@@ -9,10 +9,10 @@ from urllib.parse import quote, urlparse
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import get_settings
-from app.core.exceptions import HealAllException
+from app.core.exceptions import HealAllException, NotFoundException
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -108,9 +108,36 @@ def post_attachment_key(post_id: str, file_name: str) -> str:
     return f"post-attachments/{post_id}/{uuid.uuid4()}.{ext}"
 
 
-def identity_document_key(user_id: str, file_name: str) -> str:
-    ext = file_name.rsplit(".", 1)[-1] if "." in file_name else "bin"
-    return f"identity/{user_id}/{uuid.uuid4()}.{ext}"
+async def put_identity_file(key: str, image: bytes) -> None:
+    """Store an ID picture in the private bucket."""
+    await _identity_call("put_object", Key=key, Body=image, ContentType="image/jpeg")
+
+
+async def get_identity_file(key: str) -> bytes:
+    """Read an ID picture back for a reviewer."""
+
+    def read() -> bytes:
+        body: bytes = _s3_client().get_object(Bucket=settings.S3_BUCKET_IDENTITY, Key=key)["Body"].read()
+        return body
+
+    try:
+        return await asyncio.to_thread(read)
+    except (ClientError, BotoCoreError) as exc:
+        if isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") == "NoSuchKey":
+            raise NotFoundException("This picture has expired. Reject it so the member can send a new one.") from None
+        raise UploadException("The picture can't be opened right now. Please try again.") from exc
+
+
+async def delete_identity_file(key: str) -> None:
+    """Delete an ID picture. Raises when it can't, so the caller doesn't claim it did."""
+    await _identity_call("delete_object", Key=key)
+
+
+async def _identity_call(operation: str, **kwargs: object) -> None:
+    try:
+        await asyncio.to_thread(lambda: getattr(_s3_client(), operation)(Bucket=settings.S3_BUCKET_IDENTITY, **kwargs))
+    except (ClientError, BotoCoreError) as exc:
+        raise UploadException("ID storage isn't answering right now. Please try again.") from exc
 
 
 def _delete_prefix(bucket: str, prefix: str) -> int:

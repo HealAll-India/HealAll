@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
-
 import { CHANGELOG, type ChangelogTag } from "@/lib/data/changelog";
+import { publicPage } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = publicPage({
   title: "Changelog · HealAll",
-  description: "What's new in HealAll: new features, fixes and improvements."
-};
+  description: "What's new in HealAll: new features, fixes and improvements.",
+  path: "/changelog",
+});
 
 const TAG_LABEL: Record<ChangelogTag, string> = {
   feature: "New",

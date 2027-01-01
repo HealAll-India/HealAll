@@ -22,6 +22,205 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.5",
+    date: "2026-12-31",
+    title: "ID photos at any angle",
+    items: [
+      { tag: "fix", text: "Verify your ID reads the Aadhaar QR code from photos that are slanted, bent, dark or a little blurred. The photo still stays on your device." },
+      { tag: "feature", text: "A sideways photo of another ID can be turned upright before you send it." }
+    ]
+  },
+  {
+    version: "v0.21.3",
+    date: "2026-12-31",
+    items: [
+      { tag: "fix", text: "The news bar on the home page is there from the start, so it no longer pushes the page down." },
+    ],
+  },
+  {
+    version: "v0.21.2",
+    date: "2026-12-31",
+    title: "Lighter pages, better link previews",
+    items: [
+      { tag: "fix", text: "Announcements show as soon as the page opens, and nothing jumps while they load." },
+      { tag: "fix", text: "Every page downloads about 270 KB less on a first visit. The Hindi letters now load only when a page has Hindi on it." },
+      { tag: "fix", text: "A shared link to a HealAll page shows that page's own title and a proper picture, not the home page's." }
+    ]
+  },
+  {
+    version: "v0.21.1",
+    date: "2026-12-30",
+    title: "Faster pages",
+    items: [
+      { tag: "fix", text: "Requests, announcements, messages and your own posts open faster. HealAll's server asks its database fewer questions, and signed-in pages take a shorter route from India." }
+    ]
+  },
+  {
+    version: "v0.21.0",
+    date: "2026-12-30",
+    title: "Safer home visits",
+    items: [
+      { tag: "feature", text: "Once ID checks open, a helper you accept sees your exact address only after their ID is verified. Until then they see the area and can help without a visit. Helpers already on a case keep what they see." },
+      { tag: "feature", text: "Requests and offers to help will show whether the person's ID was checked. Asking for help never needs an ID, and Aadhaar is never the only choice." },
+      { tag: "feature", text: "Members who haven't verified an ID will see a short notice about it, which stays away for 14 days once closed." }
+    ]
+  },
+  {
+    version: "v0.20.1",
+    date: "2026-12-30",
+    title: "The newest version, without closing the app",
+    items: [
+      { tag: "fix", text: "When you come back to HealAll after an update, in the Android app or a browser tab left open, the page now loads the new version by itself. It waits if you're writing something, have a form open or are sending something." }
+    ]
+  },
+  {
+    version: "v0.20.0",
+    date: "2026-12-29",
+    title: "Choose whether you're in the members list",
+    items: [
+      { tag: "feature", text: "A members list opens on January 6, 2027. Signed-in members will see each other's name, photo, city and skills, never a phone number, an email or who asked for help." },
+      { tag: "feature", text: "You can hide yourself from it now: open your profile, go to Privacy and turn off \"Show me in the members list\"." },
+      { tag: "feature", text: "You can pick a tag for yourself, such as Student or Here to help, under Edit profile. It's your own word, not something HealAll checks." },
+      { tag: "fix", text: "The Verified badge now says what we check: the email address, not the phone number." }
+    ]
+  },
+  {
+    version: "v0.19.0",
+    date: "2026-12-29",
+    title: "Share an announcement",
+    items: [
+      { tag: "feature", text: "Every announcement has a Share button, with or without an account. Send it on WhatsApp, or get a ready-made picture for your Instagram or WhatsApp story. You choose where it goes and post it yourself." },
+      { tag: "feature", text: "Each announcement has its own link, with a preview when you send it to someone." },
+      { tag: "feature", text: "Admins see the ways to share as soon as they post an announcement." }
+    ]
+  },
+  {
+    version: "v0.18.4",
+    date: "2026-12-29",
+    title: "Announcements can reach your phone",
+    items: [
+      { tag: "feature", text: "Turn on notifications in your profile to get an alert on your phone or computer when the HealAll team posts an announcement, someone messages you, or someone offers to help." },
+      { tag: "fix", text: "Alerts are now sent as urgent, so an idle phone shows them sooner and is less likely to miss one." }
+    ]
+  },
+  {
+    version: "v0.18.3",
+    date: "2026-12-29",
+    title: "Clearer words on Verify and Report issue",
+    items: [
+      { tag: "fix", text: "The Verify page now says plainly that you confirm your email to start voting, and a vote tells you how many approvals the request has." },
+      { tag: "fix", text: "The Report issue form says when a description is too short, instead of saying it couldn't send." }
+    ]
+  },
+  {
+    version: "v0.18.2",
+    date: "2026-12-29",
+    title: "Reviewers can take back their own request",
+    items: [
+      { tag: "fix", text: "A reviewer who finds their own request in the verification queue can now reject it to take it out. Verifying it, or asking for more details, still needs another reviewer." },
+      { tag: "fix", text: "The bar at the top of the page is solid again, so buttons no longer show through it while you scroll." }
+    ]
+  },
+  {
+    version: "v0.18.1",
+    date: "2026-12-29",
+    title: "Invite links fill in your code",
+    items: [
+      { tag: "feature", text: "Opening an invite link fills in the code on the sign-up page. You can still change it before you join." },
+      { tag: "feature", text: "Admins can copy a sign-up link for each invite code, next to the code itself." }
+    ]
+  },
+  {
+    version: "v0.18.0",
+    date: "2026-12-29",
+    title: "See how many people visit",
+    items: [
+      { tag: "feature", text: "The home page shows how many people visited HealAll today and since we started counting, once there are enough to show." },
+      { tag: "feature", text: "We keep only totals, never who visited or which pages they opened. The privacy policy, section 9, says how it works." }
+    ]
+  },
+  {
+    version: "v0.17.4",
+    date: "2026-12-29",
+    title: "Instagram's logo on its button",
+    items: [
+      { tag: "feature", text: "The Instagram button on the home page and the login page now shows Instagram's logo." }
+    ]
+  },
+  {
+    version: "v0.17.3",
+    date: "2026-12-29",
+    title: "Sign in with email or Google",
+    items: [
+      { tag: "fix", text: "Sign-in codes come by email only. HealAll doesn't send codes by text message, so sign in with your email or with Google." }
+    ]
+  },
+  {
+    version: "v0.17.2",
+    date: "2026-12-29",
+    title: "See new announcements as soon as you open HealAll",
+    items: [
+      { tag: "feature", text: "When the HealAll team posts an announcement you haven't seen, a notice at the top of the page shows its title. Tap it to read, or dismiss it." }
+    ]
+  },
+  {
+    version: "v0.17.1",
+    date: "2026-12-29",
+    title: "What HealAll is for, in plain words",
+    items: [
+      { tag: "feature", text: "The home page now says what you can do on HealAll and why we ask for your Google account." }
+    ]
+  },
+  {
+    version: "v0.17.0",
+    date: "2026-12-29",
+    title: "News from the HealAll team",
+    items: [
+      { tag: "feature", text: "A new Announcements page has news from the HealAll team. You can read it without signing in." },
+      { tag: "feature", text: "The megaphone in the top bar takes you there, and shows members how many they haven't read." }
+    ]
+  },
+  {
+    version: "v0.16.1",
+    date: "2026-12-29",
+    title: "Find us on Instagram",
+    items: [
+      { tag: "feature", text: "The home page and the login page now link to HealAll on Instagram and to our WhatsApp community page." }
+    ]
+  },
+  {
+    version: "v0.16.0",
+    date: "2026-12-29",
+    title: "Find requests in your society, and ask for someone else",
+    items: [
+      { tag: "feature", text: "You can add your housing society to a request if you want to. Choose a city in the feed, then a society, to see the requests there." },
+      { tag: "feature", text: "You can ask for help for someone else, with their OK. You stay the contact, and members don't see who it's for." },
+      { tag: "feature", text: "Only signed-in members see your society, and you can take it off a request at any time." }
+    ]
+  },
+  {
+    version: "v0.15.0",
+    date: "2026-12-29",
+    title: "Analytics for admins",
+    items: [
+      { tag: "feature", text: "Admins get an Analytics page: members and usage per month as totals only, with no cookies and nothing about any one member." },
+      { tag: "fix", text: "Sign-in codes are now deleted as soon as you use them." }
+    ]
+  },
+  {
+    version: "v0.14.0",
+    date: "2026-12-28",
+    title: "You choose who comes to help",
+    items: [
+      { tag: "feature", text: "Your exact address now shows only to helpers you accept, your case's coordinator, the verifiers who checked your request and HealAll admins. Everyone else sees the approximate area." },
+      { tag: "feature", text: "Want to help with a request in person? Use Ask to join on its page. If your notifications are on, you'll get one when you're accepted." },
+      { tag: "feature", text: "Redesigned case pages: who is helping, private notes with the newest first, and a clear way to close a case or stop helping." },
+      { tag: "fix", text: "When a case is closed, its request leaves the feed, so nobody offers help that's no longer needed." },
+      { tag: "fix", text: "Sign-up accepts your mobile number however you type it: with 0, 91 or +91 in front, or with spaces." },
+      { tag: "fix", text: "Sign in with Google or with a code sent to your email." }
+    ]
+  },
+  {
     version: "v0.13.0",
     date: "2026-12-27",
     title: "Join the community on WhatsApp",

@@ -1,8 +1,8 @@
 """Lightweight async Redis cache wrapper used by best-effort public reads.
 
 A Redis outage must NOT take down the public landing page. Every helper
-in here degrades to "call the producer directly" on any client error,
-and write failures are swallowed. Keys are namespaced by caller and
+in here degrades to this instance's own memory, or to a miss, on any
+client error, and write failures are swallowed. Keys are namespaced by caller and
 should be versioned so a schema change can invalidate by bumping the
 version without writing a migration.
 """
@@ -17,6 +17,7 @@ from typing import Any
 import redis.asyncio as redis
 
 from app.core.config import get_settings
+from app.core.local_cache import LocalCache
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,14 @@ _client: redis.Redis = redis.from_url(
     socket_timeout=0.5,
 )
 
+# While Redis is away each API instance keeps its own copies, one cache per
+# lifetime. Everything get_or_set holds is public, so any visitor may share it.
+_local: dict[int, LocalCache] = {}
+
+
+def _local_cache(ttl_seconds: int) -> LocalCache:
+    return _local.setdefault(ttl_seconds, LocalCache(ttl_seconds, max_entries=200))
+
 
 async def get_or_set(
     key: str,
@@ -42,16 +51,16 @@ async def get_or_set(
 
     ``producer`` must return JSON-serialisable data (UUIDs and datetimes
     are stringified via ``default=str``). On any Redis error the cache
-    is treated as a miss and the producer runs directly — the caller is
-    never surfaced a Redis failure.
+    is treated as a miss and this instance's own memory is used for the same
+    ``ttl_seconds`` — the caller is never surfaced a Redis failure.
     """
     try:
         cached = await _client.get(key)
         if cached is not None:
             return json.loads(cached)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("cache: GET %s failed (%s); bypassing", key, exc)
-        return await producer()
+        logger.warning("cache: GET %s failed (%s); using this instance's memory", key, exc)
+        return await _local_cache(ttl_seconds).get_or_load(key, producer)
 
     value = await producer()
 

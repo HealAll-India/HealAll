@@ -3,35 +3,55 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { WhatsAppLinkPrompt } from "@/components/auth/whatsapp-link-prompt";
 import { WhatsAppIcon } from "@/components/community/whatsapp-icon";
 import { logout } from "@/lib/api/auth";
+import { forgetMembers } from "@/lib/api/members";
+import type { LatestAnnouncement } from "@/lib/api/public";
+import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { COMMUNITY_IS_OPEN } from "@/lib/data/community";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { unsubscribeThisDevice } from "@/lib/push/web-push";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { useWhatsAppStore } from "@/lib/stores/whatsapp-store";
 
 import { AccountMenu } from "./account-menu";
-import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isTabBarHidden, type NavBadgeKey } from "./nav-config";
+import { AnnouncementNotice } from "./announcement-notice";
+import { AnnouncementsButton } from "./announcements-button";
+import { IdNotice } from "./id-notice";
+import { NAV_BADGE_SR, PRIMARY_LINKS, isActive, isNewsNoticeHidden, isTabBarHidden, type NavBadgeKey } from "./nav-config";
 import { TabBar } from "./tab-bar";
+import { useAnnouncementCount } from "./use-announcement-count";
 import { useRequestCount } from "./use-request-count";
 import { useVerifyCount } from "./use-verify-count";
 
 interface Props {
+  /** The newest announcement, for the home page's HTML. */
+  latestNews?: LatestAnnouncement | null;
   children: React.ReactNode;
 }
 
-export function AppShell({ children }: Props) {
+export function AppShell({ children, latestNews = null }: Props) {
   const hydrated = useHydrated();
   const pathname = usePathname();
+  // Which page this is, from the routes and not the address: when the live site
+  // rebuilds the home page, usePathname() isn't "/" on the server.
+  const isHome = useSelectedLayoutSegments()?.length === 0;
   const router = useRouter();
   const { accessToken, user, clearSession } = useAuthStore();
 
   const isAuthed = hydrated && Boolean(accessToken) && Boolean(user);
   const verifyCount = useVerifyCount(isAuthed ? accessToken : null, user?.verification_level ?? 0, pathname);
   const requestCount = useRequestCount(isAuthed ? accessToken : null, pathname);
+  const newsCount = useAnnouncementCount(ANNOUNCEMENTS_LIVE && isAuthed ? accessToken : null, pathname);
+  const showNews = ANNOUNCEMENTS_LIVE && hydrated && (isAuthed || ANNOUNCEMENTS_PUBLIC);
+  // The home page is for visitors (members go on to the feed), so its HTML has
+  // the notice already: arriving later, it would push the page down. Elsewhere
+  // a member could be reading, and it waits until that's known.
+  const firstNews = ANNOUNCEMENTS_LIVE && ANNOUNCEMENTS_PUBLIC && isHome ? latestNews : null;
   const badges: Partial<Record<NavBadgeKey, number | null>> = { verify: verifyCount, messages: requestCount };
   const showTabBar = isAuthed && !isTabBarHidden(pathname);
 
@@ -58,6 +78,9 @@ export function AppShell({ children }: Props) {
       try { await logout(accessToken); } catch { /* ignore */ }
     }
     clearSession();
+    forgetMembers();
+    // A number confirmed for this member must not be offered to the next one.
+    useWhatsAppStore.setState({ message: null, proven: null });
     router.push("/login");
   }
 
@@ -100,6 +123,7 @@ export function AppShell({ children }: Props) {
                 <WhatsAppIcon />
               </Link>
             ) : null}
+            {showNews ? <AnnouncementsButton pathname={pathname} unread={newsCount} /> : null}
             {isAuthed && user ? (
               <>
                 <Link href="/posts/new" className="btn-primary btn-sm topbar__ask">
@@ -116,8 +140,27 @@ export function AppShell({ children }: Props) {
           </div>
         </div>
       </header>
+      {showNews || firstNews ? (
+        <AnnouncementNotice
+          key={isAuthed ? user?.id : "visitor"}
+          token={isAuthed ? accessToken : null}
+          unread={newsCount}
+          hidden={isNewsNoticeHidden(pathname)}
+          first={isAuthed ? null : firstNews}
+        />
+      ) : null}
+      {isAuthed && user ? (
+        <IdNotice
+          key={`id-${user.id}`}
+          unread={newsCount}
+          verificationLevel={user.verification_level ?? 0}
+          pathname={pathname}
+          hidden={isNewsNoticeHidden(pathname)}
+        />
+      ) : null}
 
       <div id="main-content" tabIndex={-1} className={showTabBar ? "app-body app-body--tabbar" : "app-body"}>
+        <WhatsAppLinkPrompt />
         {children}
         <footer className="app-footer">
           <div className="app-footer__inner">
@@ -128,6 +171,7 @@ export function AppShell({ children }: Props) {
             <Link href="/#community-guidelines">Community guidelines</Link>
             {COMMUNITY_IS_OPEN ? <Link href="/community">Community</Link> : null}
             <Link href="/contributors">Contributors</Link>
+            <Link href="/install">Get the app</Link>
             <Link href="/changelog">Changelog</Link>
             <a href="mailto:hello@healallindia.com">Contact</a>
           </div>

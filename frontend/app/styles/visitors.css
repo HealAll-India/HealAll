@@ -1,0 +1,15 @@
+/* Visitor totals under the home page's numbers (components/visitors). */
+.visitor-totals {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.visitor-totals svg { flex: none; margin-top: 2px; }
+.visitor-totals__numbers { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.visitor-totals strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

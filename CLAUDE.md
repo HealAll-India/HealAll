@@ -42,6 +42,20 @@ Fixtures live in `backend/tests/conftest.py`.
 - Flag off or no key → `GET /v1/moderation/triage/config` returns `enabled: false` and the UI renders nothing. Report list sorts crisis/AI-urgent first only while enabled.
 - Tests stub `triage_llm._post_chat`; never hit a real provider in tests.
 
+**ID verification is optional and keeps results, not IDs.** `services/identity_service.py`, `aadhaar_qr.py`, `name_match.py`, routes in `api/v1/identity.py`, tables `identity_checks` and `identity_file_opens` (migration 021). Off unless `ID_VERIFICATION_ENABLED=true`; the Aadhaar option also needs UIDAI's certificates in `app/certs/uidai/` (see its README). Rules:
+- Never accept, store or log an Aadhaar number or a copy of an Aadhaar. The browser reads the signed Secure QR; the API checks UIDAI's signature in memory and keeps only the last 4 digits. The old XML QR holds the full number: refuse it.
+- Only one thing needs an ID: a helper accepted while checks are on sees the exact address once verified, with any accepted ID (`case_service.can_see_exact_location`, `case_helpers.needs_id`). Asking for help, offering it and everything else never do. Withdrawal (`DELETE /v1/identity`) must keep working even when the feature is off.
+- Other IDs arrive as a picture with the number covered, are opened by admins only (each opening is a row), and are deleted before a decision is saved.
+- Consent wording lives on the ID page; when it changes, bump `CONSENT_VERSION` in `identity_service.py` and `lib/identity/consent.ts` together.
+
+**WhatsApp sign-in: people message us, we send nothing.** `services/whatsapp_service.py` + `whatsapp_message.py`, routes in `api/v1/whatsapp_auth.py`, table `whatsapp_checks`, columns `users.whatsapp_*` (migration 019). Rules:
+- `users.phone_verified` was set on every account without a check. It proves nothing; never sign anyone in by it or by `users.phone`.
+- Only `whatsapp_service.link` ties a WhatsApp to an account, and it needs a session (emailed code, Google) as well as the message. Never link at sign-up: the email typed there isn't proven yet.
+- The message must arrive word for word, so a scammer can't remove its warning. Changing the wording in `whatsapp_message.py` breaks messages already on their way.
+- Meta's person id wins over the number: same number, different id means the number has a new owner.
+- Team accounts can't use it. Never log numbers, codes or message text.
+- Tests sign Meta's calls with a made-up secret; never call Meta in tests.
+
 **Security guards — don't remove.** See `docs/CODE_REVIEW.md` for the full list. Key files: `api/v1/posts.py` (visibility check, soft-delete guard), `services/report_service.py` (self-report guard), `services/moderation_service.py` (role-hierarchy check), `services/case_service.py` (closure state guard). Touch these files → verify guards intact.
 
 ---
@@ -86,6 +100,7 @@ Same loop applies to **CodeQL** alerts (`github-advanced-security[bot]`).
 - Image tags: use `next/image` (with `unoptimized` for canonical S3 URLs). No raw `<img>` + `// eslint-disable @next/next/no-img-element`.
 - Third-party GitHub Actions pin to **commit SHAs** (not floating tags). Comment the tag name next to the SHA for readability.
 - Never commit secrets. `.env` is gitignored. Run `aws sts get-caller-identity` before any AWS action so you know which account you're touching.
+- Never call AWS Cost Explorer (`ce:*`, e.g. `GetCostAndUsage`) from a script, the CLI or an AWS connector: every request costs $0.01. To check spend, read AWS Budgets (`describe_budgets`, free) or look in the AWS console.
 
 ---
 
@@ -140,10 +155,12 @@ Set in `infra/aws/api/.env.prod` (gitignored; template `.env.example`); `infra/a
 | `SENTRY_DSN` | from sentry.io Python/FastAPI project |
 | `MSG91_API_KEY` + `MSG91_TEMPLATE_ID_OTP` | msg91 dashboard |
 | `AI_TRIAGE_ENABLED` | `true` to turn on AI report triage (default `false`; also needs a key below) |
+| `ID_VERIFICATION_ENABLED` | `true` to turn on optional ID verification (default `false`; the Aadhaar option also needs certificates, see above) |
 | `GROQ_API_KEY` | console.groq.com API key (primary triage provider) |
 | `GROQ_MODEL` | optional, default `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` | optional, aistudio.google.com key (fallback provider via OpenAI-compatible endpoint) |
 | `GEMINI_MODEL` | optional, default `gemini-3.5-flash-lite` |
+| `WHATSAPP_SIGN_IN_ENABLED`, `WHATSAPP_NUMBER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | sign-in by WhatsApp; off until all five are set, in the app secret. Then a trial (only browsers that opened `/whatsapp-test` show it) until `WHATSAPP_SIGN_IN_PUBLIC` is `true`. See `infra/aws/api/.env.example` |
 | `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | web push key pair; push is off until both are set. CI deploy reads repo variable `VAPID_PUBLIC_KEY` and secret `VAPID_PRIVATE_KEY` |
 
 GitHub repo Variables (Settings → Secrets and variables → Actions → Variables):
@@ -158,7 +175,7 @@ Outstanding setup tasks (run by user, not CI): see `HANDOFF.md` in repo root (gi
 
 ## Infrastructure Quirks
 
-- **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. Migrations run in `deploy.sh`, not at start-up.
+- **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. `FinishFirstMiddleware` holds each response until the database session has ended. Migrations run in `deploy.sh`, not at start-up.
 - **Email goes through Resend** (HTTPS to api.resend.com:443), not SMTP.
 - **bcrypt pinned `<4.1`** — passlib 1.7.4 incompatible with bcrypt ≥4.1 (`__about__` attribute removed). `pyproject.toml`: `bcrypt>=4.0.1,<4.1`.
 - **Next.js 16 removed `next lint`.** Use `eslint .` with `eslint.config.mjs`.

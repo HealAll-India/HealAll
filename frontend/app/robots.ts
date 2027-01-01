@@ -23,8 +23,12 @@ export default function robots(): MetadataRoute.Robots {
           "/profile/",
           "/verify",
           "/verify-otp",
+          "/verify-id",
           "/signup/otp",
-          "/feed"
+          "/whatsapp",
+          "/whatsapp-test",
+          "/feed",
+          "/members"
         ]
       }
     ],

@@ -36,6 +36,8 @@ class CommunityVoteItem(BaseModel):
     city: str
     address: str | None = None
     pincode: str | None = None
+    society: str | None = None
+    for_someone_else: bool = False
     latitude: float | None = None
     longitude: float | None = None
     author: AuthorInfo

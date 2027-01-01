@@ -37,9 +37,9 @@ async def _sign_in(client: AsyncClient, db_session: AsyncSession, user: User) ->
 
 async def _sign_in_with_token(client: AsyncClient, db_session: AsyncSession, user: User) -> tuple[str, str]:
     """Sign in with a one-time code; return the refresh cookie and the access token."""
-    otp, _ = await create_otp(db_session, user.phone, "login")
+    otp, _ = await create_otp(db_session, user.email, "login")
     await db_session.commit()
-    response = await client.post("/v1/auth/token", json={"phone_or_email": user.phone, "otp_code": otp})
+    response = await client.post("/v1/auth/token", json={"phone_or_email": user.email, "otp_code": otp})
     assert response.status_code == 200, response.text
     cookie = response.cookies.get("healall_refresh")
     assert cookie
@@ -79,14 +79,14 @@ async def test_signing_up_sets_the_refresh_cookie_too(client: AsyncClient, db_se
         city="Pune",
         age_range="25-34",
         roles=["helper"],
-        email_verified=True,
+        phone_verified=True,
     )
     db_session.add(newcomer)
     await db_session.commit()
-    otp, _ = await create_otp(db_session, newcomer.phone, "signup")
+    otp, _ = await create_otp(db_session, newcomer.email, "signup")
     await db_session.commit()
-    # Verifying the last contact detail signs the member in.
-    response = await client.post("/v1/auth/verify-otp", json={"phone_or_email": newcomer.phone, "otp_code": otp})
+    # Verifying the emailed code signs the member in.
+    response = await client.post("/v1/auth/verify-otp", json={"phone_or_email": newcomer.email, "otp_code": otp})
     assert response.status_code == 200, response.text
     assert response.json()["access_token"]
     assert (await _refresh(client, response.cookies.get("healall_refresh"))).status_code == 200

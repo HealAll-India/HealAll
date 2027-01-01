@@ -6,7 +6,7 @@
  * section to include a 4-card PDF scroll rail + embedded PDF viewer.
  * The Developer Contribution section gained dark `.hsec` variant classes.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import HomePage from "../page";
 
@@ -524,5 +524,14 @@ describe("Invite copy", () => {
     expect(screen.queryByText(/Ask an existing member/i)).not.toBeInTheDocument();
     const link = screen.getAllByRole("link", { name: "hello@healallindia.com" })[0];
     expect(link).toHaveAttribute("href", "mailto:hello@healallindia.com");
+  });
+});
+
+describe("Social links", () => {
+  it("shows Instagram and WhatsApp in the hero", () => {
+    renderPage();
+    const hero = document.querySelector<HTMLElement>(".land")!;
+    expect(within(hero).getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/healallindia");
+    expect(within(hero).getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "/community");
   });
 });

@@ -10,26 +10,26 @@ response.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel
 
 
 class PublicAuthorInfo(BaseModel):
-    """Display-only subset of an author for public surfaces."""
+    """Never says who asked: the id is zero and the name is a placeholder. Only the verification level is real."""
 
     id: UUID
     name: str
     verification_level: int
 
 
-class PublicPostSummary(BaseModel):
-    """Card-shape post for the landing feed."""
+class PublicPostDetail(BaseModel):
+    """An open request, as someone with its link sees it before signing in."""
 
     id: UUID
     title: str
-    description: str  # truncated in the service
+    description: str
     category: str
     urgency: str
     city: str
@@ -39,31 +39,12 @@ class PublicPostSummary(BaseModel):
     created_at: datetime
 
 
-class PublicPostDetail(PublicPostSummary):
-    """Full description; same set of fields. Explicit subclass keeps the
-    contract obvious for the FastAPI response_model."""
+class PublicSignupMode(BaseModel):
+    """Whether the sign-up form must ask for an invite code."""
 
-
-class PublicFeedResponse(BaseModel):
-    items: list[PublicPostSummary]
-    page: int
-    per_page: int
-    total: int
-    has_next: bool
-
-
-class PublicCommentAuthor(BaseModel):
-    id: UUID
-    name: str
-    verification_level: int
-
-
-class PublicCommentResponse(BaseModel):
-    id: UUID
-    post_id: UUID
-    author: PublicCommentAuthor
-    body: str
-    created_at: datetime
+    invite_required: bool
+    # Cloudflare Turnstile site key; None when no bot check is needed.
+    bot_check_site_key: str | None = None
 
 
 class LandingStatsResponse(BaseModel):
@@ -71,4 +52,9 @@ class LandingStatsResponse(BaseModel):
     verified_members: int
     active_cases: int
     cities: int
+    # Different visitors on visitors_day (India time) and since visitors_since.
+    visitors_day: date
+    visitors_today: int
+    visitors_all_time: int
+    visitors_since: date | None
     generated_at: datetime

@@ -6,12 +6,13 @@ import type { FeedFilters, PostSummary } from "@/lib/types/api";
 
 export const FEED_PAGE_SIZE = 20;
 
-export const EMPTY_FILTERS: FeedFilters = { city: "", category: "", urgency: "", search: "" };
+export const EMPTY_FILTERS: FeedFilters = { city: "", society: "", category: "", urgency: "", search: "" };
 
 export interface FeedQuery {
   page: number;
   per_page: number;
   city?: string;
+  society?: string;
   category?: string;
   urgency?: string;
   search?: string;
@@ -23,6 +24,7 @@ export function toFeedQuery(filters: FeedFilters, page = 1, perPage = FEED_PAGE_
   const city = filters.city.trim();
   const search = filters.search.trim();
   if (city) query.city = city;
+  if (city && filters.society) query.society = filters.society;
   if (filters.category) query.category = filters.category;
   if (filters.urgency) query.urgency = filters.urgency;
   if (search) query.search = search;

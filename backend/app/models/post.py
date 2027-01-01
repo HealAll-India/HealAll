@@ -43,6 +43,15 @@ class PostUrgency(str, Enum):
     CRITICAL = "critical"
 
 
+class OnBehalfOf(str, Enum):
+    """Who a request is for, when it isn't for its author."""
+
+    FAMILY = "family"
+    FRIEND = "friend"
+    CHILD = "child"
+    OTHER = "other"
+
+
 class Post(Base, TimestampMixin, SoftDeleteMixin):
     """Help request post."""
 
@@ -64,11 +73,17 @@ class Post(Base, TimestampMixin, SoftDeleteMixin):
     # schema), nullable on the column so legacy posts don't fail to migrate.
     address: Mapped[str | None] = mapped_column(String(300), nullable=True)
     pincode: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
+    # Optional housing society: the name as typed, and the key that groups its
+    # spellings (services/society.py). Shown to signed-in members only.
+    society: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    society_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # Optional map pin coordinates
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", index=True)
     contact_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # An OnBehalfOf value, or None when the author asks for themselves.
+    on_behalf_of: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # Full-text search (using raw SQL for tsvector)
     # We'll handle this in migration with computed column
@@ -80,6 +95,7 @@ class Post(Base, TimestampMixin, SoftDeleteMixin):
             "created_at",
             postgresql_where=text("status = 'active' AND deleted_at IS NULL"),
         ),
+        Index("ix_posts_city_society_key", "city", "society_key"),
     )
 
     media_items: Mapped[list["PostMedia"]] = relationship(

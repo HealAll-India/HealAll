@@ -22,10 +22,10 @@ Parameters:
     Description: Issued ACM certificate for ApiDomainName in this region (deploy.sh requests it).
   MemorySize:
     Type: Number
-    Default: 1024
+    Default: 1769
     MinValue: 512
     MaxValue: 3008
-    Description: MB. Lambda's CPU share grows with memory, so 1024 starts noticeably faster than 512.
+    Description: MB. Lambda's CPU share grows with memory, and 1769 is one whole CPU. The app needs about 250 MB; starting it is CPU work.
   ThrottleRate:
     Type: Number
     Default: 25
@@ -71,6 +71,10 @@ Parameters:
     Type: String
     Default: ""
   AiTriageEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  IdVerificationEnabled:
     Type: String
     Default: "false"
     AllowedValues: ["true", "false"]
@@ -135,6 +139,7 @@ Resources:
           MSG91_TEMPLATE_ID_OTP: !Ref Msg91TemplateIdOtp
           GOOGLE_CLIENT_ID: !Ref GoogleClientId
           AI_TRIAGE_ENABLED: !Ref AiTriageEnabled
+          ID_VERIFICATION_ENABLED: !Ref IdVerificationEnabled
           VAPID_PUBLIC_KEY: !Ref VapidPublicKey
 
   HttpApi:

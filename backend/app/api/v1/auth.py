@@ -14,7 +14,7 @@ from app.core.exceptions import (
     NotFoundException,
     UnauthenticatedException,
 )
-from app.core.limiter import limiter
+from app.core.limiter import client_ip, limiter
 from app.core.security import create_access_token
 from app.db.session import get_db
 from app.models.user import User
@@ -29,11 +29,10 @@ from app.schemas.auth import (
     VerifyOTPRequest,
     VerifyOTPResponse,
 )
-from app.services import auth_service, invite_service, notification_service
+from app.services import auth_service, invite_service, notification_service, signup_service, usage_service
 
 # Celery tasks available for when worker service is deployed on Railway:
 # from app.worker.tasks import send_otp_email as celery_send_otp_email
-# from app.worker.tasks import send_otp_sms as celery_send_otp_sms
 
 settings = get_settings()
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -92,13 +91,16 @@ async def signup(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> SignupResponse:
     """
-    Register a new user (invite-only).
+    Register a new user. Sends OTP to email for verification.
 
-    Requires a valid invite code. Sends OTP to email for verification.
+    Requires a valid invite code unless a head admin has opened sign-up.
     """
-    # Check the invite first so the steps below can't be used without one to
+    # Check this first so the steps below can't be used without an invite to
     # probe which emails and phone numbers have accounts.
-    await invite_service.check_invite(db, signup_data.invite_code)
+    await signup_service.check_may_sign_up(db, signup_data.invite_code, signup_data.bot_check_token, client_ip(request))
+    # Without an invite anyone can call this, so every answer below must look
+    # the same whether or not the email or phone number has an account.
+    without_invite = signup_data.invite_code is None
 
     existing_user = await auth_service.get_user_by_email(db, signup_data.email)
     if existing_user:
@@ -118,23 +120,33 @@ async def signup(
             message=SIGNUP_OTP_SENT,
         )
 
+    if without_invite and await auth_service.check_phone_exists(db, signup_data.phone):
+        # Say so only in the inbox they typed. The unused code keeps the
+        # per-address send limit, and /verify-otp, the same as a fresh signup.
+        await auth_service.create_otp(db, signup_data.email, purpose="signup")
+        await db.commit()
+        await after_response(background_tasks, notification_service.send_signup_help_email, signup_data.email)
+        return SignupResponse(
+            id=None,
+            name=signup_data.name,
+            verification_level=0,
+            pending_verification=["email"],
+            message=SIGNUP_OTP_SENT,
+        )
+
     if await auth_service.check_phone_exists(db, signup_data.phone):
         # Keep this as a hard duplicate: SMS login is not active yet, and a
         # phone collision may be another person's account. Only reachable
         # with a valid invite code.
         raise DuplicateException("Phone number already registered")
 
-    await invite_service.validate_and_use_invite(db, signup_data.invite_code)
+    if signup_data.invite_code:
+        await invite_service.validate_and_use_invite(db, signup_data.invite_code)
     user = await auth_service.create_user(db, signup_data)
 
-    # TEMP: Phone OTP bypassed — SMS/WhatsApp verification coming soon.
-    # Auto-verify phone so users reach PHONE_EMAIL_VERIFIED after email OTP.
-    # To restore: remove this line and uncomment the phone_otp block below.
+    # HealAll doesn't send codes by text message, so the phone number is kept
+    # as a contact detail and counted as checked; the email code verifies.
     user = await auth_service.mark_phone_verified(db, user)
-
-    # # SMS OTP (coming soon — wire back when WhatsApp/MSG91 is configured):
-    # phone_otp, _ = await auth_service.create_otp(db, user.phone, purpose="signup")
-    # celery_send_otp_sms.delay(str(user.phone), phone_otp, "signup")
 
     email_otp, _ = await auth_service.create_otp(db, user.email, purpose="signup")
 
@@ -148,7 +160,7 @@ async def signup(
         pending.append("email")
 
     return SignupResponse(
-        id=user.id,
+        id=None if without_invite else user.id,
         name=user.name,
         verification_level=user.verification_level,
         pending_verification=pending,
@@ -165,9 +177,9 @@ async def verify_otp(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> VerifyOTPResponse:
     """
-    Verify OTP for phone or email.
+    Verify an emailed code.
 
-    After both phone and email are verified, user reaches verification level 1.
+    Once the email is verified, the member reaches verification level 1.
     """
     # Verify OTP
     await _check_otp(db, verify_data.phone_or_email, verify_data.otp_code)
@@ -175,11 +187,8 @@ async def verify_otp(
     # Get user
     user = await auth_service.get_user_by_phone_or_email(db, verify_data.phone_or_email)
 
-    # Mark as verified
-    if verify_data.phone_or_email.startswith("+"):
-        user = await auth_service.mark_phone_verified(db, user)
-    else:
-        user = await auth_service.mark_email_verified(db, user)
+    # Codes only go by email, so this verifies the email address.
+    user = await auth_service.mark_email_verified(db, user)
 
     # Auto-login: issue tokens when user reaches full verification (level >= 1)
     access_token = None
@@ -192,7 +201,7 @@ async def verify_otp(
     resp = VerifyOTPResponse(
         verified=True,
         verification_level=user.verification_level,
-        message=f"{'Phone' if verify_data.phone_or_email.startswith('+') else 'Email'} verified successfully!",
+        message="Email verified successfully!",
     )
 
     if access_token:
@@ -214,12 +223,10 @@ async def resend_otp(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ResendOTPResponse:
     """
-    Resend OTP to phone or email.
+    Send a sign-in code to an email address.
 
     Rate limited to 5 requests per hour.
     """
-    medium = "phone" if resend_data.phone_or_email.startswith("+") else "email"
-
     # Only send to addresses that belong to an account, so this endpoint
     # can't be used to mail or text strangers. Answer the same either way so
     # it doesn't reveal which addresses have accounts.
@@ -229,12 +236,14 @@ async def resend_otp(
         user = None
 
     if user is not None:
-        otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login")
+        code = auth_service.review_code_for(user)
+        otp, _ = await auth_service.create_otp(db, resend_data.phone_or_email, purpose="login", code=code)
         await db.commit()
-        sender = notification_service.send_otp_sms if medium == "phone" else notification_service.send_otp_email
-        await after_response(background_tasks, sender, resend_data.phone_or_email, otp, "login")
+        await after_response(
+            background_tasks, notification_service.send_otp_email, resend_data.phone_or_email, otp, "login"
+        )
 
-    return ResendOTPResponse(message=f"OTP sent to {medium}")
+    return ResendOTPResponse(message="OTP sent to email")
 
 
 @router.post("/token", response_model=TokenResponse)
@@ -246,7 +255,7 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TokenResponse:
     """
-    Login with phone/email and OTP.
+    Sign in with an emailed code.
 
     Returns access token and sets refresh token in httpOnly cookie.
     """
@@ -288,6 +297,8 @@ async def refresh(
         raise UnauthenticatedException("Your session has ended. Please sign in again.")
     stored = await auth_service.verify_refresh_token(db, healall_refresh)
     user = await auth_service.get_active_user(db, stored.user_id)
+    if await usage_service.record_active(db, user):
+        await db.commit()
 
     return TokenResponse(
         access_token=create_access_token(

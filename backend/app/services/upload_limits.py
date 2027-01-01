@@ -13,7 +13,6 @@ _IMAGE_TYPES: dict[str, str] = {
 UPLOAD_LIMITS: dict[str, tuple[dict[str, str], int]] = {
     "profile_photo": (_IMAGE_TYPES, 5 * 1024 * 1024),
     "post_attachment": (_IMAGE_TYPES, 10 * 1024 * 1024),
-    "identity_document": ({**_IMAGE_TYPES, "application/pdf": "pdf"}, 10 * 1024 * 1024),
 }
 
 

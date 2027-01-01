@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint, false, func
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,9 +21,18 @@ class CaseStatus(str, Enum):
 
 
 class CaseHelperStatus(str, Enum):
-    """Helper membership status inside a case."""
+    """Where someone stands as a helper on a case.
 
+    Only ACTIVE is on the case team: it opens the notes and, unless
+    ``CaseHelper.needs_id`` says to wait, the exact address.
+    """
+
+    # Asked to help; the post's author hasn't answered yet.
+    PENDING = "pending"
     ACTIVE = "active"
+    # The author said no, or someone else took the helper off the case.
+    DECLINED = "declined"
+    # Took back their offer, or stopped helping.
     WITHDRAWN = "withdrawn"
 
 
@@ -93,11 +102,15 @@ class CaseHelper(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
-        default=CaseHelperStatus.ACTIVE.value,
+        default=CaseHelperStatus.PENDING.value,
         index=True,
     )
     offered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    # When the offer or the help ended, whoever ended it (WITHDRAWN and DECLINED).
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Accepted while ID checks were on: the exact address waits until their ID is verified.
+    # False for everyone accepted before that, who keep what they already saw.
+    needs_id: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
     __table_args__ = (UniqueConstraint("case_id", "user_id", name="uq_case_helper_membership"),)
 

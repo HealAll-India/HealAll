@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import redis.asyncio as redis
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.models.case import Case, CaseHelper, CaseHelperStatus, CaseStatus
+from app.models.comment import Comment
 from app.models.post import Post, PostCategory, PostStatus, PostUrgency
 from app.models.user import User
 
@@ -129,7 +130,7 @@ async def test_landing_stats_returns_counts(client: AsyncClient, db_session: Asy
     await _make_post(db_session, verified_two, status=PostStatus.ACTIVE.value, city="Mumbai")
 
     await _make_case(db_session, active_post, status=CaseStatus.ACTIVE.value)
-    closed_post = await _make_post(db_session, verified_two, status=PostStatus.RESOLVED.value, city="Mumbai")
+    closed_post = await _make_post(db_session, verified_two, status=PostStatus.RESOLVED.value, city="Pune")
     await _make_case(db_session, closed_post, status=CaseStatus.CLOSED.value)
 
     resp = await client.get("/v1/public/stats")
@@ -139,8 +140,8 @@ async def test_landing_stats_returns_counts(client: AsyncClient, db_session: Asy
     assert body["helped"] == 1
     assert body["verified_members"] == 2
     assert body["active_cases"] == 1
-    # 2 distinct cities across ACTIVE posts (Delhi, Mumbai).
-    assert body["cities"] == 2
+    # Delhi and Mumbai have open requests, Pune one that's done.
+    assert body["cities"] == 3
     assert "generated_at" in body
 
 
@@ -152,156 +153,80 @@ async def test_public_stats_requires_no_auth(client: AsyncClient, db_session: As
 
 
 # ---------------------------------------------------------------------------
-# /v1/public/posts
+# /v1/public/posts: one request by its link, and nothing that says who asked
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_public_posts_returns_only_active(client: AsyncClient, db_session: AsyncSession):
+async def test_visitors_cannot_list_requests_or_read_comments(client: AsyncClient, db_session: AsyncSession):
     author = await _make_user(db_session)
-    await _make_post(db_session, author, status=PostStatus.DRAFT.value)
-    await _make_post(db_session, author, status=PostStatus.SUBMITTED.value)
-    await _make_post(db_session, author, status=PostStatus.REJECTED.value)
-    await _make_post(db_session, author, status=PostStatus.RESOLVED.value)
-    active = await _make_post(db_session, author, status=PostStatus.ACTIVE.value, title="Only active post visible")
+    post = await _make_post(db_session, author)
+    db_session.add(Comment(post_id=post.id, author_id=author.id, body="Call Ramesh at the gate"))
+    await db_session.commit()
 
-    resp = await client.get("/v1/public/posts")
-    assert resp.status_code == 200, resp.text
-    items = resp.json()["items"]
-    ids = [i["id"] for i in items]
-    assert ids == [str(active.id)]
+    for path in ("/v1/public/posts", f"/v1/public/posts/{post.id}/comments", "/v1/feed"):
+        resp = await client.get(path)
+        assert resp.status_code in (401, 404), path
+        assert "Ramesh" not in resp.text
 
 
 @pytest.mark.asyncio
-async def test_public_posts_no_pii_leak(client: AsyncClient, db_session: AsyncSession):
-    author = await _make_user(db_session)
+async def test_a_shared_link_shows_the_request_without_who_asked(client: AsyncClient, db_session: AsyncSession):
+    author = await _make_user(db_session, name="Meera Nair", verification_level=2)
     post = await _make_post(
         db_session,
         author,
-        status=PostStatus.ACTIVE.value,
         address="Sensitive Plot 7, Sector 21",
         pincode="201301",
         latitude=12.3456,
         longitude=78.9012,
         contact_prefs={"allow_dm": True, "show_phone": True},
+        description="x" * 400,
     )
 
-    resp = await client.get("/v1/public/posts")
-    assert resp.status_code == 200
-    raw = resp.text
-
-    # Sensitive substrings must never appear in the response body.
-    assert "Sensitive Plot" not in raw
-    assert "201301" not in raw
-    assert "12.3456" not in raw
-    assert "78.9012" not in raw
-    assert "show_phone" not in raw
-    # Author PII (phone / email) must not leak either.
-    assert author.email not in raw
-    assert author.phone not in raw
-
-    # Bind to the exact post we seeded so the assertion can never validate
-    # the wrong record if test ordering or sort order shifts.
-    items_payload = resp.json()["items"]
-    item = next((i for i in items_payload if i["id"] == str(post.id)), None)
-    assert item is not None, f"Post {post.id} not found in public feed response: {items_payload}"
-    for forbidden in ("address", "pincode", "latitude", "longitude", "contact_prefs"):
-        assert forbidden not in item
-    for forbidden in ("email", "phone", "contact_prefs"):
-        assert forbidden not in item["author"]
-
-    # Same guarantees on the single-post detail endpoint.
-    detail_resp = await client.get(f"/v1/public/posts/{post.id}")
-    assert detail_resp.status_code == 200
-    detail = detail_resp.json()
-    for forbidden in ("address", "pincode", "latitude", "longitude", "contact_prefs"):
-        assert forbidden not in detail
-    for forbidden in ("email", "phone", "contact_prefs"):
-        assert forbidden not in detail["author"]
-
-
-@pytest.mark.asyncio
-async def test_public_post_detail_resolved_is_404(client: AsyncClient, db_session: AsyncSession):
-    author = await _make_user(db_session)
-    resolved = await _make_post(db_session, author, status=PostStatus.RESOLVED.value)
-    resp = await client.get(f"/v1/public/posts/{resolved.id}")
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_public_post_detail_active_returns_full_body(client: AsyncClient, db_session: AsyncSession):
-    author = await _make_user(db_session)
-    long_desc = "x" * 400
-    post = await _make_post(db_session, author, status=PostStatus.ACTIVE.value, description=long_desc)
     resp = await client.get(f"/v1/public/posts/{post.id}")
-    assert resp.status_code == 200
+    assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["description"] == long_desc  # detail returns full, not truncated
-
-
-# ---------------------------------------------------------------------------
-# /v1/public/posts/{id}/comments
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_public_comments_on_non_active_404(client: AsyncClient, db_session: AsyncSession):
-    author = await _make_user(db_session)
-    draft = await _make_post(db_session, author, status=PostStatus.DRAFT.value)
-    resp = await client.get(f"/v1/public/posts/{draft.id}/comments")
-    assert resp.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_public_comments_on_active_returns_list(client: AsyncClient, db_session: AsyncSession):
-    from app.models.comment import Comment
-
-    author = await _make_user(db_session)
-    post = await _make_post(db_session, author, status=PostStatus.ACTIVE.value)
-    db_session.add(Comment(post_id=post.id, author_id=author.id, body="A real public comment"))
-    await db_session.commit()
-
-    resp = await client.get(f"/v1/public/posts/{post.id}/comments")
-    assert resp.status_code == 200
-    items = resp.json()
-    assert len(items) == 1
-    assert items[0]["body"] == "A real public comment"
-    assert items[0]["author"]["name"] == author.name
-    # No email / phone leakage on the comment author either. Asserting the
-    # exact seeded values (not substring patterns) matches the feed test
-    # and pinpoints failures to the actual record under inspection.
-    raw = resp.text
-    assert author.email not in raw
-    assert author.phone not in raw
-
-
-# ---------------------------------------------------------------------------
-# helper_count
-# ---------------------------------------------------------------------------
+    assert body["title"] == post.title
+    assert body["description"] == "x" * 400
+    assert body["city"] == "Delhi"
+    # Every field is listed, so a new one can't slip out to visitors unnoticed.
+    assert body["author"] == {"id": str(UUID(int=0)), "name": "HealAll member", "verification_level": 2}
+    assert body.keys() == {
+        "id",
+        "title",
+        "description",
+        "category",
+        "urgency",
+        "city",
+        "status",
+        "helper_count",
+        "author",
+        "created_at",
+    }
+    for private in ("Meera", str(author.id), author.email, author.phone, "Sensitive Plot", "201301", "12.3456"):
+        assert private not in resp.text
 
 
 @pytest.mark.asyncio
-async def test_public_posts_helper_count(client: AsyncClient, db_session: AsyncSession):
+@pytest.mark.parametrize("status", [s.value for s in PostStatus if s is not PostStatus.ACTIVE])
+async def test_only_open_requests_have_a_public_page(client: AsyncClient, db_session: AsyncSession, status: str):
     author = await _make_user(db_session)
-    helper_one = await _make_user(db_session, phone_suffix="11111111")
-    helper_two = await _make_user(db_session, phone_suffix="22222222")
-    helper_withdrawn = await _make_user(db_session, phone_suffix="33333333")
+    post = await _make_post(db_session, author, status=status)
+    assert (await client.get(f"/v1/public/posts/{post.id}")).status_code == 404
 
-    post = await _make_post(db_session, author, status=PostStatus.ACTIVE.value)
-    case = await _make_case(db_session, post, status=CaseStatus.ACTIVE.value)
 
+@pytest.mark.asyncio
+async def test_public_post_counts_active_helpers(client: AsyncClient, db_session: AsyncSession):
+    author = await _make_user(db_session)
+    helpers = [await _make_user(db_session) for _ in range(3)]
+    post = await _make_post(db_session, author)
+    case = await _make_case(db_session, post)
+    statuses = [CaseHelperStatus.ACTIVE, CaseHelperStatus.ACTIVE, CaseHelperStatus.WITHDRAWN]
     db_session.add_all(
-        [
-            CaseHelper(case_id=case.id, user_id=helper_one.id, status=CaseHelperStatus.ACTIVE.value),
-            CaseHelper(case_id=case.id, user_id=helper_two.id, status=CaseHelperStatus.ACTIVE.value),
-            CaseHelper(case_id=case.id, user_id=helper_withdrawn.id, status=CaseHelperStatus.WITHDRAWN.value),
-        ]
+        CaseHelper(case_id=case.id, user_id=user.id, status=status.value)
+        for user, status in zip(helpers, statuses, strict=True)
     )
     await db_session.commit()
 
-    resp = await client.get("/v1/public/posts")
-    assert resp.status_code == 200
-    items_payload = resp.json()["items"]
-    item = next((i for i in items_payload if i["id"] == str(post.id)), None)
-    assert item is not None, f"Post {post.id} not found in public feed response: {items_payload}"
-    assert item["helper_count"] == 2
+    assert (await client.get(f"/v1/public/posts/{post.id}")).json()["helper_count"] == 2

@@ -8,6 +8,7 @@ import smtplib
 from abc import ABC, abstractmethod
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from enum import Enum
 
 from app.core.config import get_settings
 
@@ -20,6 +21,14 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
+class SendOutcome(str, Enum):
+    """What we know about an email after handing it over."""
+
+    SENT = "sent"
+    REFUSED = "refused"  # certainly not sent
+    UNKNOWN = "unknown"  # no clear answer, so it may have gone out
+
+
 class NotificationProvider(ABC):
     """Abstract base for all notification providers."""
 
@@ -30,6 +39,10 @@ class NotificationProvider(ABC):
     @abstractmethod
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         """Send an email. Returns True on success."""
+
+    async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
+        """Send an email that must not arrive twice. ``key`` is the same on every try."""
+        return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.UNKNOWN
 
 
 # ---------------------------------------------------------------------------
@@ -47,122 +60,6 @@ class ConsoleProvider(NotificationProvider):
     async def send_email(self, to: str, subject: str, body: str) -> bool:
         logger.info("[CONSOLE EMAIL] To: %s | Subject: %s | Body: %s", to, subject, body)
         return True
-
-
-# ---------------------------------------------------------------------------
-# MSG91Provider — real SMS via MSG91 HTTP API, console fallback for email
-# ---------------------------------------------------------------------------
-
-
-class MSG91Provider(NotificationProvider):
-    """Sends SMS via MSG91; falls back to console for email."""
-
-    def __init__(self) -> None:
-        self._api_key = settings.MSG91_API_KEY or ""
-        self._sender_id = settings.MSG91_SENDER_ID or "HEALLL"
-        self._template_id = settings.MSG91_TEMPLATE_ID_OTP or ""
-        self._console = ConsoleProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        try:
-            import httpx  # already a project dep (in dev extras, added to main below)
-
-            # MSG91 Send OTP API v5
-            url = "https://control.msg91.com/api/v5/otp"
-            params = {
-                "template_id": self._template_id,
-                "mobile": phone.lstrip("+"),
-                "authkey": self._api_key,
-                "otp": message,  # callers pass the full message; OTP extraction handled by template
-            }
-            headers = {"Content-Type": "application/json"}
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, params=params, headers=headers)
-                if resp.status_code == 200:
-                    logger.info("MSG91 SMS sent to %s", phone)
-                    return True
-                logger.error("MSG91 SMS failed: status=%s body=%s", resp.status_code, resp.text)
-                return False
-        except Exception:
-            logger.exception("MSG91Provider.send_sms error; falling back to console")
-            return await self._console.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        logger.info("MSG91Provider has no email capability; using console fallback")
-        return await self._console.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
-# WhatsAppProvider — Meta Cloud API (free tier: 1000 conversations/month)
-# ---------------------------------------------------------------------------
-
-
-class WhatsAppProvider(NotificationProvider):
-    """Sends OTP via WhatsApp using Meta Cloud API; console fallback for email."""
-
-    _API_BASE = "https://graph.facebook.com/v20.0"
-
-    def __init__(self) -> None:
-        self._token = settings.WHATSAPP_TOKEN or ""
-        self._phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID or ""
-        self._template_name = settings.WHATSAPP_OTP_TEMPLATE_NAME or ""
-        self._console = ConsoleProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        """Send message via WhatsApp. `phone` is E.164 format (+919876543210)."""
-        try:
-            import re
-
-            import httpx
-
-            url = f"{self._API_BASE}/{self._phone_number_id}/messages"
-            headers = {
-                "Authorization": f"Bearer {self._token}",
-                "Content-Type": "application/json",
-            }
-
-            if self._template_name:
-                # Production: use approved template (required for unsolicited messages)
-                otp_match = re.search(r"\b(\d+)\b", message)
-                otp_value = otp_match.group(1) if otp_match else message
-                payload = {
-                    "messaging_product": "whatsapp",
-                    "to": phone.lstrip("+"),
-                    "type": "template",
-                    "template": {
-                        "name": self._template_name,
-                        "language": {"code": "en"},
-                        "components": [
-                            {
-                                "type": "body",
-                                "parameters": [{"type": "text", "text": otp_value}],
-                            }
-                        ],
-                    },
-                }
-            else:
-                # Sandbox/test: text messages work for manually added test numbers
-                payload = {
-                    "messaging_product": "whatsapp",
-                    "to": phone.lstrip("+"),
-                    "type": "text",
-                    "text": {"body": message},
-                }
-
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(url, json=payload, headers=headers)
-                if resp.status_code == 200:
-                    logger.info("WhatsApp message sent to %s", phone)
-                    return True
-                logger.error("WhatsApp API error: status=%s body=%s", resp.status_code, resp.text)
-                return False
-        except Exception:
-            logger.exception("WhatsAppProvider.send_sms error; falling back to console")
-            return await self._console.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        logger.info("WhatsAppProvider has no email capability; using console fallback")
-        return await self._console.send_email(to, subject, body)
 
 
 # ---------------------------------------------------------------------------
@@ -223,15 +120,16 @@ class SMTPProvider(NotificationProvider):
                     password=self._password,
                     start_tls=True,
                 )
-                logger.info("SMTP email sent to %s via aiosmtplib", to)
+                logger.info("SMTP email sent via aiosmtplib")
                 return True
             except ImportError:
                 result: bool = await asyncio.to_thread(self._send_sync, to, subject, body)
-                logger.info("SMTP email sent to %s via smtplib thread", to)
+                logger.info("SMTP email sent via smtplib thread")
                 return result
-        except Exception:
-            logger.exception("SMTPProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+        except Exception as exc:
+            # Not the error itself: when a server refuses the recipient, it quotes their address.
+            logger.error("SMTPProvider.send_email failed: %s", type(exc).__name__)
+            return False
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("SMTPProvider has no SMS capability; using console fallback")
@@ -253,6 +151,13 @@ class ResendProvider(NotificationProvider):
         self._console = ConsoleProvider()
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
+        return await self._send(to, subject, body) is SendOutcome.SENT
+
+    async def send_email_once(self, to: str, subject: str, body: str, key: str) -> SendOutcome:
+        """Resend sends one email per key for 24 hours, however often it is asked."""
+        return await self._send(to, subject, body, key)
+
+    async def _send(self, to: str, subject: str, body: str, key: str | None = None) -> SendOutcome:
         try:
             import httpx
 
@@ -262,6 +167,8 @@ class ResendProvider(NotificationProvider):
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
             }
+            if key:
+                headers["Idempotency-Key"] = key
             is_html = body.lstrip().startswith("<!DOCTYPE") or body.lstrip().startswith("<html")
             payload: dict = {
                 "from": f"{self._from_name} <{self._from_email}>",
@@ -280,74 +187,19 @@ class ResendProvider(NotificationProvider):
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post("https://api.resend.com/emails", headers=headers, json=payload)
                 if resp.status_code in (200, 201):
-                    logger.info("Resend email sent to %s", to)
-                    return True
+                    logger.info("Resend email sent")
+                    return SendOutcome.SENT
                 logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
-                return False
+                # 409: the key was used before, so an earlier try may have sent it.
+                certain = 400 <= resp.status_code < 500 and resp.status_code not in (408, 409)
+                return SendOutcome.REFUSED if certain else SendOutcome.UNKNOWN
         except Exception:
-            logger.exception("ResendProvider.send_email error; falling back to console")
-            return await self._console.send_email(to, subject, body)
+            logger.exception("ResendProvider.send_email failed")
+            return SendOutcome.UNKNOWN
 
     async def send_sms(self, phone: str, message: str) -> bool:
         logger.info("ResendProvider has no SMS capability; using console fallback")
         return await self._console.send_sms(phone, message)
-
-
-# ---------------------------------------------------------------------------
-# WhatsAppSMTPProvider — WhatsApp for OTP + SMTP for email
-# ---------------------------------------------------------------------------
-
-
-class WhatsAppSMTPProvider(NotificationProvider):
-    """Delegates SMS/OTP to WhatsAppProvider and email to SMTPProvider."""
-
-    def __init__(self) -> None:
-        self._whatsapp = WhatsAppProvider()
-        self._email = SMTPProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._whatsapp.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
-# CombinedProvider — MSG91 for SMS + SMTP for email
-# ---------------------------------------------------------------------------
-
-
-class CombinedProvider(NotificationProvider):
-    """Delegates SMS to MSG91Provider and email to SMTPProvider."""
-
-    def __init__(self) -> None:
-        self._sms = MSG91Provider()
-        self._email = SMTPProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._sms.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
-
-
-# ---------------------------------------------------------------------------
-# MSG91ResendProvider — MSG91 for SMS + Resend for email
-# ---------------------------------------------------------------------------
-
-
-class MSG91ResendProvider(NotificationProvider):
-    """Delegates SMS to MSG91Provider and email to ResendProvider."""
-
-    def __init__(self) -> None:
-        self._sms = MSG91Provider()
-        self._email = ResendProvider()
-
-    async def send_sms(self, phone: str, message: str) -> bool:
-        return await self._sms.send_sms(phone, message)
-
-    async def send_email(self, to: str, subject: str, body: str) -> bool:
-        return await self._email.send_email(to, subject, body)
 
 
 # ---------------------------------------------------------------------------
@@ -357,29 +209,12 @@ class MSG91ResendProvider(NotificationProvider):
 
 def _select_provider() -> NotificationProvider:
     has_resend = bool(settings.RESEND_API_KEY)
-    has_whatsapp = bool(settings.WHATSAPP_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID)
-    has_msg91 = bool(settings.MSG91_API_KEY)
     has_smtp = bool(settings.SMTP_HOST)
 
     # Resend preferred over SMTP (Railway blocks SMTP ports 25/465/587)
-    if has_msg91 and has_resend:
-        logger.info("NotificationProvider: MSG91ResendProvider (MSG91 SMS + Resend email)")
-        return MSG91ResendProvider()
     if has_resend:
         logger.info("NotificationProvider: ResendProvider (Resend email, SMS console)")
         return ResendProvider()
-    if has_whatsapp and has_smtp:
-        logger.info("NotificationProvider: WhatsAppSMTPProvider (WhatsApp OTP + SMTP email)")
-        return WhatsAppSMTPProvider()
-    if has_whatsapp:
-        logger.info("NotificationProvider: WhatsAppProvider (WhatsApp OTP, email console)")
-        return WhatsAppProvider()
-    if has_msg91 and has_smtp:
-        logger.info("NotificationProvider: CombinedProvider (MSG91 + SMTP)")
-        return CombinedProvider()
-    if has_msg91:
-        logger.info("NotificationProvider: MSG91Provider (SMS real, email console)")
-        return MSG91Provider()
     if has_smtp:
         logger.info("NotificationProvider: SMTPProvider (email real, SMS console)")
         return SMTPProvider()
@@ -406,14 +241,9 @@ async def send_email(to: str, subject: str, body: str) -> bool:
     return await _provider.send_email(to, subject, body)
 
 
-async def send_otp_sms(phone: str, otp_code: str, purpose: str = "verification") -> None:
-    """Send an OTP via SMS.
-
-    Matches the interface expected by auth.py and tasks.py callers.
-    ``purpose`` defaults to 'verification' so existing 2-arg call sites continue to work.
-    """
-    message = f"Your HealAll OTP for {purpose} is: {otp_code}. Valid for 10 minutes. Do not share this code."
-    await _provider.send_sms(phone, message)
+async def send_email_once(to: str, subject: str, body: str, key: str) -> SendOutcome:
+    """Send an email that must not arrive twice, even when asked again with the same ``key``."""
+    return await _provider.send_email_once(to, subject, body, key)
 
 
 async def send_otp_email(email: str, otp_code: str, purpose: str = "verification") -> None:
@@ -427,9 +257,33 @@ async def send_otp_email(email: str, otp_code: str, purpose: str = "verification
     await _provider.send_email(email, subject, html_body)
 
 
+async def send_signup_help_email(email: str) -> bool:
+    """Tell someone who signed up with a phone number already in use what to do next."""
+    from app.services.email_templates import signup_help_email
+
+    subject, html_body = signup_help_email()
+    return await _provider.send_email(email, subject, html_body)
+
+
 async def send_welcome_email(email: str, name: str) -> bool:
     """Send a welcome email after successful signup."""
     from app.services.email_templates import welcome_email as build_welcome_email
 
     subject, html_body = build_welcome_email(name)
+    return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_sign_in_email(email: str, name: str, device: str, not_me_url: str) -> bool:
+    """Tell a member that WhatsApp signed in a browser we hadn't seen."""
+    from app.services.email_templates import whatsapp_sign_in_email
+
+    subject, html_body = whatsapp_sign_in_email(name, device, not_me_url)
+    return await _provider.send_email(email, subject, html_body)
+
+
+async def send_whatsapp_linked_email(email: str, name: str, not_me_url: str) -> bool:
+    """Tell a member that a WhatsApp can now sign in to their account."""
+    from app.services.email_templates import whatsapp_linked_email
+
+    subject, html_body = whatsapp_linked_email(name, not_me_url)
     return await _provider.send_email(email, subject, html_body)

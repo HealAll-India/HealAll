@@ -53,16 +53,12 @@ async def _signup_and_login(
     assert resp.status_code == 201, f"Signup failed: {resp.text}"
     user_id = resp.json()["id"]
 
-    phone_otp, _ = await create_otp(db, phone, "signup")
-    resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": phone, "otp_code": phone_otp})
-    assert resp.status_code == 200
-
     email_otp, _ = await create_otp(db, email, "signup")
     resp = await client.post("/v1/auth/verify-otp", json={"phone_or_email": email, "otp_code": email_otp})
     assert resp.status_code == 200
 
-    login_otp, _ = await create_otp(db, phone, "login")
-    resp = await client.post("/v1/auth/token", json={"phone_or_email": phone, "otp_code": login_otp})
+    login_otp, _ = await create_otp(db, email, "login")
+    resp = await client.post("/v1/auth/token", json={"phone_or_email": email, "otp_code": login_otp})
     assert resp.status_code == 200, f"Login failed: {resp.text}"
     return resp.json()["access_token"], user_id
 
@@ -454,22 +450,6 @@ async def test_feed_orders_by_urgency_severity(
     await _seed_one_of_each_urgency(db_session, viewer_user_id, city)
 
     resp = await client.get("/v1/feed", params={"city": city}, headers=auth_headers)
-    assert resp.status_code == 200
-    urgencies = [item["urgency"] for item in resp.json()["items"]]
-    assert urgencies == ["critical", "high", "normal", "low"]
-
-
-@pytest.mark.asyncio
-async def test_public_feed_orders_by_urgency_severity(
-    client: AsyncClient,
-    viewer_user_id: str,
-    db_session: AsyncSession,
-):
-    """The logged-out landing feed uses the same severity ordering."""
-    city = f"UrgencyOrder-{uuid4().hex[:8]}"
-    await _seed_one_of_each_urgency(db_session, viewer_user_id, city)
-
-    resp = await client.get("/v1/public/posts", params={"city": city})
     assert resp.status_code == 200
     urgencies = [item["urgency"] for item in resp.json()["items"]]
     assert urgencies == ["critical", "high", "normal", "low"]

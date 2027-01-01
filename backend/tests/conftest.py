@@ -1,13 +1,16 @@
 """Pytest configuration and fixtures."""
 
-from collections.abc import AsyncGenerator
+import asyncio
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.core import cache
 from app.core.limiter import limiter
 from app.db.session import get_db
 from app.main import app
@@ -48,6 +51,15 @@ def reset_rate_limits():
     limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def forget_public_answers():
+    """Each test starts without the last one's public answers, kept in memory while Redis can't be used.
+
+    The app's Redis client belongs to the first test's event loop, so later tests often can't use it.
+    """
+    cache._local.clear()
+
+
 @pytest.fixture(scope="function")
 async def engine():
     """Create a test database engine."""
@@ -79,6 +91,18 @@ async def db_session(engine) -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
         yield session
         await session.rollback()
+
+
+@pytest.fixture
+def until_blocked(engine) -> Callable[[int, int], Awaitable[None]]:
+    """Waits until one database session is stuck on a lock that another holds. Takes their ``pg_backend_pid()``."""
+
+    async def wait(waiting: int, holding: int) -> None:
+        async with asyncio.timeout(5), engine.connect() as connection:
+            while holding not in await connection.scalar(select(func.pg_blocking_pids(waiting))):
+                pass
+
+    return wait
 
 
 @pytest.fixture

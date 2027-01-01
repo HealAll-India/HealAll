@@ -21,8 +21,14 @@ from app.models.case import Case, CaseHelper, CaseNote, CaseClosure
 from app.models.comment import Comment
 from app.models.message import DMConsentRequest, Conversation, Message
 from app.models.report import Report, ModerationAction
+from app.models.member_email import MemberEmail
 from app.models.report_triage import ReportTriage
 from app.models.push import PushSubscription
+from app.models.identity import IdentityCheck, IdentityFileOpen
+from app.models.signup import SignupModeChange
+from app.models.usage import DailyCodeEmails, MonthlyActiveMembers
+from app.models.whatsapp import WhatsAppCheck
+from app.models.announcement import Announcement, AnnouncementRead
 from app.db.url import asyncpg_url
 
 # this is the Alembic Config object, which provides

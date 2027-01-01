@@ -91,3 +91,24 @@ label.auth-check--consent a { font-weight: 600; }
 
 /* Long button labels wrap inside the card instead of widening it on small phones. */
 .auth-card .btn-block { white-space: normal; text-align: center; }
+
+/* Cloudflare's bot check on open sign-up; keeps its height so the form doesn't jump. */
+.bot-check { min-height: 65px; }
+
+/* WhatsApp sign-in (/whatsapp) */
+.wa-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.wa-message {
+  margin: 0; padding: 12px 14px;
+  border-radius: var(--radius-md); background: var(--surface-sunken);
+  font-size: var(--fs-small); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere;
+}
+.wa-waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: var(--text-2); font-size: var(--fs-small); }
+.wa-small { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--text-2); font-size: var(--fs-micro); }
+.wa-prompt {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: 720px; margin: 16px auto 0; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+}
+.wa-prompt p { flex: 1 1 260px; margin: 0; font-size: var(--fs-small); }
+.wa-prompt p img { vertical-align: -4px; }
+.wa-prompt__actions { display: flex; gap: 8px; }

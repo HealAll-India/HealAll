@@ -1,5 +1,5 @@
 /**
- * Unauthenticated reads for the landing page.
+ * Unauthenticated calls for the landing page and the visitor count.
  *
  * Uses raw `fetch` rather than `lib/api/client.ts` because:
  *   - the shared apiClient sends `credentials: "include"` (cookies); these
@@ -10,6 +10,8 @@
  *     component can de-dupe between requests within the 30-second window.
  */
 
+import { newestAnnouncement } from "@/lib/data/announcements";
+import type { Announcement, AnnouncementList } from "@/lib/types/api";
 import type {
   LandingStatsResponse,
   PublicCommentResponse,
@@ -23,11 +25,11 @@ const PUBLIC_API_BASE = (
 
 const REVALIDATE_SECONDS = 30;
 
-async function publicGet<T>(path: string): Promise<T | null> {
+async function publicGet<T>(path: string, revalidate = REVALIDATE_SECONDS): Promise<T | null> {
   try {
     const res = await fetch(`${PUBLIC_API_BASE}${path}`, {
       headers: { Accept: "application/json" },
-      next: { revalidate: REVALIDATE_SECONDS }
+      next: { revalidate }
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -40,6 +42,64 @@ async function publicGet<T>(path: string): Promise<T | null> {
 
 export function getLandingStats() {
   return publicGet<LandingStatsResponse>("/v1/public/stats");
+}
+
+/**
+ * Add this browser to the visitor totals. Sends whether it was never counted
+ * before, and nothing else: no cookies, no page address. Returns whether it
+ * counted, and never throws, so nobody notices when it can't.
+ */
+export async function countVisit(first: boolean): Promise<boolean> {
+  try {
+    // No JSON body: that would make the browser ask permission first, a second request.
+    const res = await fetch(`${PUBLIC_API_BASE}/v1/public/visits?first=${first}`, {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "strict-origin",
+      keepalive: true
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export interface LatestAnnouncement {
+  id: string;
+  title: string;
+  created_at: string;
+}
+
+/** The first page of announcements, as visitors see it. Null when the API can't say. */
+export function getAnnouncements(): Promise<AnnouncementList | null> {
+  return publicGet<AnnouncementList>("/v1/announcements", 60);
+}
+
+/** The newest announcement, whatever is pinned above it. Null when there is none, or the API can't say. */
+export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null> {
+  const list = await publicGet<AnnouncementList>("/v1/announcements", 300);
+  const latest = newestAnnouncement(list?.items ?? []);
+  return latest && { id: latest.id, title: latest.title, created_at: latest.created_at };
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * The announcement a shared link points at: "gone" when the API's list
+ * doesn't have it, "unknown" when the API can't say.
+ *
+ * The API only lists announcements, so this looks through the list. It is
+ * never cached: a deleted one must not stay readable at its link.
+ */
+export async function findAnnouncement(id: string): Promise<Announcement | "gone" | "unknown"> {
+  if (!UUID.test(id)) return "gone";
+  for (let page = 1; ; page += 1) {
+    const list = await publicGet<AnnouncementList>(`/v1/announcements?page=${page}&per_page=50`, 0);
+    if (!list) return "unknown";
+    const found = list.items.find((item) => item.id === id.toLowerCase());
+    if (found) return found;
+    if (!list.has_next) return "gone";
+  }
 }
 
 export function getPublicFeed(params: {

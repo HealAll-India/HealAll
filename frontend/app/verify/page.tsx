@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, MapPin, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, MapPin, Plus, RefreshCw, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuthRequired } from "@/components/ui/auth-required";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/community-verification";
 import { getMyPosts } from "@/lib/api/posts";
 import type { PostSummary } from "@/lib/types/api";
+import { placeLine } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
@@ -121,7 +122,9 @@ export default function CommunityVerifyPage() {
         setFlash(`"${item.title}" is now live in the feed. Thanks for verifying!`);
       } else {
         setFlash(
-          `Vote recorded: ${decision} (${result.votes.approve}/${result.votes.threshold} approvals).`,
+          decision === "approve"
+            ? `Thanks, your vote is in. "${item.title}" has ${result.votes.approve} of ${result.votes.threshold} approvals.`
+            : "Thanks, your vote is in. The team sees it with the request.",
         );
       }
       // Remove the post the user just voted on from the local list.
@@ -166,11 +169,11 @@ export default function CommunityVerifyPage() {
         )}
         {!canVote && (
           <p className="error verify-subtitle">
-            You need verification level 1+ to vote.{" "}
+            Only verified members can vote.{" "}
             <Link href="/profile" className="feed-pending-banner__link">
-              Verify your profile
+              Confirm your email
             </Link>{" "}
-            to participate. Complete your email OTP and ID verification to unlock voting.
+            with a one-time code to start voting.
           </p>
         )}
       </section>
@@ -231,9 +234,14 @@ export default function CommunityVerifyPage() {
             </p>
 
             <div className="verify-item__loc meta-row__item">
-              <MapPin size={16} aria-hidden="true" /> {item.address ? `${item.address} · ` : ""}{item.city}
+              <MapPin size={16} aria-hidden="true" /> {item.address ? `${item.address} · ` : ""}{placeLine(item)}
               {item.pincode ? ` · ${item.pincode}` : ""}
             </div>
+            {item.for_someone_else ? (
+              <div className="verify-item__loc meta-row__item">
+                <Users size={16} aria-hidden="true" /> {item.author.name} is asking for someone else and is the contact
+              </div>
+            ) : null}
 
             {hasMap && (
               <MapPicker

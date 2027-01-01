@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { wwwRedirects } from "./lib/www-redirect";
+
 const configuredMapTileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
 
 function getMapTileImageSource(tileUrl: string | undefined): string | null {
@@ -44,13 +46,28 @@ function getMediaOrigins(raw: string | undefined): string[] {
   });
 }
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
-  // Android app links file for the Play Store build, generated from env
-  // (see lib/android/asset-links.ts).
+  // Built into every page, so one left open can tell it is older than the
+  // live site (see lib/fresh-version.ts). Public already: the repo is open.
+  env: { HEALALL_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
+
+  // Google sign-in only works on healallindia.com (see lib/www-redirect.ts).
+  async redirects() {
+    return wwwRedirects();
+  },
+
   async rewrites() {
-    return [{ source: "/.well-known/assetlinks.json", destination: "/android-assetlinks" }];
+    return [
+      // Android app links file for the Play Store build, generated from env
+      // (see lib/android/asset-links.ts).
+      { source: "/.well-known/assetlinks.json", destination: "/android-assetlinks" },
+      // Members' reads, passed on to the API (see baseFor in lib/api/client.ts).
+      { source: "/api/v1/:path*", destination: `${API_BASE_URL}/v1/:path*` },
+    ];
   },
 
   async headers() {
@@ -110,8 +127,10 @@ const nextConfig: NextConfig = {
               // bootstrap scripts, and replacing it with per-request nonces
               // needs middleware that forces every page to render dynamically
               // (no static or cached pages). Not worth that cost today.
-              `script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com ${vercelLiveScript.join(" ")};`,
-              `script-src-elem 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com ${vercelLiveScript.join(" ")};`,
+              // 'wasm-unsafe-eval' lets /verify-id run its QR reader (compiled
+              // WebAssembly served from this site). It does not allow eval().
+              `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
+              `script-src-elem 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com ${vercelLiveScript.join(" ")};`,
               "style-src 'self' 'unsafe-inline' https://accounts.google.com;",
               "style-src-elem 'self' 'unsafe-inline' https://accounts.google.com;",
               // OSM tiles are allowed by default; see map-picker.tsx for the
@@ -120,12 +139,18 @@ const nextConfig: NextConfig = {
               `img-src ${mapImageSources.join(" ")};`,
               // drive.google.com is required so the Community Guidelines PDF
               // iframe on the landing page can render the file/preview URL.
+              // challenges.cloudflare.com runs the bot check on open sign-up.
               // www.youtube-nocookie.com plays the home page film (film-player.tsx).
-              `frame-src 'self' https://accounts.google.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
+              `frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
               `connect-src 'self' ${apiOrigin} ${mediaOrigins.join(" ")} ${vercelLiveConnect.join(" ")};`,
             ].join(' '),
           },
         ],
+      },
+      {
+        // Members' data: Vercel must not keep a copy, whatever the API says.
+        source: "/api/v1/:path*",
+        headers: [{ key: "x-vercel-enable-rewrite-caching", value: "0" }],
       },
     ];
   },

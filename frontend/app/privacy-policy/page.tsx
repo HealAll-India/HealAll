@@ -1,15 +1,19 @@
 import Link from "next/link";
 
-export const metadata = {
+import { MEMBERS_LIST_OPENS } from "@/lib/data/members";
+import { publicPage } from "@/lib/seo";
+
+export const metadata = publicPage({
   title: "Privacy Policy · HealAll",
   description: "How HealAll collects, uses, and protects your personal information.",
-};
+  path: "/privacy-policy",
+});
 
 export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: November 27, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 30, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Privacy Policy</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           HealAll (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your privacy.
@@ -31,13 +35,30 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li><strong>Account details:</strong> Full name, phone number, email address, city, age range</li>
           <li><strong>Roles:</strong> Whether you are seeking help, offering help, or both</li>
-          <li><strong>Invite code (if you have one):</strong> Used to check that the code is valid. We also record whether you joined with a code, to help keep the community safe</li>
-          <li><strong>Profile information:</strong> Bio, skills, avatar image (optional)</li>
+          <li><strong>Invite code (if you add one):</strong> You need one only to help on someone&rsquo;s case. We check that the code is valid and keep a record of whether you have added one</li>
+          <li><strong>Profile information:</strong> Bio, skills, avatar image, and a tag you pick for yourself (all optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
-          <li><strong>Post location (optional):</strong> The address, pincode or map pin you add to a help request, and your device location if you choose &ldquo;use my location&rdquo; on the map</li>
+          <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>
+          <li><strong>Your society (optional):</strong> The housing society you add to a help request. Leave out the tower and flat</li>
+          <li><strong>Asking for someone else (optional):</strong> That a request is for a relative, a friend, a child in your care or another person. Please leave out their name, phone number and medical details</li>
           <li><strong>Photos (optional):</strong> Images you attach to posts</li>
           <li><strong>Notifications (optional):</strong> If you turn on notifications, the push address your browser gives us for each device and that device&rsquo;s browser name. Notifications never include message, comment or post text, and turning them off or signing out deletes that device&rsquo;s push address</li>
         </ul>
+
+        <h3>ID verification</h3>
+        <p>
+          You never need an ID to ask for help, or to help without a visit. While ID checks are open, you need a
+          verified ID to see the exact address of someone who accepts your help. You choose which: Aadhaar is never
+          required, and another ID works just as well. We ask for your consent on that page first.
+        </p>
+        <ul>
+          <li><strong>Aadhaar:</strong> your photo or file is read on your own device and is never uploaded. We receive only the signed contents of its QR code: your name, date of birth, gender, address, photo, a scrambled copy of your phone and email, and the last 4 digits of your Aadhaar number. We use them for a moment to check UIDAI&rsquo;s signature, your name and that you are 18 or over. We then keep only the result, the last 4 digits, and when and to what wording you agreed. We never receive or store your full Aadhaar number</li>
+          <li><strong>Driving licence, voter ID, passport or PAN:</strong> a picture with the ID number covered. Only HealAll admins can open it, and we record who opened it and when. We delete the picture as soon as an admin decides, and after 30 days at the latest. We keep the kind of ID, the result and when you agreed</li>
+        </ul>
+        <p>
+          Other members see only whether your ID was verified. We use that result for the badge and to decide who can
+          see an exact address. We don&rsquo;t share your ID details with anyone or use them for anything else. You can remove your check from the Verify your ID page at any time.
+        </p>
 
         <h3>Information from Google (if you sign in with Google)</h3>
         <p>
@@ -86,7 +107,25 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Other users</strong>: your name, city, roles, and posts are visible to other HealAll members.
+            If you add your society to a request, signed-in members see it next to your name until you remove it. They
+            see that a request is for someone else, but only you and our verifiers see who that is to you. People who
+            aren&rsquo;t signed in see neither.
             Email and phone are hidden by default; you can choose to share them in privacy settings.
+          </li>
+          <li>
+            <strong>Your exact address</strong>: the address and map pin on your request are visible only to you, the
+            helpers you accept, your case&rsquo;s coordinator, the verifiers who checked your request and HealAll admins.
+            Helpers you accept while ID checks are open see them only once their ID is verified. Everyone else sees the
+            approximate area.
+          </li>
+          <li>
+            <strong>Members list</strong>: from {MEMBERS_LIST_OPENS}, signed-in members can browse a list of HealAll
+            members. It shows your name, photo, city, skills, verified badge
+            and the tag you give yourself, if any. It never shows your phone number,
+            email address or age, or whether you have asked for help. You are on the list unless you hide yourself: on
+            your profile, under Privacy, turn off &ldquo;Show me in the members list&rdquo;. You leave the list within
+            a few minutes. If you hide your city in the same place, the list doesn&rsquo;t show it either. If you block
+            someone, neither of you sees the other on the list. People who aren&rsquo;t signed in can&rsquo;t see it.
           </li>
           <li>
             <strong>Service providers</strong>: we use third-party services to operate the platform:
@@ -132,6 +171,7 @@ export default function PrivacyPolicyPage() {
           <li>OTP codes expire within 10 minutes and are deleted after use</li>
           <li>When you delete your account in the app, your account and its data are deleted immediately, and your uploaded photos within 30 days</li>
           <li>If you ask us to delete your account by email, we do it within 30 days</li>
+          <li>If you verified your ID, we keep the result until you remove it, change your name or delete your account. The record of who opened an ID picture stays until you delete your account</li>
           <li>Encrypted backups expire within 30 days; we keep data longer only where Indian law requires it</li>
         </ul>
       </Section>
@@ -143,7 +183,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Correction</strong>: update incorrect information via your profile settings</li>
           <li><strong>Deletion</strong>: delete your account from your profile in the app, or by email. See <Link href="/delete-account" style={{ color: "#16a34a" }}>how to delete your account</Link></li>
           <li><strong>Portability</strong>: request your data in a machine-readable format</li>
-          <li><strong>Withdraw consent</strong>: stop using the platform at any time</li>
+          <li><strong>Withdraw consent</strong>: remove your ID check at any time and keep using HealAll, or stop using the platform</li>
         </ul>
         <p>
           To exercise these rights, email{" "}
@@ -165,7 +205,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="9. Cookies and Local Storage">
         <p>
-          We use one essential cookie and one localStorage entry:
+          We use one essential cookie and three localStorage entries:
         </p>
         <ul>
           <li>
@@ -176,7 +216,21 @@ export default function PrivacyPolicyPage() {
             <strong><code>healall-auth</code> (localStorage)</strong>: stores your access token and basic
             profile information on your device for session persistence. Cleared on logout.
           </li>
+          <li>
+            <strong><code>healall-visit</code> (localStorage)</strong>: the last date this browser was counted in
+            our visitor totals, so we count it once a day. It holds only that date and stays until you clear this
+            site&rsquo;s data in your browser.
+          </li>
+          <li>
+            <strong><code>healall-id-notice-closed</code> (localStorage)</strong>: when you closed the notice about
+            verifying your ID, so we leave it closed for 14 days. It holds only that time.
+          </li>
         </ul>
+        <p>
+          The visitor totals show how many people use HealAll. Your browser tells us only whether it has been counted
+          before, and we store only totals for each day: not who visited, and not which pages they opened. We use your IP
+          address for up to an hour to stop repeated counting, and don&rsquo;t store it with the totals.
+        </p>
         <p>We do not use tracking, analytics, or advertising cookies.</p>
       </Section>
 

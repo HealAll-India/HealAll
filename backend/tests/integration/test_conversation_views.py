@@ -51,9 +51,9 @@ async def _member(client: AsyncClient, db_session: AsyncSession, invite: InviteC
     await db_session.commit()
     await db_session.refresh(user)
 
-    otp, _ = await create_otp(db_session, phone, "login")
+    otp, _ = await create_otp(db_session, user.email, "login")
     await db_session.commit()
-    resp = await client.post("/v1/auth/token", json={"phone_or_email": phone, "otp_code": otp})
+    resp = await client.post("/v1/auth/token", json={"phone_or_email": user.email, "otp_code": otp})
     assert resp.status_code == 200, resp.text
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}, str(user.id)
 

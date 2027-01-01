@@ -1,15 +1,17 @@
 import Link from "next/link";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Terms of Service · HealAll",
   description: "Terms governing your use of the HealAll mutual-aid platform.",
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: November 27, 2026</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: December 30, 2026</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Terms of Service</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           By creating an account or using HealAll, you agree to these terms.
@@ -33,6 +35,7 @@ export default function TermsPage() {
         <ul>
           <li>You must be at least 18 years old. HealAll is not for anyone under 18, even with a parent&apos;s consent, and we close an account once we learn it belongs to someone under 18.</li>
           <li>You can join without an invite code while sign-up is open to everyone. We may limit new sign-ups, pause them, or ask for an invite code at any time.</li>
+          <li>To help in person, you need an invite code to join someone&apos;s case, and a verified ID to see their exact address.</li>
           <li>You must provide accurate information during registration.</li>
           <li>One account per person. Creating duplicate accounts may result in suspension.</li>
         </ul>
@@ -73,7 +76,8 @@ export default function TermsPage() {
         <ul>
           <li>False, misleading, or fraudulent</li>
           <li>Hateful, threatening, or abusive</li>
-          <li>Sexually explicit or involving minors</li>
+          <li>Sexually explicit, or anything that sexualises, exploits or endangers a child</li>
+          <li>A request for someone else made without their agreement, unless they are too unwell to be asked, or for a child who is not in your care</li>
           <li>In violation of any applicable Indian law</li>
         </ul>
         <p>
@@ -85,6 +89,13 @@ export default function TermsPage() {
         <p>
           HealAll facilitates connections between users. We do not vet, verify (beyond identity
           verification), guarantee, or endorse any user or the quality of any help offered or received.
+        </p>
+        <p>
+          Asking for help never needs an ID. While ID checks are open, a helper needs a verified ID to see the exact
+          address of the person they help. Any ID we accept will do, and Aadhaar is never required. An &ldquo;ID
+          verified&rdquo; badge means that a government ID was checked and its
+          name matched the account. It is not a background check or a promise about how someone will behave. Use only
+          your own ID. Using someone else&rsquo;s, or an altered one, leads to removal from HealAll.
         </p>
         <ul>
           <li>All interactions are between users directly. HealAll is not a party to any agreement between users.</li>

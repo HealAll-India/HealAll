@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { MapPin, Users } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { CategoryBadge, UrgencyBadge } from "@/components/ui/post-badges";
 import { ShareButton } from "@/components/ui/share-button";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
-import { relativeTime } from "@/lib/format";
+import { placeLine, relativeTime } from "@/lib/format";
 import type { PostSummary } from "@/lib/types/api";
 
 
@@ -36,12 +36,20 @@ export function RequestCard({ post, viewerId }: { post: PostSummary; viewerId?: 
 
       <p className="feed-card__desc">{post.description}</p>
 
-      {post.city ? (
+      {post.city || post.for_someone_else ? (
         <div className="meta-row">
-          <span className="meta-row__item">
-            <MapPin size={16} aria-hidden="true" />
-            {post.city}
-          </span>
+          {post.city ? (
+            <span className="meta-row__item">
+              <MapPin size={16} aria-hidden="true" />
+              {placeLine(post)}
+            </span>
+          ) : null}
+          {post.for_someone_else ? (
+            <span className="meta-row__item">
+              <Users size={16} aria-hidden="true" />
+              For someone else
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -49,7 +57,7 @@ export function RequestCard({ post, viewerId }: { post: PostSummary; viewerId?: 
         <Avatar name={post.author.name} size="md" />
         <div className="feed-card__author">
           <span className="feed-card__name">{post.author.name}</span>
-          <VerifiedBadge level={post.author.verification_level} />
+          <VerifiedBadge level={post.author.verification_level} idVerified={post.author.id_verified} />
         </div>
         <ShareButton path={href} title={post.title} outline />
         {own ? (

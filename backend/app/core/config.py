@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # APP_ALLOWED_ORIGINS list is honored).
     APP_ALLOWED_ORIGIN_REGEX: str = ""
 
+    # Whether people who aren't signed in can read announcements. The website has
+    # its own switch for showing them the button (lib/data/announcements.ts).
+    ANNOUNCEMENTS_PUBLIC: bool = True
+
     # Database
     DATABASE_URL: PostgresDsn
 
@@ -68,11 +72,6 @@ class Settings(BaseSettings):
     EMAIL_SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@healall.in"
 
-    # MSG91
-    MSG91_API_KEY: str | None = None
-    MSG91_SENDER_ID: str | None = "HEALLL"
-    MSG91_TEMPLATE_ID_OTP: str | None = None
-
     # SMTP
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
@@ -81,15 +80,24 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str | None = "noreply@healall.in"
     SMTP_FROM_NAME: str | None = "HealAll"
 
-    # WhatsApp
-    WHATSAPP_TOKEN: str | None = None
+    # Sign-in by WhatsApp: people message us, and Meta's webhook tells us who
+    # they are. We send nothing, so there is no access token here. Off until the
+    # switch is on AND all four are set.
+    WHATSAPP_SIGN_IN_ENABLED: bool = False
+    # Until this is true too, only a browser that opened /whatsapp-test shows the
+    # button. That lets the team try it, with Meta's free test number if need be.
+    WHATSAPP_SIGN_IN_PUBLIC: bool = False
+    # Meta's id for our number, then the number itself, with country code.
     WHATSAPP_PHONE_NUMBER_ID: str | None = None
-    WHATSAPP_OTP_TEMPLATE_NAME: str | None = None
+    WHATSAPP_NUMBER: str | None = None
+    # Meta signs every webhook call with the app secret.
+    WHATSAPP_APP_SECRET: str | None = None
+    # Any random string; typed into Meta's webhook form so it can check the address.
+    WHATSAPP_VERIFY_TOKEN: str | None = None
 
-    # Aadhaar
-    AADHAAR_PROVIDER: str = "stub"
-    AADHAAR_API_KEY: str = ""
-    AADHAAR_API_URL: str = ""
+    # ID verification (optional for members). Off unless explicitly enabled.
+    # The Aadhaar option also needs UIDAI's certificates in app/certs/uidai.
+    ID_VERIFICATION_ENABLED: bool = False
 
     # Resend
     RESEND_API_KEY: str | None = None
@@ -116,6 +124,24 @@ class Settings(BaseSettings):
     # without it get 403, so nobody can skip Cloudflare by calling API
     # Gateway directly. Unset (local dev, Railway): no check.
     ORIGIN_VERIFY_SECRET: str | None = None
+
+    # Accounts a day that can be made without an invite code once a head admin
+    # opens sign-up. Each one costs an email (Resend's free plan sends 100 a
+    # day, sign-in codes included) and may need a moderator.
+    OPEN_SIGNUP_DAILY_LIMIT: int = Field(default=50, ge=0)
+
+    # Cloudflare Turnstile, for sign-ups without an invite code. The site key is
+    # public. The check is off, and production sign-up can't be opened, until
+    # the secret is set.
+    TURNSTILE_SITE_KEY: str = "0x4AAAAAAHEADnfme9wOfkzS"
+    TURNSTILE_SECRET_KEY: str | None = None
+
+    # Sign-in for app store reviewers, who can't read the account's inbox. A
+    # code requested for this one address is always REVIEW_LOGIN_CODE instead
+    # of a random one. Off unless both are set; set them only while an app is
+    # in review. See auth_service.review_code_for for its limits.
+    REVIEW_LOGIN_EMAIL: str | None = None
+    REVIEW_LOGIN_CODE: str | None = Field(default=None, pattern=r"^\d{6}$")
 
     # Community verification
     COMMUNITY_VERIFY_THRESHOLD: int = Field(default=3, ge=1)
@@ -146,6 +172,23 @@ class Settings(BaseSettings):
     def push_enabled(self) -> bool:
         """True only when both VAPID keys are configured."""
         return bool(self.VAPID_PUBLIC_KEY and self.VAPID_PRIVATE_KEY)
+
+    @property
+    def whatsapp_sign_in_active(self) -> bool:
+        """True only when the switch is on and every Meta setting is there."""
+        return self.WHATSAPP_SIGN_IN_ENABLED and all(
+            (
+                self.whatsapp_number_digits,
+                self.WHATSAPP_PHONE_NUMBER_ID,
+                self.WHATSAPP_APP_SECRET,
+                self.WHATSAPP_VERIFY_TOKEN,
+            )
+        )
+
+    @property
+    def whatsapp_number_digits(self) -> str:
+        """Our WhatsApp number the way wa.me links want it: country code first, digits only."""
+        return re.sub(r"\D", "", self.WHATSAPP_NUMBER or "")
 
     @property
     def allowed_origins(self) -> list[str]:

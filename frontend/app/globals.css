@@ -17,10 +17,16 @@
 @import "./styles/cases.css";
 @import "./styles/auth.css";
 @import "./styles/admin.css";
+@import "./styles/analytics.css";
 @import "./styles/legal.css";
 @import "./styles/install.css";
 @import "./styles/film.css";
+@import "./styles/identity.css";
 @import "./styles/community.css";
+@import "./styles/announcements.css";
+@import "./styles/social.css";
+@import "./styles/visitors.css";
+@import "./styles/members.css";
 
 /* Impact strip */
 .impact-strip {
@@ -49,6 +55,7 @@
 }
 
 /* ── Landing page ── */
+main.home { max-width: none; padding: 0; } /* its sections set their own */
 .land {
   position: relative;
   padding: 72px 28px 64px;
@@ -215,6 +222,11 @@
 .hsec__note { font-size: 13px; color: var(--muted, #6b7280); margin: 0; }
 .hsec__foot-link { color: #059669; font-weight: 600; font-size: 13px; text-decoration: none; }
 .hsec__foot-link:hover { text-decoration: underline; }
+
+.home-about__heading { font-size: 16px; font-weight: 700; margin: 0 0 8px; }
+.home-about__text { font-size: 14px; line-height: 1.6; margin: 0 0 8px; }
+.home-about__list { font-size: 14px; line-height: 1.6; margin: 0; padding-left: 20px; list-style: disc; }
+.home-about__list li + li { margin-top: 6px; }
 
 /* PDF scroll rail */
 .pdf-scroll { margin: 16px 0; }

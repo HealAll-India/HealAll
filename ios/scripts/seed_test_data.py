@@ -19,7 +19,23 @@ from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, 
 from app.models.post import Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User, UserSkill
 
+# Newer parts of the server, so the app can be tested with and without them.
+try:
+    from app.models.announcement import Announcement
+except ImportError:
+    Announcement = None
+try:
+    from app.models.signup import SignupModeChange
+except ImportError:
+    SignupModeChange = None
+
 NOW = datetime.now(UTC)
+
+# A society, and who it's for, on some of the posts below, if the server has them.
+EXTRAS = {
+    "O+ blood needed at Sassoon Hospital by 8 PM": {"society": "Palm Grove Heights", "on_behalf_of": "family"},
+    "Two people to move a hospital bed on Sunday": {"society": "Lotus Court", "on_behalf_of": "family"},
+}
 
 PEOPLE = {
     "asha": ("Asha Rao", "Mumbai, Maharashtra", "I drive on weekends and know my way around hospital paperwork."),
@@ -81,10 +97,19 @@ async def seed() -> None:
             people[key] = User(
                 name=name, city=city, bio=bio, email=f"{key}@example.com", phone=f"+9190000000{index:02d}",
                 age_range="25-34", roles=["helper", "help_seeker"], verification_level=1,
-                phone_verified=True, email_verified=True, is_active=True,
+                phone_verified=True, email_verified=True, is_active=True, created_at=NOW - timedelta(days=60),
             )  # fmt: skip
             db.add(people[key])
         await db.flush()
+        if SignupModeChange:
+            db.add(SignupModeChange(invite_required=False))
+        for days, pinned, title, body in [
+            (20, True, "Welcome to HealAll", "A made-up announcement.\n\nHealAll will never ask you for money."),
+            (1, False, "The case page has a new look",
+             "Made-up news for the tests. Read more at https://healallindia.com/changelog."),
+        ]:
+            if Announcement:
+                db.add(Announcement(title=title, body=body, pinned=pinned, created_at=NOW - timedelta(days=days)))
         for skill in ("First aid", "Driving", "Marathi"):
             db.add(UserSkill(user_id=people["asha"].id, skill=skill))
         db.add(InviteCode(
@@ -100,6 +125,12 @@ async def seed() -> None:
                 latitude=19.0178, longitude=72.8478, status=PostStatus(status).value,
                 created_at=NOW - timedelta(hours=hours),
             )  # fmt: skip
+            if hasattr(Post, "society_key"):
+                from app.services.society import society_key
+
+                for name, value in EXTRAS.get(title, {}).items():
+                    setattr(post, name, value)
+                post.society_key = society_key(post.society) if post.society else None
             db.add(post)
             posts.append(post)
         await db.flush()

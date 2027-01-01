@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
-import { apiGet, UNAVAILABLE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/api/client";
+import { apiGet, apiPost, UNAVAILABLE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import type { UserInfo } from "@/lib/types/api";
 
@@ -42,7 +42,8 @@ function json(status: number, body: unknown) {
 
 function route(handlers: Record<string, () => Response | Promise<Response>>) {
   return vi.fn(async (url: string | URL, init?: RequestInit) => {
-    const path = new URL(String(url)).pathname;
+    // Members' reads go through the site, under /api.
+    const path = new URL(String(url)).pathname.replace(/^\/api\//, "/");
     expect(init?.credentials).toBe("include");
     const handler = handlers[path];
     if (!handler) throw new Error(`unexpected request to ${path}`);
@@ -428,5 +429,36 @@ describe("API client session renewal", () => {
 
     await expect(apiGet("/v1/auth/token")).rejects.toMatchObject({ status: 401, message: "Invalid code" });
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("API client field errors", () => {
+  it("shows our own rules as written, and names the field for the rest", async () => {
+    const refuse = (field: string, message: string) => () =>
+      json(422, { error: { code: "VALIDATION_ERROR", message: "Request validation failed", details: [{ field, message }] } });
+    vi.stubGlobal("fetch", refuse("body.society", "Value error, Add only the society's name."));
+    await expect(apiGet("/v1/feed")).rejects.toThrow(/^Add only the society's name\.$/);
+    vi.stubGlobal("fetch", refuse("body.pincode", "String should match pattern"));
+    await expect(apiGet("/v1/feed")).rejects.toThrow("body.pincode: String should match pattern");
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("API client address", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends signed-in reads through this site, and everything else straight to the API", async () => {
+    const fetchMock = vi.fn(async (_url: string) => json(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const token = signIn(jwt(900));
+
+    await apiGet("/v1/feed", { token, query: { page: 1 } });
+    await apiPost("/v1/posts", { token, data: {} });
+    await apiGet("/v1/auth/whatsapp/config", { token });
+    await apiGet("/v1/public/signup");
+
+    const [read, write, auth, visitor] = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(read).toBe(`${window.location.origin}/api/v1/feed?page=1`);
+    for (const url of [write, auth, visitor]) expect(url).not.toContain("/api/v1/");
   });
 });

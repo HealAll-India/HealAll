@@ -1,11 +1,13 @@
 import Link from "next/link";
 
 import { LegalSection } from "@/components/legal/legal-section";
+import { publicPage } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = publicPage({
   title: "Child safety standards · HealAll",
   description: "HealAll's standards against child sexual abuse and exploitation, and how to report it.",
-};
+  path: "/child-safety",
+});
 
 /** Published child safety standards, which Google Play requires of social apps. */
 export default function ChildSafetyPage() {
