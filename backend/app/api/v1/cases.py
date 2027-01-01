@@ -325,7 +325,9 @@ async def withdraw_help(
 
 
 @router.post("/{case_id}/notes", response_model=CaseNoteResponse, status_code=status.HTTP_201_CREATED)
+@limiter.shared_limit("60/hour", scope="case-notes")
 async def add_case_note(
+    request: Request,
     case_id: UUID,
     payload: AddCaseNoteRequest,
     current_user: Annotated[User, Depends(get_current_user)],

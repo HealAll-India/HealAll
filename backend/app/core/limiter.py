@@ -4,6 +4,10 @@ Route limits only apply when ``@router.<method>(...)`` is the OUTER decorator
 and ``@limiter.limit(...)`` sits directly above the function. The reverse
 order registers the undecorated function with FastAPI, so the limit silently
 never runs (tests/test_rate_limits.py guards this).
+
+A plain limit counts each address apart. On a route with an id in its path use
+``@limiter.shared_limit(..., scope="...")``, or a member gets a fresh count with
+every post, chat or case.
 """
 
 from ipaddress import IPv6Address, ip_address

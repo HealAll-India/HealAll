@@ -170,7 +170,7 @@ async def remove_society(
 
 
 @router.post("/{post_id}/submit", response_model=PostResponse)
-@limiter.limit("10/hour")
+@limiter.shared_limit("30/hour", scope="post-submits")  # as many as can be created
 async def submit_post(
     request: Request,
     post_id: UUID,
