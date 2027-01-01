@@ -104,6 +104,10 @@ async def _create_github_issue(
     if not settings.GITHUB_TOKEN:
         logger.info("issue_report: GITHUB_TOKEN unset, skipping GitHub branch")
         return None
+    if settings.APP_ENV != "production":
+        # Many shells and CI jobs have a GITHUB_TOKEN of their own, and the issue would be real and public.
+        logger.info("issue_report: not in production, skipping GitHub branch")
+        return None
     payload = {
         # Masked before it is cut, or half a phone number could be left standing.
         "title": _build_subject(mask_pii(description)),

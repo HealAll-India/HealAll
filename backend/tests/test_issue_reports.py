@@ -17,15 +17,23 @@ REPORT = {
 PRIVATE = ("98765", "43210", "asha@example.com", "HEAL-SECRET", "abc")
 
 
+@pytest.fixture(autouse=True)
+def nobody_listens(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever the shell running the tests has set, a report goes nowhere unless a test says so."""
+    monkeypatch.setattr(get_settings(), "GITHUB_TOKEN", None)
+    monkeypatch.setattr(get_settings(), "ISSUE_REPORT_EMAIL_TO", None)
+
+
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
-    """The issues GitHub was asked to open."""
+    """The issues GitHub was asked to open, in production."""
     opened: list[dict] = []
 
     async def answer(_self: object, request: httpx.Request) -> httpx.Response:
         opened.append(json.loads(request.content))
         return httpx.Response(201, json={"html_url": "https://github.com/HealAll-India/HealAll/issues/1"})
 
+    monkeypatch.setattr(get_settings(), "APP_ENV", "production")
     monkeypatch.setattr(get_settings(), "GITHUB_TOKEN", "token")
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", answer)
     return opened
@@ -78,9 +86,14 @@ async def test_the_team_gets_the_whole_report_but_no_network_address(client: Asy
         assert left_out not in body
 
 
-async def test_a_report_that_reached_nobody_is_not_called_sent(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(get_settings(), "ISSUE_REPORT_EMAIL_TO", None)
-    monkeypatch.setattr(get_settings(), "GITHUB_TOKEN", None)
+async def test_only_production_opens_issues(client: AsyncClient, github: list[dict], monkeypatch: pytest.MonkeyPatch):
+    """A local server whose shell has a GITHUB_TOKEN must not post to the real repository."""
+    monkeypatch.setattr(get_settings(), "APP_ENV", "development")
+    await client.post("/v1/issue-reports", json=REPORT)
+    assert github == []
+
+
+async def test_a_report_that_reached_nobody_is_not_called_sent(client: AsyncClient):
     answer = await client.post("/v1/issue-reports", json=REPORT)
     assert (answer.status_code, answer.json()["ok"]) == (201, False)
 
