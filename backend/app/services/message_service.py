@@ -19,7 +19,7 @@ from app.models.message import Conversation, DMConsentRequest, DMConsentStatus, 
 from app.models.post import Post
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import text_filter, user_service
+from app.services import signup_service, text_filter, user_service
 
 DECLINE_COOLDOWN_DAYS = 7
 PREVIEW_CHARS = 140
@@ -100,6 +100,7 @@ async def request_consent(
     post_id: UUID | None,
 ) -> DMConsentRequest:
     """Create DM consent request, enforcing block and cooldown rules."""
+    signup_service.ensure_invited(current_user)
     if current_user.id == to_user_id:
         raise ForbiddenException("Cannot request DM consent from yourself")
 
@@ -189,6 +190,8 @@ async def accept_consent(
 
     if consent.status != DMConsentStatus.PENDING.value:
         raise InvalidStateException("Only pending requests can be accepted")
+
+    await signup_service.ensure_invited_or_author(db, current_user, consent.post_id)
 
     if await user_service.is_user_blocked(db, consent.from_user_id, consent.to_user_id):
         raise ForbiddenException("Cannot accept consent due to a block relationship")
@@ -386,6 +389,12 @@ async def send_message(
 
     if conversation.ended_at is not None:
         raise InvalidStateException("Conversation has ended")
+
+    if current_user.joined_without_invite:
+        post_id = await db.scalar(
+            select(DMConsentRequest.post_id).where(DMConsentRequest.id == conversation.consent_id)
+        )
+        await signup_service.ensure_invited_or_author(db, current_user, post_id)
 
     text_filter.check(body)
 

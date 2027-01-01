@@ -135,7 +135,7 @@ async def add_invite(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
-    """Add an invite code to an account made without one, which lets the member help on cases."""
+    """Add an invite code to an account made without one, which lets the member do everything."""
     await signup_service.add_invite(db, current_user.id, payload.invite_code)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

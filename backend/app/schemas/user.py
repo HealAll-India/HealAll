@@ -82,7 +82,7 @@ class MyUserProfile(BaseModel):
     phone_verified: bool
     email_verified: bool
     is_active: bool
-    # They joined without an invite code, and need one to help on a case.
+    # They joined without an invite code, and can only look around and ask for help.
     needs_invite: bool = False
     member_tag: str | None = None
     # Whether a WhatsApp signs in to this account, and its number if we were given one.

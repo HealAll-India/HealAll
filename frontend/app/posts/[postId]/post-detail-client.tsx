@@ -51,12 +51,21 @@ const PENDING: Record<string, { Icon: typeof Clock; title: string; body: string 
 const CHILD_PENDING =
   "Only you and the HealAll team can see this request for now. The team checks requests for a child, then it shows in the feed.";
 
+const NO_CODE_PENDING =
+  "Only you and the HealAll team can see this request for now. The team checks it, then it shows in the feed.";
+
+function submittedText(post: PostResponse, needsInvite: boolean): string {
+  if (post.on_behalf_of === "child") return CHILD_PENDING;
+  return needsInvite ? NO_CODE_PENDING : PENDING.submitted.body;
+}
+
 export default function PostDetailClient() {
   const params = useParams<{ postId: string }>();
   const postId = params.postId;
   const hydrated = useHydrated();
   const token = useAuthStore((state) => state.accessToken);
   const viewerId = useAuthStore((state) => state.user?.id);
+  const needsInvite = useAuthStore((state) => state.user?.needs_invite === true);
 
   const [post, setPost] = useState<PostResponse | null>(null);
   const [comments, setComments] = useState<CommentResponse[] | null>([]);
@@ -241,10 +250,12 @@ export default function PostDetailClient() {
 
   const open = post !== null && (post.status === "active" || post.status === "resolved");
   const own = post !== null && viewerId === post.author.id;
+  // Without an invite code they can answer people about their own request, and only look at others'.
+  const lookOnly = needsInvite && !own;
   const pending = post ? PENDING[post.status] : undefined;
 
   return (
-    <main className={`page pd-page${open && !own ? " pd-page--has-bar" : ""}`}>
+    <main className={`page pd-page${open && !own && !lookOnly ? " pd-page--has-bar" : ""}`}>
       <Link href="/feed" className="pd-back-link">
         <ChevronLeft size={18} aria-hidden="true" /> Feed
       </Link>
@@ -267,7 +278,7 @@ export default function PostDetailClient() {
               <pending.Icon size={20} aria-hidden="true" />
               <div>
                 <strong>{pending.title}</strong>
-                <p>{post.status === "submitted" && post.on_behalf_of === "child" ? CHILD_PENDING : pending.body}</p>
+                <p>{post.status === "submitted" ? submittedText(post, needsInvite) : pending.body}</p>
               </div>
             </section>
           ) : null}
@@ -313,7 +324,7 @@ export default function PostDetailClient() {
             </div>
           </article>
 
-          {post.status === "active" && !own ? (
+          {post.status === "active" && !own && !lookOnly ? (
             <div className="pd-actionbar" id="help">
               <button
                 type="button"
@@ -370,7 +381,7 @@ export default function PostDetailClient() {
 
           {message ? <p className="notice notice--success" role="status">{message}</p> : null}
 
-          {open ? <PostComments comments={comments} loading={loading} onSubmit={handleCreateComment} /> : null}
+          {open ? <PostComments comments={comments} loading={loading} readOnly={lookOnly} onSubmit={handleCreateComment} /> : null}
 
           {!own ? <ReportPost token={token} postId={postId} /> : null}
 

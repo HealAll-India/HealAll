@@ -107,9 +107,8 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
         <>
           <p className="pd-muted">
             {myCase.needs_id
-              ? "To help in person you need an invite code, then a verified ID. Add your code first."
-              : "To help in person you need an invite code."}{" "}
-            You can still comment, or use I can help to chat with {authorName}.
+              ? `To comment, chat with ${authorName} or help, you need an invite code. Visiting also needs a verified ID.`
+              : `To comment, chat with ${authorName} or help, you need an invite code.`}
           </p>
           <InviteCodeForm
             token={token}

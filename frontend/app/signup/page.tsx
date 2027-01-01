@@ -203,7 +203,7 @@ export default function SignupPage() {
               {inviteRequired ? (
                 <p className="auth-hint">No code? Ask the HealAll team at <a href="mailto:hello@healallindia.com">hello@healallindia.com</a>.</p>
               ) : (
-                <p className="auth-hint">You can join without a code. You need one only to help in person, and you can add it later.</p>
+                <p className="auth-hint">Without a code you can look around and ask for help. You need one to comment, chat and help others. You can add it later.</p>
               )}
             </div>
 

@@ -44,7 +44,8 @@ export default function CommunityVerifyPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const queueRequestIdRef = useRef(0);
 
-  const voterLevel = sessionUser?.verification_level ?? 0;
+  const needsInvite = sessionUser?.needs_invite === true;
+  const voterLevel = needsInvite ? 0 : sessionUser?.verification_level ?? 0;
 
   const loadQueue = useCallback(async () => {
     // Backend rejects sub-L1 voters with 403. Don't fire a guaranteed-401/403
@@ -167,7 +168,11 @@ export default function CommunityVerifyPage() {
             {total} post{total === 1 ? "" : "s"} waiting for your review.
           </p>
         )}
-        {!canVote && (
+        {needsInvite ? (
+          <p className="error verify-subtitle">
+            You need an invite code to check requests. <Link href="/profile#invite-code">Add yours</Link>
+          </p>
+        ) : !canVote && (
           <p className="error verify-subtitle">
             Only verified members can vote.{" "}
             <Link href="/profile" className="feed-pending-banner__link">

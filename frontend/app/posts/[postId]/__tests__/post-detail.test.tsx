@@ -80,6 +80,22 @@ describe("PostDetailClient", () => {
     expect(screen.queryByRole("button", { name: /ask to join/i })).toBeNull();
   });
 
+  it("lets someone without an invite code read, and write only on their own request", async () => {
+    const newcomer = { ...ME, needs_invite: true };
+    useAuthStore.getState().setSession("t", newcomer);
+    api.getPost.mockResolvedValue({ ...post, case: { ...post.case!, needs_invite: true } });
+    const { unmount } = render(<PostDetailClient />);
+    expect(await screen.findByLabelText("Invite code")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add yours" }).getAttribute("href")).toBe("/profile#invite-code");
+    expect(screen.queryByRole("button", { name: /i can help|post comment|ask to join/i })).toBeNull();
+    unmount();
+
+    useAuthStore.getState().setSession("t", { ...newcomer, id: "asha" });
+    render(<PostDetailClient />);
+    expect(await screen.findByRole("button", { name: "Post comment" })).toBeTruthy();
+    expect(screen.queryByLabelText("Invite code")).toBeNull();
+  });
+
   it("doesn't ask for help on a request that's closed, but keeps its comments", async () => {
     api.getPost.mockResolvedValue({ ...post, status: "resolved", case: { ...post.case, open: false } });
     render(<PostDetailClient />);

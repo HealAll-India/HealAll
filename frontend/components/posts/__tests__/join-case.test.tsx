@@ -25,7 +25,7 @@ const button = (name: RegExp) => screen.queryByRole("button", { name });
 beforeEach(() => {
   vi.resetAllMocks();
   onChanged.mockResolvedValue(undefined);
-  useAuthStore.getState().setSession("t", { id: "me", name: "Me", roles: ["helper"] } as UserInfo);
+  useAuthStore.getState().setSession("t", { id: "me", name: "Me", roles: ["helper"], needs_invite: true } as UserInfo);
 });
 
 describe("JoinCase without an invite code", () => {
@@ -37,11 +37,12 @@ describe("JoinCase without an invite code", () => {
   it("says what's missing and asks for the code instead of offering to join", async () => {
     users.addInvite.mockResolvedValue(undefined);
     show({ needs_invite: true, needs_id: true });
-    expect(screen.getByText(/an invite code, then a verified id/i)).toBeTruthy();
+    expect(screen.getByText(/you need an invite code\. visiting also needs a verified id/i)).toBeTruthy();
     expect(button(/ask to join/i)).toBeNull();
     add(" HEAL-ABC123 ");
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(users.addInvite).toHaveBeenCalledWith("t", "HEAL-ABC123");
+    expect(useAuthStore.getState().user?.needs_invite).toBe(false);
   });
 
   it("keeps the code and says why when it can't be used", async () => {
