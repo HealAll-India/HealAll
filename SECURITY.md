@@ -1,21 +1,16 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Reporting a problem
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Please tell us privately first, not in a public issue:
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+- on GitHub, with [Report a vulnerability](https://github.com/HealAll-India/HealAll/security/advisories/new), which only the team can see, or
+- by email to hello@healallindia.com.
 
-## Reporting a Vulnerability
+Say where the problem is and how to see it. We answer within 48 hours.
 
-Use this section to tell people how to report a vulnerability.
+To test, please use accounts and posts of your own. Don't open other members' data, and don't slow the service down for them.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## What this covers
+
+healallindia.com, api.healallindia.com, and the Android and iPhone apps. Only the latest version, built from the `main` branch, gets fixes.
