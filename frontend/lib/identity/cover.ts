@@ -29,6 +29,24 @@ export function drawCovered(source: HTMLCanvasElement, boxes: readonly Box[], ta
   }
 }
 
+/** The same box after the picture is turned a quarter to the right. */
+export function turnBox(b: Box): Box {
+  return { x1: 1 - b.y1, y1: b.x1, x2: 1 - b.y2, y2: b.x2 };
+}
+
+/** The picture turned a quarter to the right. */
+export function turnPicture(source: HTMLCanvasElement): HTMLCanvasElement {
+  const turned = document.createElement("canvas");
+  turned.width = source.height;
+  turned.height = source.width;
+  const context = turned.getContext("2d");
+  if (!context) return source;
+  context.translate(turned.width, 0);
+  context.rotate(Math.PI / 2);
+  context.drawImage(source, 0, 0);
+  return turned;
+}
+
 /** The covered picture as base64 JPEG. Redrawn from pixels, so no file details survive. */
 export function coveredJpeg(source: HTMLCanvasElement, boxes: readonly Box[]): string {
   const canvas = document.createElement("canvas");

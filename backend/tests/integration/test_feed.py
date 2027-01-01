@@ -453,19 +453,3 @@ async def test_feed_orders_by_urgency_severity(
     assert resp.status_code == 200
     urgencies = [item["urgency"] for item in resp.json()["items"]]
     assert urgencies == ["critical", "high", "normal", "low"]
-
-
-@pytest.mark.asyncio
-async def test_public_feed_orders_by_urgency_severity(
-    client: AsyncClient,
-    viewer_user_id: str,
-    db_session: AsyncSession,
-):
-    """The logged-out landing feed uses the same severity ordering."""
-    city = f"UrgencyOrder-{uuid4().hex[:8]}"
-    await _seed_one_of_each_urgency(db_session, viewer_user_id, city)
-
-    resp = await client.get("/v1/public/posts", params={"city": city})
-    assert resp.status_code == 200
-    urgencies = [item["urgency"] for item in resp.json()["items"]]
-    assert urgencies == ["critical", "high", "normal", "low"]

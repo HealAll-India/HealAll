@@ -114,12 +114,10 @@ async def test_societies_are_for_members_and_open_requests(client: AsyncClient, 
     assert [s["name"] for s in listed] == ["Lotus Court"]
 
     # Signed-out visitors never get the society, or that it's for someone else.
-    detail = await client.get(f"/v1/public/posts/{live}")
-    feed = await client.get("/v1/public/posts", params={"city": CITY})
-    for public in (detail, feed):
-        assert public.status_code == 200
-        assert "Lotus Court" not in public.text
-        assert "someone_else" not in public.text
+    public = await client.get(f"/v1/public/posts/{live}")
+    assert public.status_code == 200
+    assert "Lotus Court" not in public.text
+    assert "someone_else" not in public.text
 
     # A block hides the society with the request.
     await client.post(f"/v1/users/{ravi_user.id}/block", headers=asha)

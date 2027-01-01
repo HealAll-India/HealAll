@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import { ID_LABEL, type IdentityCheck, type OtherIdType, submitOtherId } from "@/lib/api/identity";
 import { findAadhaarQr } from "@/lib/identity/aadhaar-qr";
 import { OTHER_ID_CONSENT } from "@/lib/identity/consent";
-import { type Box, coveredJpeg } from "@/lib/identity/cover";
+import { type Box, coveredJpeg, turnBox, turnPicture } from "@/lib/identity/cover";
 import { FileProblem, PasswordNeeded, fileToCanvases } from "@/lib/identity/read-file";
 
 /** What each ID should show, and what to cover on it. */
@@ -22,6 +22,8 @@ const GUIDE: Record<OtherIdType, string> = {
     "Use the page with your photo. Cover the passport number and the two lines of letters and arrows at the bottom. Leave your name, photo and date of birth.",
   pan: "Cover the 10-character PAN, your signature and the QR code. Leave your name, photo and date of birth.",
 };
+/** Only a guard here, so it doesn't hold up a member with a different ID for long. */
+const AADHAAR_LOOK_MS = 3000;
 const TYPES = Object.keys(GUIDE) as OtherIdType[];
 
 interface Props {
@@ -52,7 +54,7 @@ export function OtherIdForm({ token, onDone }: Props) {
     try {
       const canvases = await fileToCanvases(file, password);
       setLocked(null);
-      if ((await findAadhaarQr(canvases)).kind !== "none") {
+      if ((await findAadhaarQr(canvases, AADHAAR_LOOK_MS)).kind !== "none") {
         setPages([]);
         setError("That's an Aadhaar. Please don't send it here. Use the Aadhaar option, or pick a different ID.");
         return;
@@ -153,6 +155,11 @@ export function OtherIdForm({ token, onDone }: Props) {
             boxes={boxes}
             onChange={(next) => {
               setBoxes(next);
+              setCovered(false);
+            }}
+            onTurn={() => {
+              setPages(pages.map((p, i) => (i === page ? turnPicture(p) : p)));
+              setBoxes(boxes.map(turnBox));
               setCovered(false);
             }}
           />

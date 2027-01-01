@@ -22,12 +22,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "v0.21.4",
-    date: "2026-12-31",
+    version: "v0.21.6",
+    date: "2027-01-01",
     title: "Help requests are for members",
     items: [
       { tag: "feature", text: "Only members see the list of help requests, who asked, and the comments. Search engines are told not to list requests." },
       { tag: "feature", text: "Someone you send a request's link to still sees the request and its city, without the name of the person who asked." }
+    ]
+  },
+  {
+    version: "v0.21.5",
+    date: "2026-12-31",
+    title: "ID photos at any angle",
+    items: [
+      { tag: "fix", text: "Verify your ID reads the Aadhaar QR code from photos that are slanted, bent, dark or a little blurred. The photo still stays on your device." },
+      { tag: "feature", text: "A sideways photo of another ID can be turned upright before you send it." }
     ]
   },
   {
