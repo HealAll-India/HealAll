@@ -42,8 +42,9 @@ async def _verify_with_nonce(id_token: str, nonce: str | None) -> dict:
       * The token's `nonce` claim must equal the same value (replay binding).
 
     Degradation:
-      * If the client sends no nonce (deploy skew with an older frontend) the
-        token is still verified by signature + aud + exp + email_verified.
+      * If the client sends no nonce (it couldn't get one), the token is still
+        verified by signature + aud + exp + email_verified. It must not hold a
+        nonce either: that would be a token made for another request.
       * If Redis itself is unreachable, the single-use check is skipped but the
         token-claim binding is NOT — we never drop below the existing baseline.
     """

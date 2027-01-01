@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import Message
 
 from app import main
+from app.api.v1 import auth
 from app.core import after_response as after_response_module
 from app.core.after_response import FinishFirstMiddleware, after_response, runs_on_lambda
 from app.models.user import User
@@ -113,6 +114,7 @@ async def test_on_lambda_resend_otp_sends_before_answering(
         queued.append(func.__name__)
 
     monkeypatch.setattr(BackgroundTasks, "add_task", record)
+    monkeypatch.setattr(auth, "CODE_ANSWER_SECONDS", 0)
 
     response = await client.post("/v1/auth/resend-otp", json={"phone_or_email": "member@example.com"})
 

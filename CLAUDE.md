@@ -177,7 +177,6 @@ Outstanding setup tasks (run by user, not CI): see `HANDOFF.md` in repo root (gi
 
 - **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. `FinishFirstMiddleware` holds each response until the database session has ended. Migrations run in `deploy.sh`, not at start-up.
 - **Email goes through Resend** (HTTPS to api.resend.com:443), not SMTP.
-- **bcrypt pinned `<4.1`** — passlib 1.7.4 incompatible with bcrypt ≥4.1 (`__about__` attribute removed). `pyproject.toml`: `bcrypt>=4.0.1,<4.1`.
 - **Next.js 16 removed `next lint`.** Use `eslint .` with `eslint.config.mjs`.
 - **Celery worker not deployed** — code ready in `worker/celery_app.py`; nothing runs it in production.
 - **AWS CFN stack** lives in `infra/aws/cloudformation/healall-media.yml`. `.github/workflows/aws-infra.yml` redeploys it on every push to `main` touching that path. Concurrency-gated so parallel runs queue.

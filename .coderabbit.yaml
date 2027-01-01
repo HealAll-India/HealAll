@@ -128,14 +128,11 @@ reviews:
         Celery tasks. Verify: idempotent (safe to retry), explicit retry policy with backoff, no DB
         session leaks (use scoped session). Tasks must accept primitive args (no ORM objects — they
         don't serialize).
-    - path: backend/app/core/security/**
+    - path: backend/app/core/security.py
       instructions: >-
         Security-sensitive. Require extra scrutiny: timing-safe comparisons, no plaintext secret
-        logging, bcrypt cost factor, JWT alg pinned (not none), refresh-token rotation.
-    - path: backend/pyproject.toml
-      instructions: >-
-        bcrypt MUST stay pinned >=4.0.1,<4.1 (passlib 1.7.4 breaks on bcrypt ≥4.1). Flag any version
-        bump removing the upper bound.
+        logging, sign-in codes stored only as keyed hashes, JWT alg pinned (not none), refresh-token
+        rotation.
     - path: backend/Dockerfile*
       instructions: >-
         Multi-stage build required. No secrets in layers (no COPY .env). Pin base image to digest or

@@ -2,6 +2,7 @@
 
 import logging
 import smtplib
+import ssl
 import sys
 import traceback
 from collections.abc import Iterator
@@ -149,6 +150,73 @@ async def test_a_sent_message_is_logged_without_its_recipient(
     assert "sent" in caplog.text
     for private in (EMAIL, CODE):
         assert private not in caplog.text
+
+
+async def test_why_resend_refused_is_logged_without_an_address(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def refuse(*_: object) -> httpx.Response:
+        return httpx.Response(422, json={"name": "validation_error", "message": f"Can't send to {EMAIL} yet."})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", refuse)
+
+    assert await notify.ResendProvider().try_email(EMAIL, "Your code", CODE) is notify.SendOutcome.REFUSED
+    assert "validation_error" in caplog.text
+    assert EMAIL not in caplog.text
+
+
+async def test_without_an_email_provider_production_says_so_and_logs_no_code(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(notify, "_provider", notify.ConsoleProvider())
+    monkeypatch.setattr(notify, "_email_down_until", 0.0)
+    caplog.set_level(logging.INFO)
+
+    assert await notify.send_otp_email(EMAIL, CODE) is notify.SendOutcome.SENT
+    assert CODE in caplog.text  # how a developer signs in
+    caplog.clear()
+
+    monkeypatch.setattr(notify.settings, "APP_ENV", "production")
+    assert await notify.send_otp_email(EMAIL, CODE) is notify.SendOutcome.REFUSED
+    assert notify.email_is_down()  # so that the next answers are the same for everyone
+    assert await notify.send_welcome_email(EMAIL, "Asha") is False
+    assert await notify.send_sms("+919811100001", CODE) is False
+    assert "RESEND_API_KEY" in caplog.text
+    for private in (EMAIL, CODE, "+919811100001"):
+        assert private not in caplog.text
+
+
+async def test_mail_over_smtp_goes_only_to_a_server_that_proves_who_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    contexts: list[ssl.SSLContext | None] = []
+
+    class Server(smtplib.SMTP):
+        def __init__(self, *_: object) -> None:
+            """Connects to nothing."""
+
+        def ehlo(self, _name: str = "") -> tuple[int, bytes]:
+            return 250, b""
+
+        def starttls(self, *, context: ssl.SSLContext | None = None) -> tuple[int, bytes]:
+            contexts.append(context)
+            return 220, b""
+
+        def login(self, *_: object, **__: object) -> tuple[int, bytes]:
+            return 235, b""
+
+        def sendmail(self, *_: object, **__: object) -> dict:
+            return {}
+
+        def __exit__(self, *_: object) -> None:
+            """Nothing to hang up."""
+
+    monkeypatch.setitem(sys.modules, "aiosmtplib", None)  # as in production: not installed
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+
+    assert await notify.SMTPProvider().send_email(EMAIL, "Your code", CODE) is True
+    # Python checks no certificate unless it is given a context that does.
+    assert [context and (context.verify_mode, context.check_hostname) for context in contexts] == [
+        (ssl.CERT_REQUIRED, True)
+    ]
 
 
 @pytest.mark.parametrize("refused", [True, False])
