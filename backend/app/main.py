@@ -19,6 +19,7 @@ from app.core.after_response import FinishFirstMiddleware, runs_on_lambda
 from app.core.config import get_settings
 from app.core.exceptions import (
     DuplicateException,
+    EmailNotSentException,
     ExpiredException,
     ForbiddenException,
     HealAllException,
@@ -176,6 +177,8 @@ def create_app() -> FastAPI:
             status_code = status.HTTP_410_GONE
         elif isinstance(exc, RateLimitException):
             status_code = status.HTTP_429_TOO_MANY_REQUESTS
+        elif isinstance(exc, EmailNotSentException):
+            status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         elif isinstance(exc, InvalidStateException):
             status_code = status.HTTP_409_CONFLICT
         elif isinstance(exc, ValidationException):

@@ -65,6 +65,16 @@ class RateLimitException(HealAllException):
         super().__init__("RATE_LIMITED", message)
 
 
+class EmailNotSentException(HealAllException):
+    """A sign-in code certainly didn't go out."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "EMAIL_NOT_SENT",
+            "We can't send codes by email right now, so yours wasn't sent. Use Google instead, or try again later.",
+        )
+
+
 class InvalidStateException(HealAllException):
     """Invalid state transition."""
 
