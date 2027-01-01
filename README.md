@@ -137,7 +137,7 @@ Most apps optimise for engagement. We optimise for **human outcomes**.
 
 ## 🏠 Self-Host in 5 Minutes
 
-**Prerequisites**: Docker, Python 3.12, Node.js 18+
+**Prerequisites**: Docker, Python 3.12, Node.js 24
 
 ```bash
 # 1. Clone
