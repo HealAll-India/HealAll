@@ -468,7 +468,7 @@ async def test_the_post_tells_each_member_their_own_place(
     stranger = Actor(client, case, await _user(db_session, "0003", "Meera Shah"))
     await helper.offer()
 
-    expected = {"id": str(case.id), "open": True, "ask_again_at": None, "needs_id": False}
+    expected = {"id": str(case.id), "open": True, "ask_again_at": None, "needs_id": False, "needs_invite": False}
     assert (await helper.post())["case"] == {**expected, "helper_status": "pending"}
     assert (await stranger.post())["case"] == {**expected, "helper_status": None}
     assert (await author.post())["case"] == {**expected, "helper_status": None}

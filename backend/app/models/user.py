@@ -56,7 +56,9 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     # 18+). Their account closes no sooner than a week after this.
     under_18_warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # Joined while sign-up was open, so nobody on the team chose them.
+    # Joined while sign-up was open and hasn't added an invite code since, so
+    # nobody on the team chose them. Until they do, they can only look around and
+    # ask for help.
     joined_without_invite: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )

@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.21.7",
+    date: "2027-01-01",
+    title: "What an invite code opens",
+    items: [
+      { tag: "feature", text: "Posting, commenting, chatting and helping need an invite code. Everyone who is a member today already has theirs, so nothing changes for them." },
+      { tag: "feature", text: "Anyone without a code will be able to look around, and ask for help with one request at a time that the HealAll team checks first." },
+      { tag: "fix", text: "Invite codes typed in small letters work too." }
+    ]
+  },
+  {
     version: "v0.21.6",
     date: "2027-01-01",
     title: "Help requests are for members",

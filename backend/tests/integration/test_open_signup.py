@@ -249,7 +249,7 @@ async def test_uninvited_members_cannot_approve_requests_until_id_verified(
     assert (await client.get("/v1/community-verification/queue", headers=_auth(uninvited))).status_code == 403
     assert (await client.post(url, json=vote, headers=_auth(uninvited))).status_code == 403
     checked = await _member(db_session, joined_without_invite=True, verification_level=2)
-    assert (await client.post(url, json=vote, headers=_auth(checked))).status_code == 201
+    assert (await client.post(url, json=vote, headers=_auth(checked))).status_code == 403
     invited = await _member(db_session)
     assert (await client.post(url, json=vote, headers=_auth(invited))).status_code == 201
 
@@ -299,3 +299,11 @@ async def test_production_cannot_open_without_the_bot_check(
     assert refused.status_code == 409
     monkeypatch.setattr(get_settings(), "TURNSTILE_SECRET_KEY", "test-secret")
     assert (await client.put("/v1/admin/signup", json=opened, headers=_auth(head))).status_code == 200
+
+
+async def test_a_code_typed_in_small_letters_works(client: AsyncClient, db_session: AsyncSession):
+    invite = await _invite(db_session)
+    form = _form(invite_code=f" {invite.code.lower()} ")
+    assert (await client.post("/v1/auth/signup", json=form)).status_code == 201
+    await db_session.refresh(invite)
+    assert invite.use_count == 1

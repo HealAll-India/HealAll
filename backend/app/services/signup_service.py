@@ -2,10 +2,17 @@
 
 Invite-only is the default and the fallback. A valid invite code works in both
 modes and is never held back by the daily limit.
+
+Members who joined without a code can look around, but need one to post, comment,
+chat, help or check requests (``ensure_invited``). They can add it later. The one
+exception is asking for help: one request at a time, checked by the team alone
+(``ensure_may_ask``), and whatever they need to answer people about it
+(``ensure_invited_or_author``).
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,12 +25,20 @@ from app.core.exceptions import (
     RateLimitException,
     ValidationException,
 )
+from app.models.post import Post, PostStatus
 from app.models.signup import SignupModeChange
 from app.models.user import User
 from app.services import bot_check, invite_service
 
 INVITE_REQUIRED = "HealAll is invite-only right now. Enter your invite code to join."
+NEEDS_INVITE = "You need an invite code to do this. Add yours on your profile at healallindia.com."
+ONE_AT_A_TIME = (
+    "Without an invite code you can have one request at a time. "
+    "Close or delete your last one first, or add a code on your profile at healallindia.com."
+)
 DAY_IS_FULL = "A lot of people joined today, so new sign-ups are paused. Please try again tomorrow."
+
+FINISHED_REQUESTS = (PostStatus.RESOLVED.value, PostStatus.REJECTED.value)
 
 
 @dataclass(frozen=True)
@@ -99,3 +114,46 @@ async def check_may_sign_up(
     await bot_check.require_person(bot_check_token, visitor_ip)
     if await _joined_last_24h(db) >= get_settings().OPEN_SIGNUP_DAILY_LIMIT:
         raise RateLimitException(DAY_IS_FULL)
+
+
+def ensure_invited(user: User) -> None:
+    """Raise if this member can only look around until they add an invite code."""
+    if user.joined_without_invite:
+        raise ForbiddenException(NEEDS_INVITE)
+
+
+async def ensure_invited_or_author(db: AsyncSession, user: User, post_id: UUID | None) -> None:
+    """Like ``ensure_invited``, but anyone may answer people about their own request."""
+    if not user.joined_without_invite:
+        return
+    if post_id and await db.scalar(select(Post.id).where(Post.id == post_id, Post.author_id == user.id)):
+        return
+    raise ForbiddenException(NEEDS_INVITE)
+
+
+async def ensure_may_ask(db: AsyncSession, user_id: UUID) -> None:
+    """Raise if this member has no invite code and already has a request that isn't over."""
+    # Locked, so two requests sent at once can't both get through.
+    uninvited = await db.scalar(select(User.joined_without_invite).where(User.id == user_id).with_for_update())
+    if not uninvited:
+        return
+    unfinished = select(Post.id).where(
+        Post.author_id == user_id, Post.deleted_at.is_(None), Post.status.not_in(FINISHED_REQUESTS)
+    )
+    if await db.scalar(unfinished.limit(1)):
+        raise ForbiddenException(ONE_AT_A_TIME)
+
+
+async def add_invite(db: AsyncSession, user_id: UUID, code: str) -> User:
+    """Use an invite code on an account that was made without one."""
+    # Locked, so a double tap can't use the code twice.
+    result = await db.execute(
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    )
+    user = result.scalar_one()
+    if not user.joined_without_invite:
+        raise InvalidStateException("You already have an invite, so you don't need to add a code")
+    await invite_service.validate_and_use_invite(db, code)
+    user.joined_without_invite = False
+    await db.flush()
+    return user

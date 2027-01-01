@@ -11,7 +11,7 @@ from app.models.comment import Comment
 from app.models.post import Post, PostStatus
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import text_filter, user_service
+from app.services import signup_service, text_filter, user_service
 
 
 async def _get_visible_post(db: AsyncSession, post_id: UUID) -> Post:
@@ -43,6 +43,7 @@ async def _get_hidden_author_ids(db: AsyncSession, viewer_id: UUID) -> set[UUID]
 async def create_comment(db: AsyncSession, post_id: UUID, current_user: User, body: str) -> Comment:
     """Create comment if post is visible and user is not blocked by post author."""
     post = await _get_visible_post(db, post_id)
+    await signup_service.ensure_invited_or_author(db, current_user, post.id)
 
     if await user_service.is_user_blocked(db, current_user.id, post.author_id):
         raise ForbiddenException("You cannot comment due to a block relationship")

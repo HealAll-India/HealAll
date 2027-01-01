@@ -112,6 +112,7 @@ async def get_post(
             helper_status=helper.status if helper else None,
             ask_again_at=case_helper_service.can_ask_again_at(helper) if helper else None,
             needs_id=not exact and identity_service.shown_id_verified(current_user) is False,
+            needs_invite=current_user.joined_without_invite,
         )
     return response
 
