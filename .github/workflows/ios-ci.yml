@@ -40,8 +40,8 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://unused:unused@localhost:5432/unused
       SENTRY_DSN: ""
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: '3.12'
           cache: pip
@@ -54,7 +54,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - name: Open the app on the live site, signed out
         working-directory: ios
         env:
@@ -79,9 +79,9 @@ jobs:
       SENTRY_DSN: ""
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: '3.12'
           cache: pip
@@ -167,7 +167,7 @@ jobs:
           cp "$RUNNER_TEMP/api.log" screenshots/api.log 2>/dev/null || true
           tail -150 test.log > screenshots/test-tail.log 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4  # v5
         if: always()
         with:
           name: iphone-screenshots
