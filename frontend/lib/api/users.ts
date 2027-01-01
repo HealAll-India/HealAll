@@ -28,6 +28,11 @@ export function getPublicProfile(token: string, userId: UUID) {
   return apiGet<PublicUserProfile>(`/v1/users/${userId}`, { token });
 }
 
+/** Adds an invite code to an account made without one, so its member can help on cases. */
+export function addInvite(token: string, invite_code: string) {
+  return apiPost<void>("/v1/users/me/invite", { token, data: { invite_code } });
+}
+
 export function addSkill(token: string, skill: string) {
   return thenForgetMembers(apiPost<{ id: UUID; skill: string }>("/v1/users/me/skills", {
     token,

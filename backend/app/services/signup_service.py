@@ -2,10 +2,14 @@
 
 Invite-only is the default and the fallback. A valid invite code works in both
 modes and is never held back by the daily limit.
+
+Members who joined without a code can use HealAll, but need one to help on a case
+(``ensure_invited``). They can add it later.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +27,7 @@ from app.models.user import User
 from app.services import bot_check, invite_service
 
 INVITE_REQUIRED = "HealAll is invite-only right now. Enter your invite code to join."
+INVITE_TO_HELP = "You need an invite code to help on a case. Add yours on your profile."
 DAY_IS_FULL = "A lot of people joined today, so new sign-ups are paused. Please try again tomorrow."
 
 
@@ -99,3 +104,24 @@ async def check_may_sign_up(
     await bot_check.require_person(bot_check_token, visitor_ip)
     if await _joined_last_24h(db) >= get_settings().OPEN_SIGNUP_DAILY_LIMIT:
         raise RateLimitException(DAY_IS_FULL)
+
+
+def ensure_invited(user: User) -> None:
+    """Raise if this member still needs an invite code before helping on a case."""
+    if user.joined_without_invite:
+        raise ForbiddenException(INVITE_TO_HELP)
+
+
+async def add_invite(db: AsyncSession, user_id: UUID, code: str) -> User:
+    """Use an invite code on an account that was made without one."""
+    # Locked, so a double tap can't use the code twice.
+    result = await db.execute(
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    )
+    user = result.scalar_one()
+    if not user.joined_without_invite:
+        raise InvalidStateException("You already have an invite, so you don't need to add a code")
+    await invite_service.validate_and_use_invite(db, code)
+    user.joined_without_invite = False
+    await db.flush()
+    return user

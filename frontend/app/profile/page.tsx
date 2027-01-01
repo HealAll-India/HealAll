@@ -7,6 +7,7 @@ import { Camera, Check, ChevronRight, Loader2, MapPin, Pencil, Plus } from "luci
 import { AgeConfirmCard } from "@/components/profile/age-confirm-card";
 import { NotificationsCard } from "@/components/profile/notifications-card";
 import { BlockedMembersCard } from "@/components/profile/blocked-members-card";
+import { AddInviteCard } from "@/components/profile/add-invite-card";
 import { IdCheckCard } from "@/components/profile/id-check-card";
 import { WhatsAppCard } from "@/components/profile/whatsapp-card";
 import { DeleteAccountCard } from "@/components/profile/delete-account-card";
@@ -282,6 +283,10 @@ export default function ProfilePage() {
               <Pencil size={16} aria-hidden="true" /> Edit profile
             </a>
           </section>
+
+          {profile.needs_invite ? (
+            <AddInviteCard token={token} onAdded={() => setProfile((p) => p ? { ...p, needs_invite: false } : p)} />
+          ) : null}
 
           <IdCheckCard token={token} />
 

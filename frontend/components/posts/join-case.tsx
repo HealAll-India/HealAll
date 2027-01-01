@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, HandHelping, ShieldCheck } from "lucide-react";
 
+import { InviteCodeForm } from "@/components/profile/invite-code-form";
 import { AskFirst } from "@/components/ui/ask-first";
 import { offerHelp, withdrawHelp } from "@/lib/api/cases";
 import { ApiError } from "@/lib/api/client";
@@ -102,6 +103,22 @@ export function JoinCase({ token, myCase, authorName, seesAddress, onChanged }: 
         <p className="pd-muted">
           You asked to join, but you&apos;re not on this case now. You can ask again from {dayAndTime(myCase.ask_again_at)}.
         </p>
+      ) : myCase.needs_invite ? (
+        <>
+          <p className="pd-muted">
+            {myCase.needs_id
+              ? "To help in person you need an invite code, then a verified ID. Add your code first."
+              : "To help in person you need an invite code."}{" "}
+            You can still comment, or use I can help to chat with {authorName}.
+          </p>
+          <InviteCodeForm
+            token={token}
+            onAdded={async () => {
+              setDone("Your invite code was added.");
+              await onChanged();
+            }}
+          />
+        </>
       ) : (
         <>
           <p className="pd-muted">

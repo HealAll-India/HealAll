@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -11,9 +11,11 @@ from app.api.v1.auth import REFRESH_COOKIE
 from app.core.after_response import after_response
 from app.core.config import get_settings
 from app.core.exceptions import ValidationException
+from app.core.limiter import limiter, member_or_network
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.user import (
+    AddInviteRequest,
     AddSkillRequest,
     BlockedUserResponse,
     MyUserProfile,
@@ -23,7 +25,7 @@ from app.schemas.user import (
     UpdatePrivacyRequest,
     UserProfileUpdate,
 )
-from app.services import case_helper_service, member_list_service, upload_service, user_service
+from app.services import case_helper_service, member_list_service, signup_service, upload_service, user_service
 
 settings = get_settings()
 router = APIRouter(prefix="/users", tags=["users"])
@@ -69,6 +71,7 @@ async def get_my_profile(
         phone_verified=user.phone_verified,
         email_verified=user.email_verified,
         is_active=user.is_active,
+        needs_invite=user.joined_without_invite,
         member_tag=user.member_tag,
         whatsapp_linked=user.whatsapp_linked_at is not None,
         whatsapp_phone=user.whatsapp_phone,
@@ -110,6 +113,7 @@ async def update_my_profile(
         phone_verified=user.phone_verified,
         email_verified=user.email_verified,
         is_active=user.is_active,
+        needs_invite=user.joined_without_invite,
         member_tag=user.member_tag,
         whatsapp_linked=user.whatsapp_linked_at is not None,
         whatsapp_phone=user.whatsapp_phone,
@@ -121,6 +125,20 @@ async def update_my_profile(
             show_in_members=member_list_service.is_listed(privacy.show_in_members),
         ),
     )
+
+
+@router.post("/me/invite", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/hour", key_func=member_or_network)
+async def add_invite(
+    request: Request,
+    payload: AddInviteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+    """Add an invite code to an account made without one, which lets the member help on cases."""
+    await signup_service.add_invite(db, current_user.id, payload.invite_code)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
