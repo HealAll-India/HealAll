@@ -13,9 +13,7 @@ Backend API for the HealAll mutual-aid platform.
 
 ```bash
 # 1. Install dependencies
-pip install -r requirements-dev.txt
-# OR
-pip install -e ".[dev]"
+make install
 
 # 2. Copy environment file
 cp .env.example .env

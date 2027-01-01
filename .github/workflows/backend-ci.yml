@@ -33,12 +33,10 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: |
-            backend/pyproject.toml
-            backend/requirements*.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
-      - name: Install ruff
-        run: python -m pip install ruff pyyaml --prefer-binary
+      - name: Install dependencies
+        run: python -m pip install --require-hashes -r requirements-dev.txt
         working-directory: backend
 
       - name: Ruff check
@@ -99,14 +97,12 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: |
-            backend/pyproject.toml
-            backend/requirements*.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[dev]" --prefer-binary
+          python -m pip install --require-hashes -r requirements-dev.txt
+          python -m pip install --no-deps -e .
         working-directory: backend
 
       - name: Create migrations database
@@ -276,14 +272,12 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: |
-            backend/pyproject.toml
-            backend/requirements*.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[dev]" --prefer-binary
+          python -m pip install --require-hashes -r requirements-dev.txt
+          python -m pip install --no-deps -e .
         working-directory: backend
 
       - name: Run tests (${{ matrix.shard }})
