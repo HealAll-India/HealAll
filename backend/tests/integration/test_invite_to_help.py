@@ -52,7 +52,7 @@ async def test_helping_waits_for_a_code(client: AsyncClient, db_session: AsyncSe
     assert (await client.get(url, headers=_auth(author))).json() == []
 
     added = await client.post(
-        "/v1/users/me/invite", json={"invite_code": f" {await _code(db_session)} "}, headers=_auth(newcomer)
+        "/v1/users/me/invite", json={"invite_code": f" {(await _code(db_session)).lower()} "}, headers=_auth(newcomer)
     )
     assert added.status_code == 204, added.text
     assert await _needs_invite(client, case, newcomer) == (False, False)

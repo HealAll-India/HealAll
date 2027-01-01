@@ -299,3 +299,11 @@ async def test_production_cannot_open_without_the_bot_check(
     assert refused.status_code == 409
     monkeypatch.setattr(get_settings(), "TURNSTILE_SECRET_KEY", "test-secret")
     assert (await client.put("/v1/admin/signup", json=opened, headers=_auth(head))).status_code == 200
+
+
+async def test_a_code_typed_in_small_letters_works(client: AsyncClient, db_session: AsyncSession):
+    invite = await _invite(db_session)
+    form = _form(invite_code=f" {invite.code.lower()} ")
+    assert (await client.post("/v1/auth/signup", json=form)).status_code == 201
+    await db_session.refresh(invite)
+    assert invite.use_count == 1

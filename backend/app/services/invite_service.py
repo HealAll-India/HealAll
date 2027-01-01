@@ -11,6 +11,11 @@ from app.core.security import generate_invite_code
 from app.models.invite import InviteCode
 
 
+def _as_stored(code: str) -> str:
+    """Codes are made in capitals, but people type them in small letters too."""
+    return code.strip().upper()
+
+
 async def create_invite_code(
     db: AsyncSession,
     created_by: UUID,
@@ -38,7 +43,7 @@ async def create_invite_code(
 async def get_invite_by_code(db: AsyncSession, code: str) -> InviteCode:
     """Get invite code by code string."""
     result = await db.execute(
-        select(InviteCode).where(InviteCode.code == code, InviteCode.revoked == False)  # noqa: E712
+        select(InviteCode).where(InviteCode.code == _as_stored(code), InviteCode.revoked == False)  # noqa: E712
     )
     invite = result.scalar_one_or_none()
 
@@ -67,7 +72,7 @@ async def validate_and_use_invite(db: AsyncSession, code: str) -> InviteCode:
     result = await db.execute(
         update(InviteCode)
         .where(
-            InviteCode.code == code,
+            InviteCode.code == _as_stored(code),
             InviteCode.revoked == False,  # noqa: E712
             InviteCode.expires_at > datetime.now(UTC),
             InviteCode.use_count < InviteCode.max_uses,
