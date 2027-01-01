@@ -119,3 +119,11 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
         yield ac
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _email_is_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One test's refused email must not stop another's codes."""
+    from app.services import notification_service
+
+    monkeypatch.setattr(notification_service, "_email_down_until", 0.0)
