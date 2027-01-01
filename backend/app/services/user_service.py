@@ -2,13 +2,13 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.constants import UserRole, VerificationLevel
-from app.core.exceptions import DuplicateException, ForbiddenException, NotFoundException
+from app.core.exceptions import DuplicateException, ForbiddenException, NotFoundException, ValidationException
 from app.models.case import Case
 from app.models.post import Post
 from app.models.privacy import UserBlock, UserPrivacySettings
@@ -16,6 +16,9 @@ from app.models.user import OTPAttempt, User, UserSkill
 from app.models.whatsapp import WhatsAppCheck
 from app.schemas.user import UpdatePrivacyRequest, UserProfileUpdate
 from app.services import identity_service, text_filter
+
+# They are all shown on the member's profile and in the member list.
+MAX_SKILLS = 30
 
 
 def shown_name(person: User, viewer: User) -> str:
@@ -71,6 +74,10 @@ async def add_skill(db: AsyncSession, user_id: UUID, skill: str) -> UserSkill:
 
     if existing:
         raise DuplicateException(f"Skill '{skill}' already added")
+
+    count = select(func.count()).select_from(UserSkill).where(UserSkill.user_id == user_id)
+    if (await db.scalar(count) or 0) >= MAX_SKILLS:
+        raise ValidationException(f"You can list up to {MAX_SKILLS} skills")
 
     user_skill = UserSkill(user_id=user_id, skill=skill)
     db.add(user_skill)
@@ -137,6 +144,9 @@ async def block_user(db: AsyncSession, blocker_id: UUID, blocked_id: UUID) -> Us
 
     if existing:
         raise DuplicateException("User already blocked")
+
+    if not await db.scalar(select(User.id).where(User.id == blocked_id, User.deleted_at.is_(None))):
+        raise NotFoundException("User not found")
 
     block = UserBlock(blocker_id=blocker_id, blocked_id=blocked_id)
     db.add(block)

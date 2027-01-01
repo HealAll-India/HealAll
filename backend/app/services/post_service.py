@@ -201,11 +201,10 @@ async def get_feed(
         query = query.where(Post.urgency == urgency)
     if search:
         # Simple search for MVP (will use full-text search later)
-        search_term = f"%{search}%"
         query = query.where(
             or_(
-                Post.title.ilike(search_term),
-                Post.description.ilike(search_term),
+                Post.title.icontains(search, autoescape=True),
+                Post.description.icontains(search, autoescape=True),
             )
         )
 

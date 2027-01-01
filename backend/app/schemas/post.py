@@ -4,9 +4,10 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 from app.models.post import OnBehalfOf, PostCategory, PostUrgency
+from app.schemas.common import NotNull
 from app.services.society import MAX_LENGTH, clean_society
 
 PINCODE_PATTERN = r"^[1-9][0-9]{5}$"  # India 6-digit, no leading zero
@@ -17,6 +18,8 @@ AREA_COORD_DECIMALS = 2
 
 
 Society = Annotated[str | None, Field(max_length=MAX_LENGTH), AfterValidator(clean_society)]
+# Our apps send two: comments and dm_with_consent.
+ContactPrefs = Annotated[dict[Annotated[str, StringConstraints(max_length=50)], bool] | None, Field(max_length=20)]
 
 
 def _require_consent(on_behalf_of: OnBehalfOf | None, consent: bool) -> None:
@@ -53,7 +56,7 @@ class CreatePostRequest(BaseModel):
     society: Society = None
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
-    contact_prefs: dict[str, bool] | None = None
+    contact_prefs: ContactPrefs = None
     on_behalf_of: OnBehalfOf | None = None
     on_behalf_consent: bool = False
 
@@ -72,16 +75,16 @@ class CreatePostRequest(BaseModel):
 class UpdatePostRequest(BaseModel):
     """Update a post."""
 
-    title: str | None = Field(None, min_length=5, max_length=200)
-    description: str | None = Field(None, min_length=20, max_length=5000)
-    category: PostCategory | None = None
-    urgency: PostUrgency | None = None
+    title: Annotated[str | None, Field(min_length=5, max_length=200), NotNull] = None
+    description: Annotated[str | None, Field(min_length=20, max_length=5000), NotNull] = None
+    category: Annotated[PostCategory | None, NotNull] = None
+    urgency: Annotated[PostUrgency | None, NotNull] = None
     address: str | None = Field(None, min_length=3, max_length=300)
     pincode: str | None = Field(None, pattern=PINCODE_PATTERN)
     society: Society = None
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
-    contact_prefs: dict[str, bool] | None = None
+    contact_prefs: ContactPrefs = None
     # Sent as null, these two clear what was there.
     on_behalf_of: OnBehalfOf | None = None
     on_behalf_consent: bool = False

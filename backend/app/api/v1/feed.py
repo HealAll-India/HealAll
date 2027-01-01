@@ -20,11 +20,11 @@ router = APIRouter(prefix="/feed", tags=["feed"])
 async def get_feed(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-    city: str | None = None,
+    city: str | None = Query(None, max_length=100),
     society: str | None = Query(None, max_length=80),
-    category: str | None = None,
-    urgency: str | None = None,
-    search: str | None = None,
+    category: str | None = Query(None, max_length=100),
+    urgency: str | None = Query(None, max_length=100),
+    search: str | None = Query(None, max_length=100),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=50),
 ) -> FeedResponse:
