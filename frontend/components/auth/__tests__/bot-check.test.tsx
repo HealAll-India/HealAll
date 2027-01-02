@@ -97,14 +97,28 @@ describe("BotCheck", () => {
     expect(turnstile.render).toHaveBeenCalledTimes(2);
   });
 
-  it("stays quiet once it has passed, and while it waits for the person's tick", async () => {
+  it("asks for the tick when that is what it waits for, in case the box is blank", async () => {
+    vi.useFakeTimers();
+    const { turnstile, options } = fakeTurnstile();
+    render(<BotCheck siteKey="site" onToken={vi.fn()} />);
+    await act(async () => {});
+    act(() => void options()["before-interactive-callback"]());
+    act(() => void vi.advanceTimersByTime(SLOW_MS - 1));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.getByRole("status")).toHaveTextContent(/Tick the box above.*No box there\?/);
+    again();
+    await act(async () => {});
+    expect(turnstile.render).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("stays quiet once it has passed", async () => {
     vi.useFakeTimers();
     const { options } = fakeTurnstile();
     render(<BotCheck siteKey="site" onToken={vi.fn()} />);
     await act(async () => {});
     act(() => void options()["before-interactive-callback"]());
-    act(() => void vi.advanceTimersByTime(SLOW_MS * 4));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     act(() => void options().callback("tok"));
     act(() => void options()["after-interactive-callback"]());
     act(() => void vi.advanceTimersByTime(SLOW_MS * 4));
