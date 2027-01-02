@@ -28,11 +28,12 @@ Parameters:
     Description: MB. Lambda's CPU share grows with memory, and 1769 is one whole CPU. The app needs about 250 MB; starting it is CPU work.
   ThrottleRate:
     Type: Number
-    Default: 10
+    Default: 50
     Description: Steady requests per second across the API. Caps cost and database load under abuse.
   ThrottleBurst:
     Type: Number
-    Default: 50
+    Default: 100
+    Description: Requests that may arrive in the same instant before the steady limit applies.
   LogRetentionDays:
     Type: Number
     Default: 7

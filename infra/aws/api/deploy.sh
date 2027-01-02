@@ -102,11 +102,11 @@ fi
 # 4. Stack --------------------------------------------------------------------
 echo "==> Deploying ${STACK_NAME}"
 # `cloudformation deploy` keeps the stack's current value for any parameter
-# left out here, so log retention (7 days), memory and the request limit (10 a
-# second) are always set: a new default in the template alone would never reach
-# the live stack. The optional settings are passed only when they have a value.
-# An unset GitHub secret then keeps what the stack already has (for example the
-# Google client id) instead of blanking it.
+# left out here, so log retention (7 days), memory and the request limit (50 a
+# second, 100 at once) are always set: a new default in the template alone would
+# never reach the live stack. The optional settings are passed only when they
+# have a value. An unset GitHub secret then keeps what the stack already has
+# (for example the Google client id) instead of blanking it.
 PARAMS=(
   "Environment=${ENVIRONMENT}"
   "ImageUri=${IMAGE}"
@@ -115,7 +115,8 @@ PARAMS=(
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
   "KeepAliveMinutes=5"
   "MemorySize=${MEMORY_SIZE:-1769}"
-  "ThrottleRate=${THROTTLE_RATE:-10}"
+  "ThrottleRate=${THROTTLE_RATE:-50}"
+  "ThrottleBurst=${THROTTLE_BURST:-100}"
   "SecretsVersion=${SECRETS_VERSION}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
   "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
