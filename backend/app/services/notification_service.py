@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import smtplib
+import ssl
 import time
 from abc import ABC, abstractmethod
 from email.mime.multipart import MIMEMultipart
@@ -12,6 +13,7 @@ from email.mime.text import MIMEText
 from enum import Enum
 
 from app.core.config import get_settings
+from app.services.triage_masking import mask_pii
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -75,15 +77,29 @@ class NotificationProvider(ABC):
 
 
 class ConsoleProvider(NotificationProvider):
-    """Logs notifications to the console instead of sending them."""
+    """Logs notifications to the console instead of sending them.
+
+    Never in production: whoever can read the log could sign in as anyone. There
+    it refuses, so that people hear that no code is coming.
+    """
 
     async def send_sms(self, phone: str, message: str) -> bool:
+        if settings.APP_ENV == "production":
+            logger.error("A text message wasn't sent: HealAll has no SMS provider")
+            return False
         logger.info("[CONSOLE SMS] To: %s | Message: %s", phone, message)
         return True
 
     async def send_email(self, to: str, subject: str, body: str) -> bool:
+        if settings.APP_ENV == "production":
+            logger.error("An email wasn't sent: RESEND_API_KEY isn't set")
+            _note_email_is_down()
+            return False
         logger.info("[CONSOLE EMAIL] To: %s | Subject: %s | Body: %s", to, subject, body)
         return True
+
+    async def try_email(self, to: str, subject: str, body: str) -> SendOutcome:
+        return SendOutcome.SENT if await self.send_email(to, subject, body) else SendOutcome.REFUSED
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +140,7 @@ class SMTPProvider(NotificationProvider):
         msg = self._build_message(to, subject, body)
         with smtplib.SMTP(self._host, self._port) as smtp:
             smtp.ehlo()
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())  # without one, Python checks no certificate
             smtp.login(self._user, self._password)
             smtp.sendmail(self._from_email, [to], msg.as_string())
         return True
@@ -216,7 +232,8 @@ class ResendProvider(NotificationProvider):
                 if resp.status_code in (200, 201):
                     logger.info("Resend email sent")
                     return SendOutcome.SENT
-                logger.error("Resend email failed: status=%s body=%s", resp.status_code, resp.text)
+                # Masked: some refusals quote an address.
+                logger.error("Resend email failed: status=%s body=%s", resp.status_code, mask_pii(resp.text)[:500])
                 # 409: the key was used before, so an earlier try may have sent it.
                 if resp.status_code in (401, 403) or (resp.status_code == 429 and "quota" in resp.text):
                     _note_email_is_down()

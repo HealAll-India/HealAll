@@ -20,6 +20,7 @@ from app.models.report import (
 )
 from app.models.user import User
 from app.services import account_status
+from app.services.case_service import ADMIN_ROLES, MODERATION_ROLES, has_any_role
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: UUID) -> User:
@@ -55,6 +56,30 @@ async def _resolve_target_user_from_report(db: AsyncSession, report: Report) -> 
     raise InvalidStateException("Unsupported report target type")
 
 
+# These take something away from the member. A warning or closing a report doesn't.
+_PENALTIES = {ModerationActionType.RESTRICT, ModerationActionType.SUSPEND, ModerationActionType.BAN}
+
+
+def _ensure_may_act_on(actor: User, member: User, action: ModerationActionType) -> None:
+    """Nobody acts on themselves, only admins act on the team, and only a head admin locks out a head admin."""
+    if actor.id == member.id:
+        raise ForbiddenException("Moderator cannot act on themselves")
+    if has_any_role(member, MODERATION_ROLES) and not has_any_role(actor, ADMIN_ROLES):
+        raise ForbiddenException("Insufficient privileges to act on this user")
+    head_admin = {UserRole.HEAD_ADMIN.value}
+    if action in _PENALTIES and has_any_role(member, head_admin) and not has_any_role(actor, head_admin):
+        raise ForbiddenException("Only a head admin can restrict, suspend or ban a head admin")
+
+
+async def _reported_member(db: AsyncSession, report: Report) -> User | None:
+    """Who the report is about, or None once what was reported is gone with its author's account."""
+    try:
+        member_id = await _resolve_target_user_from_report(db, report)
+    except NotFoundException:
+        return None
+    return await db.get(User, member_id)
+
+
 async def apply_moderation_action(
     db: AsyncSession,
     acted_by: UUID,
@@ -68,26 +93,21 @@ async def apply_moderation_action(
     if report is None and target_user_id is None:
         raise InvalidStateException("Either report or target_user_id is required")
 
-    if target_user_id is None and report is not None:
-        target_user_id = await _resolve_target_user_from_report(db, report)
+    # Fetch the acting moderator to check privilege level
+    actor = await _get_user_or_404(db, acted_by)
+
+    if report is not None:
+        if target_user_id is None:
+            target_user_id = await _resolve_target_user_from_report(db, report)
+        elif reported := await _reported_member(db, report):
+            # Naming someone else still closes the report, so who it is about counts as well.
+            _ensure_may_act_on(actor, reported, action)
 
     if target_user_id is None:
         raise InvalidStateException("Target user could not be resolved")
 
-    if acted_by == target_user_id:
-        raise ForbiddenException("Moderator cannot act on themselves")
-
     target_user = await _get_user_or_404(db, target_user_id)
-
-    # Fetch the acting moderator to check privilege level
-    actor = await _get_user_or_404(db, acted_by)
-    actor_is_admin = any(role in {UserRole.ADMIN.value, UserRole.HEAD_ADMIN.value} for role in actor.roles)
-    target_is_privileged = any(
-        role in {UserRole.MODERATOR.value, UserRole.ADMIN.value, UserRole.HEAD_ADMIN.value}
-        for role in target_user.roles
-    )
-    if not actor_is_admin and target_is_privileged:
-        raise ForbiddenException("Insufficient privileges to act on this user")
+    _ensure_may_act_on(actor, target_user, action)
 
     expires_at = None
 

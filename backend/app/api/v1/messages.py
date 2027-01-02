@@ -253,7 +253,7 @@ async def get_conversation(
 
 
 @router.post("/conversations/{conversation_id}", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
-@limiter.limit("60/minute")
+@limiter.shared_limit("60/minute", scope="messages")
 async def send_message(
     request: Request,
     conversation_id: UUID,

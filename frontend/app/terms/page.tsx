@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: January 1, 2027</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: January 2, 2027</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Terms of Service</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           By creating an account or using HealAll, you agree to these terms.
@@ -83,6 +83,10 @@ export default function TermsPage() {
         </ul>
         <p>
           We reserve the right to remove any content that violates these terms without prior notice.
+        </p>
+        <p>
+          HealAll&rsquo;s own videos play through YouTube. By playing one you also agree to{" "}
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" style={{ color: "#16a34a" }}>YouTube&rsquo;s Terms of Service</a>.
         </p>
       </Section>
 

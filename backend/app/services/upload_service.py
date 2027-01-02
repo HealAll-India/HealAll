@@ -184,6 +184,23 @@ async def delete_member_files(user_id: str, post_ids: list[str]) -> None:
             logger.exception("delete_member_files: could not clear %s/%s", bucket, prefix)
 
 
+async def delete_replaced_photo(user_id: str, old_url: str | None) -> None:
+    """Best-effort removal of a profile photo that was replaced or taken off.
+
+    Photos are public, so an old one would stay readable at its address. An
+    address outside the member's own folder is left alone.
+    """
+    folder = f"profile-photos/{user_id}/"
+    start = public_object_url(settings.S3_BUCKET_MEDIA, folder)
+    if not old_url or not old_url.startswith(start):
+        return
+    key = folder + old_url.removeprefix(start)
+    try:
+        await asyncio.to_thread(lambda: _s3_client().delete_object(Bucket=settings.S3_BUCKET_MEDIA, Key=key))
+    except Exception:
+        logger.exception("delete_replaced_photo: could not delete %s", key)
+
+
 # Upload folders keyed by the id of the row that owns them.
 _OWNED_FOLDERS = (
     ("media", "profile-photos/", "user"),

@@ -55,11 +55,11 @@ Variables:
 Secrets, all optional: `MSG91_TEMPLATE_ID_OTP`, `GOOGLE_CLIENT_ID` (not
 secret; when unset the stack keeps its current value). `APP_SECRET_KEY`,
 `JWT_SECRET_KEY` and `DATABASE_URL` only to override, for one run, what the
-deploy reads from Secrets Manager.
+deploy reads from Parameter Store.
 
 All the API's secrets (the app and JWT keys, the database URL, Redis, Resend,
 MSG91, Sentry, AI keys, the VAPID private key, the metrics token) go in
-Secrets Manager, not GitHub. The deploy reads the three that migrations need
+Parameter Store, not GitHub. The deploy reads the three that migrations need
 from there. With an admin login, fill `infra/aws/api/.env.prod` and run:
 
 ```bash

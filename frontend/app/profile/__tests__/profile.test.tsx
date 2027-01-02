@@ -101,6 +101,15 @@ describe("ProfilePage", () => {
     await waitFor(() => expect(users.updateMyProfile).toHaveBeenCalledWith("t1", expect.objectContaining({ member_tag: "student" })));
   });
 
+  it("leaves the photo alone when saving the rest: another device may have changed it since", async () => {
+    users.getMyProfile.mockResolvedValue({ ...profileOf(PRIYA), avatar_url: "https://example.com/old.jpg" });
+    users.updateMyProfile.mockResolvedValue(profileOf(PRIYA));
+    render(<ProfilePage />);
+    fireEvent.click(await screen.findByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(users.updateMyProfile).toHaveBeenCalled());
+    expect(users.updateMyProfile.mock.calls[0][1]).not.toHaveProperty("avatar_url");
+  });
+
   it("shows neither while the API doesn't know them, and doesn't send them", async () => {
     users.updateMyProfile.mockResolvedValue(profileOf(PRIYA));
     render(<ProfilePage />);

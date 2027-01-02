@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { CircleAlert, Megaphone, Plus } from "lucide-react";
 
 import { AuthRequired } from "@/components/ui/auth-required";
@@ -25,18 +25,20 @@ const ADMIN_ROLES = ["admin", "head_admin"];
 interface Props {
   /** What the server put in the page for everyone, shown until the browser has asked the API itself. */
   first?: AnnouncementList | null;
+  /** The row of videos, which the server puts together. */
+  videos?: ReactNode;
 }
 
-export function AnnouncementsPage({ first = null }: Props) {
+export function AnnouncementsPage({ first = null, videos = null }: Props) {
   const hydrated = useHydrated();
   const token = useAuthStore((s) => s.accessToken);
   if (!ANNOUNCEMENTS_PUBLIC && !hydrated) return null;
   if (!ANNOUNCEMENTS_PUBLIC && !token) return <AuthRequired />;
-  return <Announcements first={first} token={token} ready={hydrated} />;
+  return <Announcements first={first} token={token} ready={hydrated} videos={videos} />;
 }
 
 /** `ready`: the browser has taken over, so who is signed in is known. */
-function Announcements({ first, token, ready }: { first: AnnouncementList | null; token: string | null; ready: boolean }) {
+function Announcements({ first, token, ready, videos }: Required<Props> & { token: string | null; ready: boolean }) {
   const hasAdminRole = useAuthStore((s) => s.user?.roles?.some((role) => ADMIN_ROLES.includes(role)) ?? false);
   const isAdmin = ready && hasAdminRole;
   const { items, hasMore, error, loadingMore, reload, loadMore } = useAnnouncements(token, first, ready);
@@ -120,6 +122,8 @@ function Announcements({ first, token, ready }: { first: AnnouncementList | null
           ) : null
         }
       />
+
+      {videos}
 
       {isAdmin && form === "new" ? (
         <AnnouncementForm

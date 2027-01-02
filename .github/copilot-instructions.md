@@ -7,11 +7,12 @@ Hard rules are non-overridable. Non-hard guidance may be overridden only when ex
 
 ## Project context
 
-**HealAll** — invite-only mutual-aid platform, India-first, web-only.
+**HealAll** — mutual-aid platform, India-first: website, Android wrapper (`android/`), native iPhone app (`ios/`).
+`CLAUDE.md` in the repo root has the full rules. Where the two differ, it wins.
 
-- **Production**: healallindia.com (frontend, Vercel) · api.healallindia.com (backend, Railway) · Neon PostgreSQL + Upstash Redis
-- **Backend**: Python 3.12 + FastAPI + SQLAlchemy async + PostgreSQL 15 + Redis 7 + MinIO + Celery
-- **Frontend**: Next.js 16 (App Router) + TypeScript + CSS Modules + Zustand
+- **Production**: healallindia.com (frontend, Vercel) · api.healallindia.com (backend, AWS Lambda) · Neon PostgreSQL · Upstash Redis · S3
+- **Backend**: Python 3.12 + FastAPI + SQLAlchemy async + PostgreSQL + Redis + S3 (MinIO locally)
+- **Frontend**: Next.js 16 (App Router) + TypeScript + plain CSS in `globals.css` + Zustand
 - **Tests**: pytest-asyncio with `asyncio_mode = "auto"`; tests hit real DB (`healall_test`), no mocks
 
 ---
@@ -58,7 +59,7 @@ When generating or modifying code in `backend/app/services/**`:
 
 - Next.js 16 App Router. **Server components by default** — add `"use client"` only when the component needs interactivity.
 - Never put secrets or tokens in client components.
-- Use the typed API client in `frontend/lib/api/*.ts` — not raw `fetch`.
+- Use the typed API client in `frontend/lib/api/*.ts` — not raw `fetch`. One exception, on purpose: `putToPresignedUrl` in `uploads.ts`.
 - Image components: use `next/image`, not raw `<img>`.
 - ESLint 9 flat config (`eslint.config.mjs`) — don't reintroduce `.eslintrc`.
 
@@ -71,8 +72,8 @@ When generating or modifying code in `backend/app/services/**`:
 - **No DB mocking.** Tests hit `healall_test` PostgreSQL.
 - Test auth pattern (see `backend/tests/conftest.py`):
   - Create `InviteCode` directly in DB (no signup API call)
-  - Call `auth_service.create_otp(db, user, "phone")` directly to get plaintext OTP
-  - Phone is auto-verified at signup — only email OTP needed post-signup
+  - Call `otp, _ = await auth_service.create_otp(db, user.email, "login")` to get the code
+  - `users.phone_verified` is set without any check. It proves nothing, so never rely on it
   - Admin role: set on `User.roles` directly in DB (signup doesn't allow admin role)
 - Feed tests: seed `Post` with `status=PostStatus.ACTIVE.value` via ORM.
 - Cases: no `POST /v1/cases` endpoint — seed `Case` + `Post` via ORM.
@@ -82,9 +83,9 @@ When generating or modifying code in `backend/app/services/**`:
 
 ## Infrastructure quirks (production)
 
-- **Railway blocks SMTP ports 25/465/587** — use `ResendProvider` (HTTPS to api.resend.com, port 443).
-- **bcrypt pinned `>=4.0.1,<4.1`** in `backend/pyproject.toml`. passlib 1.7.4 breaks on bcrypt ≥4.1 (removed `__about__`). **Never** remove the upper bound.
-- **Celery worker is a separate Railway service** — code is in `backend/app/worker/`, command: `celery -A app.worker.celery_app worker --loglevel=info`.
+- **The API runs on AWS Lambda**, which freezes once a response is returned. Work meant for after the response goes through `app.core.after_response`, never `background_tasks.add_task` directly.
+- **Email goes through Resend** over HTTPS, not SMTP.
+- **No Celery worker runs in production.** The code is in `backend/app/worker/`.
 
 ---
 
@@ -103,19 +104,7 @@ When generating or modifying code in `backend/app/services/**`:
 
 - Branch naming: `feat/`, `fix/`, `chore/`, `docs/` prefixes.
 - Commit subjects ≤50 chars. Body explains "why", not "what".
-- After any task with file changes, write to `docs/ACTIVITY_LOG.md` as the **last step**.
 - Use Conventional Commits style (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
-
-### Activity log format
-
-```markdown
-## YYYY-MM-DD — <title>
-**Agent**: <model/role>
-**Scope**: <one line>
-**Changes**: <file: what + why, one bullet per file>
-**Tests**: <result or why skipped>
-**Follow-ups**: <undone work or "none">
-```
 
 ---
 
@@ -126,10 +115,7 @@ When generating or modifying code in `backend/app/services/**`:
 | API shape | `backend/app/api/v1/X.py` → `schemas/X.py` |
 | State transitions | `services/*_service.py` |
 | Auth-gating | `deps.py` + route `Depends(...)` |
-| Past bugs fixed | `docs/CODE_REVIEW.md` |
-| Roadmap | `docs/ROADMAP.md` |
 | Frontend API client | `frontend/lib/api/*.ts` |
-| Last agent's work | `docs/ACTIVITY_LOG.md` |
 | Test auth fixtures | `backend/tests/conftest.py` |
 
 ---

@@ -96,13 +96,19 @@ async def get_post(
     if post.status not in visible_statuses and post.author_id != current_user.id:
         raise NotFoundException("Post not found") from None
 
+    exact = await case_service.can_see_exact_location(db, post, current_user)
+
     # Get author info — use scalar_one_or_none to avoid 500 on deleted authors
-    author_result = await db.execute(select(User).where(User.id == post.author_id))
+    author_query = select(User).where(User.id == post.author_id)
+    # After a block neither sees the other's requests, as in the feed. Whoever handles reports
+    # still does, and so does anyone who may see its exact address: a block ends that for helpers.
+    if not exact and not case_service.has_any_role(current_user, case_service.MODERATION_ROLES):
+        author_query = author_query.where(user_service.no_block_between(User.id, current_user.id))
+    author_result = await db.execute(author_query)
     author = author_result.scalar_one_or_none()
     if not author:
         raise NotFoundException("Post not found") from None
 
-    exact = await case_service.can_see_exact_location(db, post, current_user)
     response = _post_to_response(post, author, exact_location=exact, own=post.author_id == current_user.id)
     response.author.name = user_service.shown_name(author, current_user)
     if found := await case_helper_service.post_case(db, post.id, current_user):
@@ -164,7 +170,7 @@ async def remove_society(
 
 
 @router.post("/{post_id}/submit", response_model=PostResponse)
-@limiter.limit("10/hour")
+@limiter.shared_limit("30/hour", scope="post-submits")  # as many as can be created
 async def submit_post(
     request: Request,
     post_id: UUID,

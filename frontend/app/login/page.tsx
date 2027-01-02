@@ -247,7 +247,7 @@ export default function LoginPage() {
               </button>
             </p>
             <p className="auth-hint">
-              No account yet? You&apos;ll need an invite: <Link href="/signup">join HealAll</Link>.
+              No account yet? <Link href="/signup">Join HealAll</Link>.
             </p>
             <label htmlFor="login-code">6-digit code</label>
             <input

@@ -8,6 +8,8 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -137,13 +139,22 @@ async def test_metrics_is_off_in_production_without_a_token(client: AsyncClient,
     assert (await client.get("/metrics")).status_code == 404
 
 
-def test_requirements_txt_covers_pyproject():
-    """Railway installs requirements.txt; a missing runtime dep crashes the API on boot."""
+def _locked(filename: str) -> dict[str, str]:
+    """Package to version in a file written by `make lock`. Each needs a hash, or pip refuses the whole file."""
+    locked = {}
+    for entry in re.split(r"\n(?=[a-z0-9])", (BACKEND / filename).read_text())[1:]:
+        name, version = re.match(r"([a-z0-9-]+)(?:\[[a-z0-9,-]+\])?==([^ ;]+)", entry).groups()
+        assert "--hash=sha256:" in entry, name
+        locked[name] = version
+    return locked
 
-    def name(spec: str) -> str:
-        return re.split(r"[\[<>=!~ ;]", spec.strip(), maxsplit=1)[0].lower()
 
-    deps = tomllib.loads((BACKEND / "pyproject.toml").read_text())["project"]["dependencies"]
-    lines = (BACKEND / "requirements.txt").read_text().splitlines()
-    listed = {name(line) for line in lines if line.strip() and not line.startswith("#")}
-    assert {name(d) for d in deps} - listed == set()
+def test_the_locked_packages_are_the_ones_pyproject_asks_for():
+    """Production installs requirements.txt and nothing else. After changing pyproject.toml, run `make lock`."""
+    project = tomllib.loads((BACKEND / "pyproject.toml").read_text())["project"]
+    runs, develops = project["dependencies"], project["optional-dependencies"]["dev"]
+    shipped, tested = _locked("requirements.txt"), _locked("requirements-dev.txt")
+    for locked, specs in ((shipped, runs), (tested, [*runs, *develops])):
+        for spec in map(Requirement, specs):
+            assert spec.specifier.contains(locked.get(canonicalize_name(spec.name), "0")), spec
+    assert shipped.items() <= tested.items(), "the tests run with other versions than production"

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+import { memberReads } from "./lib/site-reads";
 import { wwwRedirects } from "./lib/www-redirect";
 
 const configuredMapTileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
@@ -65,8 +66,7 @@ const nextConfig: NextConfig = {
       // Android app links file for the Play Store build, generated from env
       // (see lib/android/asset-links.ts).
       { source: "/.well-known/assetlinks.json", destination: "/android-assetlinks" },
-      // Members' reads, passed on to the API (see baseFor in lib/api/client.ts).
-      { source: "/api/v1/:path*", destination: `${API_BASE_URL}/v1/:path*` },
+      memberReads(API_BASE_URL),
     ];
   },
 
@@ -111,6 +111,8 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // The map asks for the location. Nothing here uses the others, so a script that gets in can't either.
+          { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()" },
           {
             key: "Content-Security-Policy",
             value: [
@@ -140,7 +142,7 @@ const nextConfig: NextConfig = {
               // drive.google.com is required so the Community Guidelines PDF
               // iframe on the landing page can render the file/preview URL.
               // challenges.cloudflare.com runs the bot check on open sign-up.
-              // www.youtube-nocookie.com plays the home page film (film-player.tsx).
+              // www.youtube-nocookie.com plays HealAll's videos (video-row.tsx).
               `frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
               `connect-src 'self' ${apiOrigin} ${mediaOrigins.join(" ")} ${vercelLiveConnect.join(" ")};`,
             ].join(' '),

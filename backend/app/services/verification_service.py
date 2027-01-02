@@ -21,14 +21,18 @@ VERIFICATION_ALLOWED_FROM = {
 
 async def get_pending_posts(
     db: AsyncSession,
+    viewer: User,
     page: int = 1,
     per_page: int = 20,
 ) -> tuple[list[Post], int]:
-    """Return posts waiting for a verifier decision."""
+    """Return posts waiting for a decision that ``viewer`` may take."""
     query = select(Post).where(
         Post.status == PostStatus.SUBMITTED.value,
         Post.deleted_at.is_(None),
     )
+    # apply_verification_decision refuses them across a block, and lets admins through.
+    if not has_any_role(viewer, ADMIN_ROLES):
+        query = query.where(user_service.no_block_between(Post.author_id, viewer.id))
 
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar_one()

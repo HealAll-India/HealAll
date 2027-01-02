@@ -8,7 +8,7 @@
 #   * Docker with buildx running.
 #   * First run: cp infra/aws/api/.env.example infra/aws/api/.env.prod, fill it in,
 #     then ./infra/aws/api/put-secrets.sh. The function reads its secrets from
-#     Secrets Manager; this script only needs DATABASE_URL and the two app keys
+#     Parameter Store; this script only needs DATABASE_URL and the two app keys
 #     to run migrations.
 #
 # Usage:
@@ -42,6 +42,14 @@ done
 
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "==> AWS account ${ACCOUNT}, region ${REGION}, stack ${STACK_NAME}"
+
+# The function reads its secrets from this entry at start-up and has no other
+# copy, so stop before changing anything if it can't be read. This only asks for
+# the version number, which section 4 passes to the stack.
+PARAMETER="/healall-api-${ENVIRONMENT}/app"
+SECRETS_VERSION="$(aws ssm get-parameter --region "${REGION}" --name "${PARAMETER}" \
+  --with-decryption --query Parameter.Version --output text)" \
+  || { echo "Could not read ${PARAMETER} in Parameter Store. Fill it with put-secrets.sh first." >&2; exit 1; }
 
 # 1. Image -------------------------------------------------------------------
 REGISTRY="${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com"
@@ -94,10 +102,11 @@ fi
 # 4. Stack --------------------------------------------------------------------
 echo "==> Deploying ${STACK_NAME}"
 # `cloudformation deploy` keeps the stack's current value for any parameter
-# left out here, so log retention (7 days) and memory are always set, and the
-# optional settings are passed only when they have a value. An unset GitHub
-# secret then keeps what the stack already has (for example the Google
-# client id) instead of blanking it.
+# left out here, so log retention (7 days), memory and the request limit (50 a
+# second, 100 at once) are always set: a new default in the template alone would
+# never reach the live stack. The optional settings are passed only when they
+# have a value. An unset GitHub secret then keeps what the stack already has
+# (for example the Google client id) instead of blanking it.
 PARAMS=(
   "Environment=${ENVIRONMENT}"
   "ImageUri=${IMAGE}"
@@ -106,6 +115,9 @@ PARAMS=(
   "LogRetentionDays=${LOG_RETENTION_DAYS:-7}"
   "KeepAliveMinutes=5"
   "MemorySize=${MEMORY_SIZE:-1769}"
+  "ThrottleRate=${THROTTLE_RATE:-50}"
+  "ThrottleBurst=${THROTTLE_BURST:-100}"
+  "SecretsVersion=${SECRETS_VERSION}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
   "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
 )

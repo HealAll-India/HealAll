@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import UserRole
@@ -11,7 +11,7 @@ from app.models.comment import Comment
 from app.models.post import Post, PostStatus
 from app.models.privacy import UserBlock
 from app.models.user import User
-from app.services import signup_service, text_filter, user_service
+from app.services import case_service, signup_service, text_filter, user_service
 
 
 async def _get_visible_post(db: AsyncSession, post_id: UUID) -> Post:
@@ -31,13 +31,13 @@ async def _get_visible_post(db: AsyncSession, post_id: UUID) -> Post:
 
 
 async def _get_hidden_author_ids(db: AsyncSession, viewer_id: UUID) -> set[UUID]:
-    blocked_result = await db.execute(select(UserBlock.blocked_id).where(UserBlock.blocker_id == viewer_id))
-    blocked_ids = set(blocked_result.scalars().all())
-
-    blocked_by_result = await db.execute(select(UserBlock.blocker_id).where(UserBlock.blocked_id == viewer_id))
-    blocked_ids.update(blocked_by_result.scalars().all())
-
-    return blocked_ids
+    """Members the viewer blocked, and members who blocked them."""
+    rows = await db.execute(
+        select(UserBlock.blocker_id, UserBlock.blocked_id).where(
+            or_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == viewer_id)
+        )
+    )
+    return {blocked if blocker == viewer_id else blocker for blocker, blocked in rows.all()}
 
 
 async def create_comment(db: AsyncSession, post_id: UUID, current_user: User, body: str) -> Comment:
@@ -60,9 +60,16 @@ async def create_comment(db: AsyncSession, post_id: UUID, current_user: User, bo
 
 async def list_comments(db: AsyncSession, post_id: UUID, current_user: User) -> list[Comment]:
     """List comments while hiding blocked users from the viewer."""
-    await _get_visible_post(db, post_id)
+    post = await _get_visible_post(db, post_id)
 
     hidden_ids = await _get_hidden_author_ids(db, current_user.id)
+    # The same rule as for the post itself (GET /v1/posts/{id}).
+    if (
+        post.author_id in hidden_ids
+        and not case_service.has_any_role(current_user, case_service.MODERATION_ROLES)
+        and not await case_service.can_see_exact_location(db, post, current_user)
+    ):
+        raise NotFoundException("Post not found")
 
     query = select(Comment).where(
         Comment.post_id == post_id,

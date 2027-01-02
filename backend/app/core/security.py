@@ -1,40 +1,36 @@
 """Security utilities for authentication and authorization."""
 
 import hashlib
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from passlib.context import CryptContext
 
 from app.core.config import get_settings
 from app.core.constants import UserRole
 
 settings = get_settings()
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+def keyed_hash(purpose: str, value: str) -> str:
+    """HMAC-SHA256 with the app's key. Without the key, which isn't in the database, it says nothing."""
+    return hmac.new(settings.APP_SECRET_KEY.encode(), f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
 
 
-def hash_password(password: str) -> str:
-    """Hash a password using bcrypt."""
-    return pwd_context.hash(password)
+def hash_otp(address: str, otp: str) -> str:
+    """Hash a sign-in code for one address.
+
+    Keyed, not slow: six digits are only a million tries, so bcrypt would hold
+    a thief of the database up for minutes, and every sign-in for 0.3 s.
+    """
+    return keyed_hash("sign-in-code", f"{address}:{otp}")
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against its hash."""
-    return pwd_context.verify(plain_password, hashed_password)
-
-
-def hash_otp(otp: str) -> str:
-    """Hash an OTP code."""
-    return pwd_context.hash(otp)
-
-
-def verify_otp(plain_otp: str, hashed_otp: str) -> bool:
-    """Verify an OTP code against its hash."""
-    return pwd_context.verify(plain_otp, hashed_otp)
+def verify_otp(address: str, plain_otp: str, hashed_otp: str) -> bool:
+    """Verify a sign-in code against its hash."""
+    return hmac.compare_digest(hash_otp(address, plain_otp), hashed_otp)
 
 
 # JWT tokens
@@ -74,8 +70,8 @@ def create_access_token(
 def hash_token(token: str) -> str:
     """SHA-256 lookup hash for a high-entropy random token (refresh tokens).
 
-    bcrypt's random salt gives a different hash every time, so a bcrypt-hashed
-    token can never be found again; a 256-bit random value needs no slow hash.
+    The same token always gives the same hash, so it can be looked up, and a
+    256-bit random value can't be guessed from it.
     """
     return hashlib.sha256(token.encode()).hexdigest()
 

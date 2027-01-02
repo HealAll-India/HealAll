@@ -125,7 +125,7 @@ class AddCaseNoteRequest(BaseModel):
 
     body: str = Field(..., min_length=2, max_length=4000)
     support_type: str | None = Field(None, max_length=50)
-    hours_contributed: float | None = Field(None, ge=0)
+    hours_contributed: float | None = Field(None, ge=0, le=1000)
     attachment_s3_key: str | None = Field(None, max_length=500)
 
 

@@ -12,7 +12,7 @@ Deep-dive docs (read on demand): `docs/ROADMAP.md`, `docs/CODE_REVIEW.md`, `docs
 
 **Service-layer contract.** Services call `db.add()` / `db.flush()` / `db.refresh()` — never `db.commit()`. Routes commit. Services raise from `app.core.exceptions`, never `HTTPException`. The global handler in `main.py` maps to HTTP codes.
 
-**RBAC is defence-in-depth.** Checks live at both route and service layer. Keep both. Moderators cannot act on `MODERATOR` / `ADMIN` / `HEAD_ADMIN` roles. Self-acts (self-report, self-vote, comment-on-own-soft-deleted-post) are blocked at the service layer.
+**RBAC is defence-in-depth.** Checks live at both route and service layer. Keep both. Moderators cannot act on `MODERATOR` / `ADMIN` / `HEAD_ADMIN` roles. Only a head admin can restrict, suspend or ban a head admin. Self-acts (self-report, self-vote, comment-on-own-soft-deleted-post) are blocked at the service layer.
 
 **Migrations are immutable.** Never edit `alembic/versions/`. Add a new migration for any schema change.
 
@@ -21,7 +21,7 @@ Deep-dive docs (read on demand): `docs/ROADMAP.md`, `docs/CODE_REVIEW.md`, `docs
 **Test auth pattern** — don't drive the signup API. Instead:
 ```python
 invite = InviteCode(code="TEST-XXXX", ...); db.add(invite); await db.commit()
-otp_plain = await auth_service.create_otp(db, user, "phone")
+otp_plain, _ = await auth_service.create_otp(db, user.email, "login")
 # Admin role: set User.roles directly in DB
 # Feed tests: seed Post with status=PostStatus.ACTIVE.value via ORM
 # Cases: no POST /v1/cases endpoint — seed Case + Post via ORM
@@ -125,6 +125,7 @@ make dev                  # API on :8000
 make test / make test-cov
 make lint / make format
 make seed
+make lock                 # after changing pyproject.toml; make upgrade = newest versions it allows
 
 # from /frontend
 npm run dev               # :3000
@@ -176,11 +177,11 @@ Outstanding setup tasks (run by user, not CI): see `HANDOFF.md` in repo root (gi
 ## Infrastructure Quirks
 
 - **API runs on AWS Lambda** (`infra/aws/api/README.md`): scales to zero, so expect a cold start of a few seconds after quiet spells. Lambda freezes the process once a response is returned: work meant for after the response (OTP/welcome emails) goes through `app.core.after_response`, never `background_tasks.add_task` directly. `FinishFirstMiddleware` holds each response until the database session has ended. Migrations run in `deploy.sh`, not at start-up.
+- **Backend packages are locked.** `requirements.txt` (production) and `requirements-dev.txt` (CI, local) hold exact versions with hashes, written by `make lock` from the ranges in `pyproject.toml`. Never edit them by hand, and commit them with the change to `pyproject.toml`.
 - **Email goes through Resend** (HTTPS to api.resend.com:443), not SMTP.
-- **bcrypt pinned `<4.1`** — passlib 1.7.4 incompatible with bcrypt ≥4.1 (`__about__` attribute removed). `pyproject.toml`: `bcrypt>=4.0.1,<4.1`.
 - **Next.js 16 removed `next lint`.** Use `eslint .` with `eslint.config.mjs`.
 - **Celery worker not deployed** — code ready in `worker/celery_app.py`; nothing runs it in production.
-- **AWS CFN stack** lives in `infra/aws/cloudformation/healall-media.yml`. `.github/workflows/aws-infra.yml` redeploys it on every push to `main` touching that path. Concurrency-gated so parallel runs queue.
+- **AWS CFN stack** lives in `infra/aws/cloudformation/healall-media.yml`. `.github/workflows/aws-infra.yml` redeploys it when that file changes on `main`, but only once the repo variable `AWS_DEPLOY_ROLE_ARN` is set. Until then its run fails and says so: apply the change with `deploy.sh`. Concurrency-gated so parallel runs queue.
 
 ---
 

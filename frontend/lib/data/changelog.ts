@@ -23,12 +23,23 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "v0.22.0",
-    date: "2027-01-01",
+    date: "2027-01-02",
     title: "HealAll is open to everyone",
     items: [
       { tag: "feature", text: "Anyone in India who is 18 or over can join without an invite code. Look around, and ask for help with one request at a time." },
       { tag: "feature", text: "You need an invite code only to comment, chat with members and help others. Add one on your profile any time." },
       { tag: "feature", text: "The Terms, privacy policy and community guidelines say so, and the guidelines are now 18 and over for everyone." }
+    ]
+  },
+  {
+    version: "v0.21.10",
+    date: "2027-01-01",
+    title: "Blocks, photos and sign-in, tidied up",
+    items: [
+      { tag: "fix", text: "After a block, neither of you can open the other's requests or their comments, not even with a direct link." },
+      { tag: "fix", text: "Capital letters in your email address no longer matter when you sign in." },
+      { tag: "fix", text: "When you change or remove your profile photo, the old one is taken down." },
+      { tag: "fix", text: "Report issue now tells you when a report couldn't be sent, and reminds you to leave out names and phone numbers." }
     ]
   },
   {

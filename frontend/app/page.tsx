@@ -3,13 +3,14 @@ import { AuthRedirect } from "@/components/auth/auth-redirect";
 import { HomeCommunity } from "@/components/community/home-community";
 import { ReportIssueFab } from "@/components/feedback/report-issue-fab";
 import { HomeAbout } from "@/components/landing/home-about";
-import { HomeFilm } from "@/components/landing/home-film";
 import { HomeGetApp } from "@/components/landing/home-get-app";
 import { LiveStats } from "@/components/landing/live-stats";
 import { LiveFeedHeadCount, LiveImpactStrip } from "@/components/landing/live-impact-strip";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SocialLinks } from "@/components/social/social-links";
+import { HomeVideos } from "@/components/videos/home-videos";
 import { INSTAGRAM_URL } from "@/lib/data/social";
+import { YOUTUBE_URL } from "@/lib/data/videos";
 import { publicPage } from "@/lib/seo";
 
 const SITE_URL = "https://healallindia.com";
@@ -33,7 +34,8 @@ const LANDING_JSON_LD = [
     "areaServed": { "@type": "Country", "name": "India" },
     "sameAs": [
       "https://github.com/HealAll-India/HealAll",
-      INSTAGRAM_URL
+      INSTAGRAM_URL,
+      YOUTUBE_URL
     ]
   },
   {
@@ -159,7 +161,7 @@ export default function HomePage() {
       </section>
 
       <HomeAbout />
-      <HomeFilm />
+      <HomeVideos />
       <HomeCommunity />
       <HomeGetApp />
 

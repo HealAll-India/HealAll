@@ -5,6 +5,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1 import auth
 from app.models.user import User
 from app.services import notification_service as notify
 from tests.integration.test_address_access import _user
@@ -35,6 +36,7 @@ def resend(monkeypatch: pytest.MonkeyPatch) -> dict:
     provider = notify.ResendProvider()
     monkeypatch.setattr(notify, "_provider", provider)
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "api")
+    monkeypatch.setattr(auth, "CODE_ANSWER_SECONDS", 0)
     real = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(**kw) if "transport" in kw else Client(**kw))
     return state

@@ -29,9 +29,9 @@ record at the `DnsTarget` it prints, with SSL/TLS on Full or Full (strict).
 
 ## Secrets and AWS access
 
-The function's secrets are one JSON secret in Secrets Manager,
-`healall-api-prod/app`, which the app reads once per cold start
-(`APP_SECRETS_ARN`). They are not stack parameters or Lambda environment
+The function's secrets are one JSON object in an encrypted Parameter Store
+entry, `/healall-api-prod/app`, which the app reads once per cold start
+(`APP_SECRETS_PARAMETER`). They are not stack parameters or Lambda environment
 variables, so anyone who can only view the function cannot read them. S3
 access comes from the function's role (policy `healall-api-prod-runtime` in
 the bootstrap stack), so there is no long-lived S3 key. Once this is live,
@@ -58,8 +58,34 @@ From then on the API answers 403 to requests without the header.
 At HealAll's traffic this is close to free: Lambda's always-free monthly
 allowance (1M requests, 400,000 GB-seconds) covers it, API Gateway HTTP APIs
 cost about $1 per million requests, and ECR keeps the last 5 images (a few
-cents). Switching off the default URL and the header check are free. The secret costs $0.40 a month plus $0.05 per 10,000 reads, one
-read per cold start. There is no hourly charge.
+cents). Switching off the default URL, the header check and the Parameter
+Store entry are free. There is no hourly charge.
+
+Keep the 5 images. `deploy.sh` pushes the new image before it migrates, so
+with a smaller number a few failed deploys in a row would delete the image the
+live function runs on.
+
+### Moving the secrets from Secrets Manager
+
+The old secret `healall-api-prod/app` costs $0.40 a month. With an admin login:
+
+1. Run `bootstrap.sh` again **from this change's branch**, not from `main`: it
+   lets the function and the deploy read the new entry. From `main` it changes
+   nothing and still says "Done".
+2. In the AWS console, create the Parameter Store entry `/healall-api-prod/app`
+   (tier Standard, type SecureString, the default key) with the old secret's
+   current JSON as its value. Or fill `.env.prod` and run `put-secrets.sh`.
+   Do this right before step 3: a secret changed in the old place after the
+   copy, such as a new database password, would be lost.
+3. Merge and let `api-deploy` run. It stops before touching the function if it
+   can't read the new entry. Then check `/health` and sign in once with an
+   emailed code.
+4. From then on, change secrets only in the new entry, and re-run `api-deploy`
+   so running instances pick them up.
+5. Once the API is healthy on it for a few days, remove the old secret.
+
+To go back before step 5, first copy the new entry's current JSON into the old
+secret, then revert the change. After step 5, fix it forward instead.
 
 ## Things that differ from a long-running server
 
@@ -70,8 +96,15 @@ read per cold start. There is no hourly charge.
   sends them before responding when it runs on Lambda.
 - **Migrations run in `deploy.sh`,** not at start-up, so cold starts don't race
   each other on the schema.
-- **Rate limits are per instance.** slowapi keeps counts in memory, and Lambda
-  may run a few instances and recycle them, so limits are looser than on one
-  server. Pointing slowapi at Redis would make them shared.
+- **Rate limits are shared.** slowapi keeps its counts in Redis, so they hold
+  however many instances Lambda runs. While Redis is down, each instance counts
+  on its own.
+- **Requests at once.** Two limits apply, and the lower one decides. API
+  Gateway takes 50 requests a second and 100 in the same instant
+  (`THROTTLE_RATE` and `THROTTLE_BURST` in `deploy.sh`) and answers 429 past
+  that. Lambda runs one copy per request in progress, up to the account's
+  "Concurrent executions" quota (10 until AWS raises it), and past that API
+  Gateway answers with a server error. So 50 in one second needs a higher quota
+  too.
 - **Limits.** API Gateway times out at 30 s and accepts 10 MB request bodies.
   Media uploads go straight to S3 with presigned URLs, so neither matters.

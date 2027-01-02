@@ -14,6 +14,7 @@ Guards:
 - Post must be in SUBMITTED status.
 - Requests for a child, and from members without an invite code, go to staff
   verifiers only.
+- Nobody sees or votes on a request across a block, whoever blocked whom.
 - Post row is SELECT ... FOR UPDATE locked before threshold transition to
   avoid two concurrent APPROVE votes both performing the side effects.
 """
@@ -36,7 +37,7 @@ from app.core.exceptions import (
 from app.models.case import Case, CaseStatus
 from app.models.post import OnBehalfOf, Post, PostStatus, PostVerificationVote, VoteDecision
 from app.models.user import User
-from app.services import signup_service
+from app.services import signup_service, user_service
 
 PENDING_STATUS = PostStatus.SUBMITTED.value
 
@@ -55,7 +56,7 @@ async def list_pending_for_user(
     per_page: int = 20,
 ) -> tuple[list[Post], int]:
     """Posts the user can still vote on: SUBMITTED, not authored by them,
-    not already voted on, and not for the team alone to check."""
+    not already voted on, not for the team alone to check, and not across a block."""
     voted_subq = select(PostVerificationVote.post_id).where(PostVerificationVote.voter_id == voter_id).subquery()
 
     base = (
@@ -68,6 +69,7 @@ async def list_pending_for_user(
             Post.author_id != voter_id,
             Post.on_behalf_of.is_distinct_from(OnBehalfOf.CHILD.value),
             Post.id.notin_(select(voted_subq.c.post_id)),
+            user_service.no_block_between(Post.author_id, voter_id),
         )
         .order_by(Post.updated_at.asc())
     )
@@ -150,6 +152,9 @@ async def cast_vote(
 
     if await db.scalar(select(User.joined_without_invite).where(User.id == post.author_id)):
         raise ForbiddenException("The HealAll team checks this request")
+
+    if await user_service.is_user_blocked(db, post.author_id, voter.id):
+        raise ForbiddenException("You can't vote on this member's request")
 
     if post.status != PENDING_STATUS:
         raise InvalidStateException(f"Post is not pending community verification (status={post.status})")
