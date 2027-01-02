@@ -85,9 +85,7 @@ The old secret `healall-api-prod/app` costs $0.40 a month. With an admin login:
 5. Once the API is healthy on it for a few days, remove the old secret.
 
 To go back before step 5, first copy the new entry's current JSON into the old
-secret, then revert the change. After step 5, fix it forward instead. A revert
-leaves the request limit at 10 a second, because the stack keeps its last
-value: raise `ThrottleRate` in the CloudFormation console if you need more.
+secret, then revert the change. After step 5, fix it forward instead.
 
 ## Things that differ from a long-running server
 
@@ -101,5 +99,12 @@ value: raise `ThrottleRate` in the CloudFormation console if you need more.
 - **Rate limits are shared.** slowapi keeps its counts in Redis, so they hold
   however many instances Lambda runs. While Redis is down, each instance counts
   on its own.
+- **Requests at once.** Two limits apply, and the lower one decides. API
+  Gateway takes 50 requests a second and 100 in the same instant
+  (`THROTTLE_RATE` and `THROTTLE_BURST` in `deploy.sh`) and answers 429 past
+  that. Lambda runs one copy per request in progress, up to the account's
+  "Concurrent executions" quota (10 until AWS raises it), and past that API
+  Gateway answers with a server error. So 50 in one second needs a higher quota
+  too.
 - **Limits.** API Gateway times out at 30 s and accepts 10 MB request bodies.
   Media uploads go straight to S3 with presigned URLs, so neither matters.
