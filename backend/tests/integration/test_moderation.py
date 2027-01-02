@@ -495,3 +495,76 @@ async def test_a_report_about_something_gone_can_still_be_closed(
         headers=_auth_headers(moderator),
     )
     assert response.status_code == 201, response.text
+
+
+# ---------------------------------------------------------------------------
+# Head admins
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "action", [ModerationActionType.RESTRICT, ModerationActionType.SUSPEND, ModerationActionType.BAN]
+)
+@pytest.mark.parametrize("through", ["their name", "a report", "a report, naming someone else"])
+async def test_an_admin_cant_lock_out_a_head_admin(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    regular_user: User,
+    admin_user: User,
+    target_user: User,
+    action: ModerationActionType,
+    through: str,
+):
+    head = await _member(db_session, 1, UserRole.HEAD_ADMIN)
+    report = await _report_about(db_session, ReportTargetType.USER, head, regular_user)
+    body = {"action": action.value, "reason": "Taking over."}
+    if through != "a report":
+        body["target_user_id"] = str(target_user.id if "someone else" in through else head.id)
+    if through != "their name":
+        body["report_id"] = str(report.id)
+
+    response = await client.post("/v1/moderation/actions", json=body, headers=_auth_headers(admin_user))
+
+    assert response.status_code == 403, response.text
+    await db_session.refresh(head)
+    await db_session.refresh(report)
+    assert head.is_active and head.suspended_until is None
+    assert report.status == ReportStatus.PENDING.value
+
+
+@pytest.mark.parametrize("action", [ModerationActionType.WARN, ModerationActionType.DISMISS])
+async def test_an_admin_can_still_close_a_report_about_a_head_admin(
+    client: AsyncClient, db_session: AsyncSession, regular_user: User, admin_user: User, action: ModerationActionType
+):
+    """With one head admin, nobody else could, and the report would wait forever."""
+    head = await _member(db_session, 1, UserRole.HEAD_ADMIN)
+    report = await _report_about(db_session, ReportTargetType.USER, head, regular_user)
+
+    response = await client.post(
+        "/v1/moderation/actions",
+        json={"report_id": str(report.id), "action": action.value, "reason": "Looked into it."},
+        headers=_auth_headers(admin_user),
+    )
+
+    assert response.status_code == 201, response.text
+    await db_session.refresh(report)
+    assert report.status != ReportStatus.PENDING.value
+
+
+@pytest.mark.parametrize("member_role", [UserRole.HEAD_ADMIN, UserRole.ADMIN, UserRole.MODERATOR])
+async def test_a_head_admin_can_ban_anyone_else_on_the_team(
+    client: AsyncClient, db_session: AsyncSession, member_role: UserRole
+):
+    head = await _member(db_session, 1, UserRole.HEAD_ADMIN)
+    member = await _member(db_session, 2, member_role)
+    await db_session.commit()
+
+    response = await client.post(
+        "/v1/moderation/actions",
+        json={"target_user_id": str(member.id), "action": ModerationActionType.BAN.value, "reason": "Left the team."},
+        headers=_auth_headers(head),
+    )
+
+    assert response.status_code == 201, response.text
+    await db_session.refresh(member)
+    assert member.is_active is False
