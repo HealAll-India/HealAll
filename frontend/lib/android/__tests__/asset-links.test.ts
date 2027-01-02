@@ -32,13 +32,12 @@ describe("buildAssetLinks", () => {
 });
 
 describe("allFingerprints", () => {
-  it("lists the published test build even with no env value", () => {
-    expect(allFingerprints(undefined)).toEqual([...TEST_BUILD_FINGERPRINTS]);
-    expect(TEST_BUILD_FINGERPRINTS.every((f) => parseFingerprints(f).length === 1)).toBe(true);
+  it("lists no test build for the Play launch", () => {
+    expect(TEST_BUILD_FINGERPRINTS).toEqual([]);
+    expect(allFingerprints(undefined)).toEqual([]);
   });
 
-  it("puts env fingerprints first and never repeats one", () => {
-    const test = TEST_BUILD_FINGERPRINTS[0];
-    expect(allFingerprints(`${A}, ${test}`)).toEqual([A, test]);
+  it("keeps the env fingerprints in order and never repeats one", () => {
+    expect(allFingerprints(`${A}, ${B}, ${A.toLowerCase()}`)).toEqual([A, B.toUpperCase()]);
   });
 });
