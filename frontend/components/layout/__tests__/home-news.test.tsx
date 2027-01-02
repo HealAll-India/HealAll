@@ -13,6 +13,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("next/image", () => ({ default: () => null }));
+// Signed-in reads wait a few milliseconds to go out together. The last test could
+// end first, and the read then failed without a page, and the whole run with it.
+vi.mock("@/lib/api/bundle", () => ({ bundledRead: (target: string) => fetch(target) }));
 
 import { AppShell } from "../app-shell";
 
@@ -63,5 +66,6 @@ it("leaves it out of other pages' HTML, where a member may be reading", async ()
 it("takes it away from a member who has seen it", async () => {
   useAuthStore.getState().setSession("t", { id: "me", name: "Asha Rao", roles: ["helper"], verification_level: 1 } as UserInfo);
   await open((url) => (url.includes("latest-announcement") ? NEWS : { unread: 0 }));
+  expect(fetch).toHaveBeenCalledWith("/v1/announcements/unread");
   expect(notice()).toBeNull();
 });
