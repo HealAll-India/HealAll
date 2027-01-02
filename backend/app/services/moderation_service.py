@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import UserRole
 from app.core.exceptions import ForbiddenException, InvalidStateException, NotFoundException
 from app.models.comment import Comment
 from app.models.message import Message
@@ -55,12 +56,19 @@ async def _resolve_target_user_from_report(db: AsyncSession, report: Report) -> 
     raise InvalidStateException("Unsupported report target type")
 
 
-def _ensure_may_act_on(actor: User, member: User) -> None:
-    """Nobody acts on themselves, and only admins act on the team."""
+# These take something away from the member. A warning or closing a report doesn't.
+_PENALTIES = {ModerationActionType.RESTRICT, ModerationActionType.SUSPEND, ModerationActionType.BAN}
+
+
+def _ensure_may_act_on(actor: User, member: User, action: ModerationActionType) -> None:
+    """Nobody acts on themselves, only admins act on the team, and only a head admin locks out a head admin."""
     if actor.id == member.id:
         raise ForbiddenException("Moderator cannot act on themselves")
     if has_any_role(member, MODERATION_ROLES) and not has_any_role(actor, ADMIN_ROLES):
         raise ForbiddenException("Insufficient privileges to act on this user")
+    head_admin = {UserRole.HEAD_ADMIN.value}
+    if action in _PENALTIES and has_any_role(member, head_admin) and not has_any_role(actor, head_admin):
+        raise ForbiddenException("Only a head admin can restrict, suspend or ban a head admin")
 
 
 async def _reported_member(db: AsyncSession, report: Report) -> User | None:
@@ -93,13 +101,13 @@ async def apply_moderation_action(
             target_user_id = await _resolve_target_user_from_report(db, report)
         elif reported := await _reported_member(db, report):
             # Naming someone else still closes the report, so who it is about counts as well.
-            _ensure_may_act_on(actor, reported)
+            _ensure_may_act_on(actor, reported, action)
 
     if target_user_id is None:
         raise InvalidStateException("Target user could not be resolved")
 
     target_user = await _get_user_or_404(db, target_user_id)
-    _ensure_may_act_on(actor, target_user)
+    _ensure_may_act_on(actor, target_user, action)
 
     expires_at = None
 

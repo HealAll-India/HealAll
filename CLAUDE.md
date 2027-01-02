@@ -12,7 +12,7 @@ Deep-dive docs (read on demand): `docs/ROADMAP.md`, `docs/CODE_REVIEW.md`, `docs
 
 **Service-layer contract.** Services call `db.add()` / `db.flush()` / `db.refresh()` — never `db.commit()`. Routes commit. Services raise from `app.core.exceptions`, never `HTTPException`. The global handler in `main.py` maps to HTTP codes.
 
-**RBAC is defence-in-depth.** Checks live at both route and service layer. Keep both. Moderators cannot act on `MODERATOR` / `ADMIN` / `HEAD_ADMIN` roles. Self-acts (self-report, self-vote, comment-on-own-soft-deleted-post) are blocked at the service layer.
+**RBAC is defence-in-depth.** Checks live at both route and service layer. Keep both. Moderators cannot act on `MODERATOR` / `ADMIN` / `HEAD_ADMIN` roles. Only a head admin can restrict, suspend or ban a head admin. Self-acts (self-report, self-vote, comment-on-own-soft-deleted-post) are blocked at the service layer.
 
 **Migrations are immutable.** Never edit `alembic/versions/`. Add a new migration for any schema change.
 
