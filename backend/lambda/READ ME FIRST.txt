@@ -1,0 +1,11 @@
+This is HealAll's server code, here to read.
+
+Changes made in this editor do not reach healallindia.com. Visitors get a
+locked copy (the alias "live"), and the next update from GitHub replaces
+whatever is changed here.
+
+To change HealAll, open a pull request:
+https://github.com/HealAll-India/HealAll (folder backend/app)
+
+Start with app/main.py. The web addresses are in app/api/v1, the rules behind
+them in app/services.

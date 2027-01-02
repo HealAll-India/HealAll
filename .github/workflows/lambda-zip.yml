@@ -1,0 +1,39 @@
+name: lambda-zip
+
+# Builds the API's zip package and runs it in AWS's Lambda emulator. Nothing
+# here touches AWS; api-deploy.yml ships it.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "infra/aws/api/**"
+      - ".github/workflows/lambda-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lambda-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: Build the two zips and check them against Lambda's limits
+        run: ./infra/aws/api/zip-package.sh "${RUNNER_TEMP}/zip"
+      - name: Run the package in the Lambda emulator
+        run: python3 infra/aws/api/test_lambda_zip.py
+      - name: TEMPORARY compare start-up with the container image
+        run: |
+          docker buildx build --load --platform linux/amd64 -q -f backend/Dockerfile.lambda -t healall-image backend
+          id=$(docker create healall-zip-emulator); docker cp "$id:/usr/local/bin/aws-lambda-rie" /tmp/rie; docker rm "$id"
+          docker image ls | grep healall
+          echo "container compressed: $(docker save healall-image | gzip -1 | wc -c)"
+          docker run --rm --entrypoint sh healall-zip-emulator -c 'find /var/lang/lib/python3.12 -name "*.pyc" | wc -l; cat /var/runtime/bootstrap; ls -la /var/task /opt /opt/*; python -V; ldd --version | head -1'
+          python3 infra/aws/api/bench_tmp.py

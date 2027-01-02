@@ -48,6 +48,8 @@ jobs:
       VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
       APP_ALLOWED_ORIGIN_REGEX: ${{ vars.APP_ALLOWED_ORIGIN_REGEX }}
       AI_TRIAGE_ENABLED: ${{ vars.AI_TRIAGE_ENABLED || 'false' }}
+      # none, standby or live: infra/aws/api/README.md, "Reading the code in the Lambda console".
+      API_ZIP: ${{ vars.API_ZIP || 'none' }}
       ID_VERIFICATION_ENABLED: ${{ vars.ID_VERIFICATION_ENABLED || 'false' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4

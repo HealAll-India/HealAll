@@ -15,6 +15,7 @@ Description: >
       live in Parameter Store at /healall-api-prod/app (set by put-secrets.sh;
       CI only reads it)
     * Policy healall-api-prod-runtime: what the function may do
+    * A private bucket for the API's zip package
 
   Free except ECR storage (about $0.10 per GB-month) and the secret
   ($0.40 a month plus $0.05 per 10,000 reads).
@@ -122,6 +123,19 @@ Resources:
             Condition:
               StringLike:
                 "aws:sourceArn": !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:healall-api-*"
+
+  # The API's zip package (infra/aws/api/zip-package.sh), for Lambda to fetch:
+  # about 0.3 MB a deploy, and 70 MB when a Python package changes. Nothing
+  # secret is in it. Lambda keeps its own copy of what it runs.
+  PackagesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub healall-api-${Environment}-packages-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
 
   # Where the API's secrets used to live. Unused once the API reads
   # /healall-api-<env>/app from Parameter Store, which is free; remove it, and
@@ -254,6 +268,41 @@ Resources:
                   - lambda:GetFunctionRecursionConfig
                   - lambda:GetRuntimeManagementConfig
                 Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:healall-api-*"
+              # The zip copy of the API: its locked versions, the alias that
+              # visitors get, and one call to /health after each deploy.
+              - Sid: LambdaZipCopy
+                Effect: Allow
+                Action:
+                  - lambda:PublishVersion
+                  - lambda:GetAlias
+                  - lambda:CreateAlias
+                  - lambda:UpdateAlias
+                  - lambda:DeleteAlias
+                  - lambda:GetFunctionScalingConfig
+                  - lambda:GetProvisionedConcurrencyConfig
+                  - lambda:InvokeFunction
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:healall-api-${Environment}-zip"
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:healall-api-${Environment}-zip:*"
+              - Sid: LambdaZipLayer
+                Effect: Allow
+                Action:
+                  - lambda:PublishLayerVersion
+                  - lambda:GetLayerVersion
+                  - lambda:DeleteLayerVersion
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:layer:healall-api-${Environment}-packages"
+                  - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:layer:healall-api-${Environment}-packages:*"
+              - Sid: LambdaZipFiles
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                Resource: !Sub "${PackagesBucket.Arn}/*"
+              - Sid: LambdaZipFilesList
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt PackagesBucket.Arn
 
               # The function's own execution role. It may only ever carry the
               # basic logging policy and the runtime policy above, both owned

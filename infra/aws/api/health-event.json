@@ -1,0 +1,20 @@
+{
+  "version": "2.0",
+  "routeKey": "$default",
+  "rawPath": "/health",
+  "rawQueryString": "",
+  "headers": {"host": "api.healallindia.com", "user-agent": "deploy-check"},
+  "requestContext": {
+    "accountId": "000000000000",
+    "apiId": "deploy-check",
+    "domainName": "api.healallindia.com",
+    "domainPrefix": "api",
+    "http": {"method": "GET", "path": "/health", "protocol": "HTTP/1.1", "sourceIp": "127.0.0.1", "userAgent": "deploy-check"},
+    "requestId": "deploy-check",
+    "routeKey": "$default",
+    "stage": "$default",
+    "time": "01/Jan/2027:00:00:00 +0000",
+    "timeEpoch": 1798761600000
+  },
+  "isBase64Encoded": false
+}

@@ -14,6 +14,8 @@
 # Usage:
 #   ./infra/aws/api/deploy.sh                     # build, push, migrate, deploy
 #   SKIP_MIGRATIONS=1 ./infra/aws/api/deploy.sh   # schema unchanged
+#   API_ZIP=standby ./infra/aws/api/deploy.sh     # also keep the zip copy, whose code the Lambda console shows
+#   API_ZIP=live ./infra/aws/api/deploy.sh        # and send visitors to it (README.md)
 set -euo pipefail
 
 ENVIRONMENT="${ENVIRONMENT:-prod}"
@@ -39,6 +41,12 @@ fi
 for name in APP_SECRET_KEY JWT_SECRET_KEY DATABASE_URL; do
   [ -n "${!name:-}" ] || { echo "${name} is empty in ${ENV_FILE}" >&2; exit 1; }
 done
+
+ZIP_MODE="${API_ZIP:-none}"
+case "${ZIP_MODE}" in
+  none|standby|live) ;;
+  *) echo "API_ZIP must be none, standby or live, not '${ZIP_MODE}'." >&2; exit 1 ;;
+esac
 
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "==> AWS account ${ACCOUNT}, region ${REGION}, stack ${STACK_NAME}"
@@ -69,11 +77,36 @@ aws ecr get-login-password --region "${REGION}" | docker login --username AWS --
 docker buildx build --platform linux/amd64 --provenance=false \
   -f "${ROOT}/backend/Dockerfile.lambda" -t "${IMAGE}" --push "${ROOT}/backend"
 
+# The zip copy: its two files go to the bucket from the bootstrap stack. The
+# layer's name comes from what goes into it, so it is uploaded, and replaced in
+# Lambda, only when that changes.
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK:?}"' EXIT
+if [ "${ZIP_MODE}" != "none" ]; then
+  BUCKET="healall-api-${ENVIRONMENT}-packages-${ACCOUNT}"
+  DEPLOY_ID="$(date -u +%Y%m%dT%H%M%S)x${TAG//[^A-Za-z0-9]/}"
+  CODE_KEY="code/${DEPLOY_ID}.zip"
+  LAYER_KEY="layer/$(cd "${ROOT}/backend" && cat requirements.txt Dockerfile.lambda-zip lambda/start.sh \
+    | git hash-object --stdin).zip"
+  echo "==> Building the zip copy ${DEPLOY_ID}"
+  "${HERE}/zip-package.sh" "${WORK}"
+  aws s3 cp --region "${REGION}" --only-show-errors "${WORK}/code.zip" "s3://${BUCKET}/${CODE_KEY}"
+  aws s3api head-object --region "${REGION}" --bucket "${BUCKET}" --key "${LAYER_KEY}" >/dev/null 2>&1 \
+    || aws s3 cp --region "${REGION}" --only-show-errors "${WORK}/layer.zip" "s3://${BUCKET}/${LAYER_KEY}"
+fi
+
 # 2. Migrations: once per deploy, never on a Lambda cold start ----------------
 if [ "${SKIP_MIGRATIONS:-0}" != "1" ]; then
   echo "==> Running migrations"
-  docker run --rm --platform linux/amd64 -e DATABASE_URL -e APP_SECRET_KEY -e JWT_SECRET_KEY \
-    "${IMAGE}" alembic upgrade head
+  if [ "${ZIP_MODE}" = "none" ]; then
+    docker run --rm --platform linux/amd64 -e DATABASE_URL -e APP_SECRET_KEY -e JWT_SECRET_KEY \
+      "${IMAGE}" alembic upgrade head
+  else
+    # From the zip's own packages, so this keeps working once the image is gone.
+    docker buildx build --platform linux/amd64 --target migrate --load -t healall-api-migrate \
+      -f "${ROOT}/backend/Dockerfile.lambda-zip" "${ROOT}/backend"
+    docker run --rm --platform linux/amd64 -e DATABASE_URL -e APP_SECRET_KEY -e JWT_SECRET_KEY healall-api-migrate
+  fi
 fi
 
 # 3. TLS certificate for the custom domain ------------------------------------
@@ -120,7 +153,15 @@ PARAMS=(
   "SecretsVersion=${SECRETS_VERSION}"
   "AiTriageEnabled=${AI_TRIAGE_ENABLED:-false}"
   "IdVerificationEnabled=${ID_VERIFICATION_ENABLED:-false}"
+  "ZipMode=${ZIP_MODE}"
 )
+TEMPLATE="${HERE}/healall-api.yml"
+if [ "${ZIP_MODE}" != "none" ]; then
+  PARAMS+=("PackagesBucket=${BUCKET}" "CodeKey=${CODE_KEY}" "LayerKey=${LAYER_KEY}" "DeployId=${DEPLOY_ID}")
+  # A new name makes CloudFormation publish a new locked version of the code.
+  sed "s/ZipVersionPlaceholder/ZipVersion${DEPLOY_ID}/g" "${TEMPLATE}" > "${WORK}/healall-api.yml"
+  TEMPLATE="${WORK}/healall-api.yml"
+fi
 add_param() {  # add_param <ParameterKey> <value>
   if [ -n "$2" ]; then PARAMS+=("$1=$2"); fi
 }
@@ -129,7 +170,7 @@ add_param GoogleClientId "${GOOGLE_CLIENT_ID:-}"
 add_param AllowedOriginRegex "${APP_ALLOWED_ORIGIN_REGEX:-}"
 add_param VapidPublicKey "${VAPID_PUBLIC_KEY:-}"
 aws cloudformation deploy --region "${REGION}" --stack-name "${STACK_NAME}" \
-  --template-file "${HERE}/healall-api.yml" --capabilities CAPABILITY_IAM \
+  --template-file "${TEMPLATE}" --capabilities CAPABILITY_IAM \
   --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"
 
 # 5. Smoke test ---------------------------------------------------------------
@@ -138,6 +179,26 @@ output() {
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
 }
 TARGET="$(output DnsTarget)"
+if [ "${ZIP_MODE}" != "none" ]; then
+  # Asks the zip copy itself, so a standby that can't start fails the deploy
+  # before anyone is sent to it.
+  echo "==> /health from the zip copy"
+  python3 -c '
+import json, os, sys
+event = json.load(open(sys.argv[1]))
+if os.environ.get("ORIGIN_VERIFY_SECRET"):
+    event["headers"]["x-origin-verify"] = os.environ["ORIGIN_VERIFY_SECRET"]
+json.dump(event, open(sys.argv[2], "w"))
+' "${HERE}/health-event.json" "${WORK}/health-event.json"
+  aws lambda invoke --region "${REGION}" --function-name "healall-api-${ENVIRONMENT}-zip" --qualifier live \
+    --cli-binary-format raw-in-base64-out --payload "file://${WORK}/health-event.json" "${WORK}/health.json" >/dev/null
+  python3 -c '
+import json, sys
+answer = json.load(open(sys.argv[1]))
+print(answer.get("body") or answer)
+sys.exit(answer.get("statusCode") != 200)
+' "${WORK}/health.json"
+fi
 # The default execute-api URL is off, so test the custom domain on its AWS
 # hostname: --connect-to keeps the TLS name api.healallindia.com but skips
 # DNS, which may still point somewhere else before the cut-over.
