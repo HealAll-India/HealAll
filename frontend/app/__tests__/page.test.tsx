@@ -202,7 +202,7 @@ describe("Community Guidelines — PDF scroll rail", () => {
       screen.getByText(/Verified members get the ✓ pill/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Vouch responsibly: your name backs theirs/i)
+      screen.getByText(/Pretending to be someone else gets an account removed/i)
     ).toBeInTheDocument();
   });
 
@@ -254,9 +254,9 @@ describe("Community Guidelines — embedded PDF viewer", () => {
     expect(viewer).not.toBeNull();
   });
 
-  it("renders the pdf-viewer bar with title 'HealAll · Community Guidelines v1.0'", () => {
+  it("renders the pdf-viewer bar with title 'HealAll · Community Guidelines v1.1'", () => {
     expect(
-      screen.getByText(/HealAll · Community Guidelines v1\.0/i)
+      screen.getByText(/HealAll · Community Guidelines v1\.1/i)
     ).toBeInTheDocument();
   });
 

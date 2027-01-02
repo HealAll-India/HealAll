@@ -1,6 +1,6 @@
 # HealAll — Agent Guide
 
-Invite-only mutual-aid platform, India-first: website, Android wrapper (`android/`), native iPhone app (`ios/`).
+Mutual-aid platform, India-first: website, Android wrapper (`android/`), native iPhone app (`ios/`).
 **Repo:** `https://github.com/HealAll-India/HealAll` · branch `main` (protected) · production live since 2026-04-20.
 **Hosts:** `healallindia.com` (Vercel) · `api.healallindia.com` (AWS Lambda, `infra/aws/api/`) · Neon PostgreSQL · Upstash Redis · S3 (AWS prod / MinIO dev).
 

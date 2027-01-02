@@ -97,7 +97,7 @@ export function PublicPostView({ postId }: Props) {
             ♥ Sign up to help
           </Link>
           <Link href={loginHref} className="btn-ghost btn-sm">
-            I have an invite
+            Sign in
           </Link>
           <span className="public-post-view__helpers">
             {post.helper_count} helping
@@ -108,8 +108,8 @@ export function PublicPostView({ postId }: Props) {
       <section className="card stack">
         <p className="muted public-post-view__hint">
           Only members see who asked, read the comments and offer help.{" "}
-          <Link href={loginHref}>Sign in</Link> or <Link href={signupHref}>sign up</Link>. It&apos;s
-          invite-only and free.
+          <Link href={loginHref}>Sign in</Link> or <Link href={signupHref}>sign up</Link>. It&apos;s free,
+          and for people 18 and over.
         </p>
       </section>
     </>

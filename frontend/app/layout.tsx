@@ -33,7 +33,7 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: "HealAll: Helping in Any Way Possible",
-  description: "India's invite-only mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
+  description: "India's mutual-aid community. Ask for help or offer it: medicine, shelter, food, mentorship and more.",
   icons: {
     icon: [
       { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://healallindia.com"),
   openGraph: {
     title: "HealAll: Helping in Any Way Possible",
-    description: "India's invite-only mutual-aid community.",
+    description: "India's mutual-aid community.",
     siteName: "HealAll",
     locale: "en_IN",
     type: "website",

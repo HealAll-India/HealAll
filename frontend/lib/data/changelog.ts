@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "v0.22.0",
+    date: "2027-01-02",
+    title: "HealAll is open to everyone",
+    items: [
+      { tag: "feature", text: "Anyone in India who is 18 or over can join without an invite code. Look around, and ask for help with one request at a time." },
+      { tag: "feature", text: "You need an invite code only to comment, chat with members and help others. Add one on your profile any time." },
+      { tag: "feature", text: "The Terms, privacy policy and community guidelines say so, and the guidelines are now 18 and over for everyone." }
+    ]
+  },
+  {
     version: "v0.21.11",
     date: "2027-01-02",
     title: "Report issue reaches us",

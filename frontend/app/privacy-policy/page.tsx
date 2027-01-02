@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
 
       <Section title="1. Who We Are">
         <p>
-          HealAll is an invite-only mutual-aid platform connecting people across India who need help with
+          HealAll is a mutual-aid platform connecting people across India who need help with
           people who can offer it. We operate at{" "}
           <a href="https://healallindia.com" style={{ color: "#16a34a" }}>healallindia.com</a>.
         </p>
@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li><strong>Account details:</strong> Full name, phone number, email address, city, age range</li>
           <li><strong>Roles:</strong> Whether you are seeking help, offering help, or both</li>
-          <li><strong>Invite code:</strong> Used to verify you were invited to join</li>
+          <li><strong>Invite code (if you add one):</strong> You need one to comment, chat and help others, but not to join or ask for help. We check that the code is valid and keep a record of whether you have added one</li>
           <li><strong>Profile information:</strong> Bio, skills, avatar image, and a tag you pick for yourself (all optional)</li>
           <li><strong>Posts &amp; messages:</strong> Help requests, comments, and direct messages you create</li>
           <li><strong>Post location:</strong> The city, address and pincode you add to a help request, which are required. A map pin, and your device location if you choose &ldquo;use my location&rdquo; on the map, are optional</li>
@@ -107,6 +107,7 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>
             <strong>Other users</strong>: your name, city, roles, and posts are visible to other HealAll members.
+            People without an invite code see members&rsquo; first names only, and can&rsquo;t open the members list.
             If you add your society to a request, signed-in members see it next to your name until you remove it. They
             see that a request is for someone else, but only you and our verifiers see who that is to you. People who
             aren&rsquo;t signed in see neither.
@@ -138,6 +139,7 @@ export default function PrivacyPolicyPage() {
               <li>Resend (transactional email delivery)</li>
               <li>MSG91 (SMS delivery of one-time codes, once SMS sign-in is switched on; it is not in use today)</li>
               <li>Google (OAuth authentication; ID-token-only flow)</li>
+              <li>Cloudflare Turnstile (a check, only when you join without an invite code, that you are a person and not a script; Cloudflare sees your IP address and browser details to do it)</li>
               <li>Vercel (frontend hosting, CDN, and anonymous page-speed measurements through Vercel Speed Insights)</li>
               <li>Amazon Web Services Lambda (backend API hosting, Mumbai ap-south-1 region)</li>
               <li>Sentry (error monitoring; no personally identifiable payloads are sent)</li>

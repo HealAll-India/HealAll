@@ -29,7 +29,7 @@ export function CommunityPage({ invite }: { invite: string }) {
           </p>
           <p className="community__who">
             It&apos;s for adults, 18 and over. You don&apos;t need a HealAll account, and joining the group doesn&apos;t
-            give you one: HealAll itself is still <Link href="/signup">by invite</Link>.
+            give you one: <Link href="/signup">sign up for HealAll</Link> separately.
           </p>
         </div>
 

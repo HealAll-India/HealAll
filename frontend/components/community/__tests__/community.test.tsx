@@ -49,7 +49,7 @@ describe("CommunityPage", () => {
   it("says HealAll never asks for money, is 18+, and doesn't promise an account", () => {
     render(<CommunityPage invite={INVITE} />);
     expect(screen.getByText(/HealAll will never ask you for money/)).toBeInTheDocument();
-    expect(screen.getByText(/adults, 18 and over/)).toHaveTextContent(/still by invite/);
+    expect(screen.getByText(/adults, 18 and over/)).toHaveTextContent(/sign up for HealAll separately/);
     expect(document.body.textContent).not.toMatch(/[\u2013\u2014]/);
   });
 });

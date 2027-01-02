@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "HealAll",
     short_name: "HealAll",
-    description: "India's invite-only mutual-aid community. Request help or offer it.",
+    description: "India's mutual-aid community. Request help or offer it.",
     // The landing page sends signed-in members on to /feed.
     start_url: "/",
     scope: "/",

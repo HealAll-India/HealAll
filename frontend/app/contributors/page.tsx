@@ -5,7 +5,7 @@ import { publicPage } from "@/lib/seo";
 
 export const metadata = publicPage({
   title: "Contributors · HealAll",
-  description: "The people building HealAll, India's invite-only mutual-aid community.",
+  description: "The people building HealAll, India's mutual-aid community.",
   path: "/contributors",
 });
 
