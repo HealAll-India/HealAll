@@ -22,6 +22,7 @@ monthly budget in USD (default 5). It creates the stack `healall-bootstrap-api`:
 | GitHub OIDC provider (reused if the account already has one) | free |
 | IAM role `healall-gha-api-deploy` | free |
 | ECR repository `healall-api`, last 5 images kept (an existing one is reused) | about $0.10 per GB-month of images |
+| Private bucket `healall-api-prod-packages-<account>` for the API's zip package | under a cent a month |
 | AWS Budgets alarm `healall-monthly` (80% actual, 100% forecast, counted before credits) | free |
 
 If `healall-api` already exists outside the stack, the script reuses it and
@@ -35,7 +36,8 @@ permissions. What the role can do: update only the `healall-api-prod`
 CloudFormation stack, push to the `healall-api` ECR repo, manage Lambda
 functions, log groups and roles named `healall-api-*` (those roles may only
 carry `AWSLambdaBasicExecutionRole` and the stack's own `healall-api-prod-runtime`
-policy), manage HTTP APIs in ap-south-1 and the
+policy), publish and call the zip copy `healall-api-prod-zip` with its layer and
+bucket, manage HTTP APIs in ap-south-1 and the
 `api.healallindia.com` custom domain, and request ACM certificates.
 
 ## 2. Add GitHub settings
@@ -51,6 +53,7 @@ Variables:
 | `APP_ALLOWED_ORIGIN_REGEX` | optional, extra CORS origins |
 | `AI_TRIAGE_ENABLED` | optional, `true` or `false` |
 | `ID_VERIFICATION_ENABLED` | optional, `true` or `false`; off by default |
+| `API_ZIP` | optional, `none`, `standby` or `live` (`infra/aws/api/README.md`) |
 
 Secrets, all optional: `MSG91_TEMPLATE_ID_OTP`, `GOOGLE_CLIENT_ID` (not
 secret; when unset the stack keeps its current value). `APP_SECRET_KEY`,
