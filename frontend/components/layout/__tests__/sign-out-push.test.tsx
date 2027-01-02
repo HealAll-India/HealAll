@@ -19,6 +19,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/components/layout/use-verify-count", () => ({ useVerifyCount: () => null }));
+// Signed-in reads wait a few milliseconds to go out together. A test could end first,
+// and the read then failed without a page, and the whole run with it.
+vi.mock("@/lib/api/bundle", () => ({ bundledRead: async () => Response.json({ unread: 0 }) }));
 
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
 vi.mock("@/lib/api/auth", () => auth);
