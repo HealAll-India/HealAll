@@ -23,11 +23,22 @@ const PUBLIC_API_BASE = (
 
 const REVALIDATE_SECONDS = 30;
 
-async function publicGet<T>(path: string, revalidate = REVALIDATE_SECONDS): Promise<T | null> {
+/**
+ * How long the site keeps the counts and the news. Every page shows some of
+ * it, and each time we ask, the sleeping database wakes for five minutes. Its
+ * free plan has 100 compute hours a month. Posting news doesn't wait for
+ * this: see refreshNews.
+ */
+const KEEP_SECONDS = 3600;
+
+/** Marks the site's copies of the news, so that /refresh-news can drop them. */
+export const NEWS_TAG = "announcements";
+
+async function publicGet<T>(path: string, revalidate = REVALIDATE_SECONDS, tags: string[] = []): Promise<T | null> {
   try {
     const res = await fetch(`${PUBLIC_API_BASE}${path}`, {
       headers: { Accept: "application/json" },
-      next: { revalidate }
+      next: { revalidate, tags }
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -39,7 +50,7 @@ async function publicGet<T>(path: string, revalidate = REVALIDATE_SECONDS): Prom
 }
 
 export function getLandingStats() {
-  return publicGet<LandingStatsResponse>("/v1/public/stats");
+  return publicGet<LandingStatsResponse>("/v1/public/stats", KEEP_SECONDS);
 }
 
 /**
@@ -70,14 +81,23 @@ export interface LatestAnnouncement {
 
 /** The first page of announcements, as visitors see it. Null when the API can't say. */
 export function getAnnouncements(): Promise<AnnouncementList | null> {
-  return publicGet<AnnouncementList>("/v1/announcements", 60);
+  return publicGet<AnnouncementList>("/v1/announcements", KEEP_SECONDS, [NEWS_TAG]);
 }
 
 /** The newest announcement, whatever is pinned above it. Null when there is none, or the API can't say. */
 export async function getLatestAnnouncement(): Promise<LatestAnnouncement | null> {
-  const list = await publicGet<AnnouncementList>("/v1/announcements", 300);
+  const list = await publicGet<AnnouncementList>("/v1/announcements", KEEP_SECONDS, [NEWS_TAG]);
   const latest = newestAnnouncement(list?.items ?? []);
   return latest && { id: latest.id, title: latest.title, created_at: latest.created_at };
+}
+
+/** After an admin posts, edits or deletes: the site asks the API again for the next visitor. Never throws. */
+export async function refreshNews(): Promise<void> {
+  try {
+    await fetch("/refresh-news", { method: "POST" });
+  } catch {
+    // Then visitors see the change within about an hour.
+  }
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
