@@ -133,7 +133,7 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Service providers</strong>: we use third-party services to operate the platform:
             <ul style={{ marginTop: "8px" }}>
-              <li>Neon (PostgreSQL database hosting, EU region)</li>
+              <li>Neon (PostgreSQL database hosting, Singapore region)</li>
               <li>Upstash (Redis caching)</li>
               <li>Amazon Web Services (S3 object storage for media uploads, ap-south-1 region)</li>
               <li>Resend (transactional email delivery)</li>
