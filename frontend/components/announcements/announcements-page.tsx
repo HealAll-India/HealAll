@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { type AnnouncementDraft, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/lib/api/announcements";
 import { ApiError } from "@/lib/api/client";
+import { refreshNews } from "@/lib/api/public";
 import { ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/stores/auth-store";
@@ -56,6 +57,7 @@ function Announcements({ first, token, ready, videos }: Required<Props> & { toke
     setFailed(null);
     setJustPosted(null);
     await action(token);
+    void refreshNews();
     setForm(null);
     setDone(message);
     await reload();
