@@ -16,6 +16,9 @@ declare global {
   }
 }
 
+/** How long the check may stay unfinished before we say so and offer another go. */
+export const SLOW_MS = 15_000;
+
 let loading: Promise<Turnstile> | null = null;
 
 function loadTurnstile(): Promise<Turnstile> {
@@ -36,15 +39,26 @@ function loadTurnstile(): Promise<Turnstile> {
   return loading;
 }
 
+/** Drops a script that never arrived, so the next try asks for it afresh. */
+function forgetStuckScript() {
+  if (window.turnstile) return;
+  document.getElementById(SCRIPT_ID)?.remove();
+  loading = null;
+}
+
 /**
  * Cloudflare Turnstile. Usually passes by itself; sometimes asks for a tick.
  * `onToken` gets the token, or null when it expires or fails. Each token works
  * once: give the component a new `key` after a refused sign-up.
+ *
+ * If it fails or takes too long it says so, with a button that starts only the
+ * check again. A slow check goes on meanwhile, and the message goes if it passes.
  */
 export function BotCheck({ siteKey, onToken }: { siteKey: string; onToken: (token: string | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const tell = useRef(onToken);
-  const [failed, setFailed] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     tell.current = onToken;
@@ -52,7 +66,23 @@ export function BotCheck({ siteKey, onToken }: { siteKey: string; onToken: (toke
 
   useEffect(() => {
     let active = true;
+    let passed = false;
     let widget: string | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stopWaiting = () => clearTimeout(timer);
+    const startWaiting = () => {
+      stopWaiting();
+      if (passed) return;
+      timer = setTimeout(() => setStuck(true), SLOW_MS);
+    };
+    const fail = () => {
+      if (!active) return;
+      stopWaiting();
+      setStuck(true);
+      tell.current(null);
+    };
+
+    startWaiting();
     loadTurnstile()
       .then((turnstile) => {
         if (!active || !box.current) return;
@@ -62,34 +92,57 @@ export function BotCheck({ siteKey, onToken }: { siteKey: string; onToken: (toke
           size: "flexible",
           theme: "light",
           callback: (token: string) => {
-            setFailed(false);
+            passed = true;
+            stopWaiting();
+            setStuck(false);
             tell.current(token);
           },
-          "expired-callback": () => tell.current(null),
-          "error-callback": () => {
-            setFailed(true);
+          // It gets a new token by itself.
+          "expired-callback": () => {
+            passed = false;
             tell.current(null);
+            startWaiting();
+          },
+          "error-callback": () => {
+            fail();
             return true;
           },
+          "timeout-callback": fail,
+          "unsupported-callback": fail,
+          // It shows a box to tick: now it waits for the person, not the other way round.
+          "before-interactive-callback": () => {
+            stopWaiting();
+            setStuck(false);
+          },
+          "after-interactive-callback": startWaiting,
         });
       })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
+      .catch(fail);
     return () => {
       active = false;
+      stopWaiting();
       if (widget !== null) window.turnstile?.remove(widget);
     };
-  }, [siteKey]);
+  }, [siteKey, round]);
+
+  function tryAgain() {
+    forgetStuckScript();
+    setStuck(false);
+    setRound((n) => n + 1);
+  }
 
   return (
     <div className="bot-check">
       <div ref={box} />
-      {failed ? (
-        <p className="auth-hint" role="status">
-          We couldn&apos;t load the check that you&apos;re a person. Check your connection or ad blocker, then reload the page.
-        </p>
-      ) : null}
+      <div role="status">
+        {stuck ? (
+          <p className="auth-hint bot-check__stuck">
+            The check that you&apos;re a person didn&apos;t load. Turn off any ad blocker or VPN, then{" "}
+            <button type="button" className="auth-link" onClick={tryAgain}>try the check again</button>. What you typed stays here.
+            Still stuck? Try another browser.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
