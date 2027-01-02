@@ -10,7 +10,6 @@ a page that reads that database. Run from anywhere:
 import json
 import pathlib
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
