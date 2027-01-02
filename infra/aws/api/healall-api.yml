@@ -153,6 +153,8 @@ Resources:
           # ResendProvider reads the sender from these; without them it falls back to noreply@healall.in.
           SMTP_FROM_EMAIL: noreply@healallindia.com
           SMTP_FROM_NAME: HealAll
+          # Where "Report issue" on the site goes. Unset, reports reach nobody.
+          ISSUE_REPORT_EMAIL_TO: hello@healallindia.com
           MSG91_TEMPLATE_ID_OTP: !Ref Msg91TemplateIdOtp
           GOOGLE_CLIENT_ID: !Ref GoogleClientId
           AI_TRIAGE_ENABLED: !Ref AiTriageEnabled
