@@ -22,15 +22,6 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "v0.22.0",
-    date: "2027-01-02",
-    title: "Watch HealAll's videos here",
-    items: [
-      { tag: "feature", text: "HealAll's YouTube videos now have a row on the home page and the announcements page, signed in or not. Swipe through them, play one right there, or open it on YouTube." },
-      { tag: "feature", text: "YouTube hears from your browser only when you press play. The privacy policy and terms now say how that works." }
-    ]
-  },
-  {
     version: "v0.21.10",
     date: "2027-01-01",
     title: "Blocks, photos and sign-in, tidied up",
