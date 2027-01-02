@@ -52,10 +52,10 @@ jobs:
       API_ZIP: ${{ vars.API_ZIP || 'none' }}
       ID_VERIFICATION_ENABLED: ${{ vars.ID_VERIFICATION_ENABLED || 'false' }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v4
 
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_API_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
