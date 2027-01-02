@@ -7,7 +7,7 @@ import { getAnnouncements } from "@/lib/api/public";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { publicPage } from "@/lib/seo";
 
-// The page comes with the news in it, at most about a minute old. The browser
+// The page comes with the site's copy of the news in it. The browser
 // then asks the API, so a change or a deletion shows at once.
 export const revalidate = 60;
 

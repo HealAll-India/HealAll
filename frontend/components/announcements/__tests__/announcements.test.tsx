@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   deleteAnnouncement: vi.fn(),
 }));
 vi.mock("@/lib/api/announcements", () => api);
+const site = vi.hoisted(() => ({ refreshNews: vi.fn() }));
+vi.mock("@/lib/api/public", () => site);
 
 const flags = vi.hoisted(() => ({ ANNOUNCEMENTS_LIVE: true, ANNOUNCEMENTS_PUBLIC: true }));
 vi.mock("@/lib/data/announcements", () => flags);
@@ -216,6 +218,7 @@ describe("managing announcements", () => {
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi" } });
     await press("Post announcement");
     expect(screen.getByRole("alert")).toHaveTextContent("couldn't save");
+    expect(site.refreshNews).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Title")).toHaveValue("Hello all");
     expect(button("Post announcement")).toBeEnabled();
   });
@@ -235,6 +238,8 @@ describe("managing announcements", () => {
     expect(api.deleteAnnouncement).not.toHaveBeenCalled();
     await press("Yes, delete");
     expect(api.deleteAnnouncement).toHaveBeenCalledWith("t", "a");
+    // Each change tells the site to drop its copy, so visitors don't wait an hour for it.
+    expect(site.refreshNews).toHaveBeenCalledTimes(3);
   });
 });
 

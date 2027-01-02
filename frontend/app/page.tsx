@@ -51,7 +51,8 @@ const LANDING_JSON_LD = [
 // once at build time and the Vercel CDN serves it indefinitely — the
 // async RSC children alone do NOT propagate their revalidate=30 to the
 // page route, so 47/184/19 mock stats stuck around even after the live
-// components landed. 30s matches the backend Redis TTL on /v1/public/*.
+// components landed. The numbers themselves are kept longer, in
+// lib/api/public.ts: 30s is how soon the page recovers when the API was down.
 export const revalidate = 30;
 
 // Community Guidelines PDF is self-hosted under `frontend/public/`.
