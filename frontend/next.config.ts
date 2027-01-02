@@ -142,7 +142,7 @@ const nextConfig: NextConfig = {
               // drive.google.com is required so the Community Guidelines PDF
               // iframe on the landing page can render the file/preview URL.
               // challenges.cloudflare.com runs the bot check on open sign-up.
-              // www.youtube-nocookie.com plays the home page film (film-player.tsx).
+              // www.youtube-nocookie.com plays HealAll's videos (video-row.tsx).
               `frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com https://drive.google.com https://www.youtube-nocookie.com ${vercelLiveFrame.join(" ")};`,
               `connect-src 'self' ${apiOrigin} ${mediaOrigins.join(" ")} ${vercelLiveConnect.join(" ")};`,
             ].join(' '),

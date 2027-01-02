@@ -13,7 +13,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main style={{ maxWidth: "720px", margin: "0 auto", padding: "3rem 1.5rem 5rem" }}>
       <div style={{ marginBottom: "2.5rem" }}>
-        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: January 1, 2027</p>
+        <p style={{ fontSize: "13px", color: "#9ca3af", margin: "0 0 8px" }}>Last updated: January 2, 2027</p>
         <h1 style={{ fontSize: "32px", fontWeight: 800, color: "#111827", margin: "0 0 12px" }}>Privacy Policy</h1>
         <p style={{ fontSize: "16px", color: "#6b7280", lineHeight: 1.7, margin: 0 }}>
           HealAll (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your privacy.
@@ -236,6 +236,13 @@ export default function PrivacyPolicyPage() {
           The visitor totals show how many people use HealAll. Your browser tells us only whether it has been counted
           before, and we store only totals for each day: not who visited, and not which pages they opened. We use your IP
           address for up to an hour to stop repeated counting, and don&rsquo;t store it with the totals.
+        </p>
+        <p>
+          HealAll&rsquo;s videos come from YouTube, through YouTube API Services. Your browser contacts YouTube only when
+          you press play. YouTube&rsquo;s player then loads in its privacy-enhanced mode. Google receives your IP address
+          and details about your device, and YouTube may store information in your browser and show adverts, as{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "#16a34a" }}>Google&rsquo;s Privacy Policy</a>{" "}
+          explains. We don&rsquo;t record who watches what.
         </p>
         <p>We do not use tracking, analytics, or advertising cookies.</p>
       </Section>

@@ -45,6 +45,7 @@ vi.mock("@/components/landing/live-impact-strip", () => ({
   LiveFeedHeadCount: () => null,
   LiveImpactStrip: () => null,
 }));
+vi.mock("@/components/videos/home-videos", () => ({ HomeVideos: () => null }));
 vi.mock("@/components/seo/json-ld", () => ({ JsonLd: () => null }));
 vi.mock("@/components/feedback/report-issue-fab", () => ({ ReportIssueFab: () => null }));
 

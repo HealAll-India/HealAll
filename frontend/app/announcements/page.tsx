@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AnnouncementsPage } from "@/components/announcements/announcements-page";
+import { NewsVideos } from "@/components/videos/news-videos";
 import { getAnnouncements } from "@/lib/api/public";
 import { ANNOUNCEMENTS_LIVE, ANNOUNCEMENTS_PUBLIC } from "@/lib/data/announcements";
 import { publicPage } from "@/lib/seo";
@@ -19,5 +20,5 @@ export const metadata: Metadata = ANNOUNCEMENTS_LIVE
 
 export default async function Page() {
   if (!ANNOUNCEMENTS_LIVE) notFound();
-  return <AnnouncementsPage first={ANNOUNCEMENTS_PUBLIC ? await getAnnouncements() : null} />;
+  return <AnnouncementsPage first={ANNOUNCEMENTS_PUBLIC ? await getAnnouncements() : null} videos={<NewsVideos />} />;
 }
