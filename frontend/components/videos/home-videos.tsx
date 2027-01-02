@@ -2,6 +2,7 @@ import { getVideos } from "@/lib/api/youtube";
 import { YOUTUBE_URL } from "@/lib/data/videos";
 
 import { VideoRow } from "./video-row";
+import { YouTubeLink } from "./youtube-link";
 
 /** HealAll's YouTube videos on the home page. Renders nothing until there is one. */
 export async function HomeVideos() {
@@ -28,9 +29,7 @@ export async function HomeVideos() {
           <span className="hsec__note">
             <strong>HealAll will never ask you for money.</strong> Videos load from YouTube when you press play.
           </span>
-          <a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="btn-primary">
-            See our YouTube channel ↗
-          </a>
+          <YouTubeLink href={YOUTUBE_URL} text="See all on" className="youtube-link--button" />
         </div>
       </div>
     </section>

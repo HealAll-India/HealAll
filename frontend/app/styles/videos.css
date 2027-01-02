@@ -60,18 +60,30 @@
 /* The page is a grid: without this the row would stretch it instead of scrolling. */
 .news-videos { min-width: 0; }
 .news-videos .videos { --cover: 220px; }
-.news-videos__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.news-videos__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .news-videos__head h2 { margin: 0; font-size: var(--fs-h2); }
-.news-videos__head a { color: var(--primary); font-size: var(--fs-small); font-weight: var(--fw-semibold); }
+
+/* The logo's picture has 17 px of its own clear space at each side. */
+.youtube-link {
+  display: inline-flex; align-items: center; margin-right: -16px; white-space: nowrap;
+  color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.youtube-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.youtube-link--button {
+  margin-right: 0; padding-left: 18px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: #fff;
+}
+.youtube-link--button:hover { background: var(--surface-sunken); text-decoration: none; }
 
 .video-dialog {
-  width: fit-content; max-width: none; max-height: none; margin: auto; padding: 0;
-  border: 0; border-radius: 18px; background: var(--surface); color: var(--text); overflow: hidden;
+  width: fit-content; max-width: none; max-height: 100dvh; margin: auto; padding: 0;
+  border: 0; border-radius: 18px; background: var(--surface); color: var(--text); overflow: auto;
 }
 .video-dialog::backdrop { background: rgba(0,0,0,.72); }
-/* 130px: the title above the player and the line below it. */
-.video-dialog__box { --w: min(960px, 100vw - 24px, (100dvh - 24px - 130px) * 16 / 9); width: var(--w); }
-.video-dialog--tall .video-dialog__box { --w: min(440px, 100vw - 24px, (100dvh - 24px - 130px) * 9 / 16); }
+/* 142px: the title above the player and the line below it. */
+.video-dialog__box { --w: min(960px, 100vw - 24px, (100dvh - 24px - 142px) * 16 / 9); width: var(--w); }
+/* A phone on its side is too low for an upright video: keep it watchable and let the window scroll. */
+.video-dialog--tall .video-dialog__box { --w: clamp(220px, (100dvh - 24px - 142px) * 9 / 16, min(440px, 100vw - 24px)); }
 .video-dialog__head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
 .video-dialog__title {
   flex: 1; min-width: 0; margin: 0; font-weight: 600;
@@ -82,9 +94,8 @@
 .video-dialog--tall .video-dialog__player { aspect-ratio: 9 / 16; }
 .video-dialog__foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px;
-  padding: 12px 16px; font-size: 13px; color: var(--text-2);
+  padding: 4px 16px; font-size: 13px; color: var(--text-2);
 }
-.video-dialog__foot a { color: var(--primary); font-weight: 600; }
 
 @media (max-width: 640px) {
   .videos { --cover: 250px; }

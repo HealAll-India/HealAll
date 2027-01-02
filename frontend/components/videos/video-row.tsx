@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import { clock, type Video, watchUrl } from "@/lib/data/videos";
 
+import { YouTubeLink } from "./youtube-link";
+
 /** Cards to scroll sideways. Pressing one plays it here; the same link opens it on YouTube in a new tab. */
 export function VideoRow({ videos }: { videos: Video[] }) {
   const [playing, setPlaying] = useState<Video | null>(null);
@@ -116,9 +118,7 @@ function VideoDialog({ video, onClose }: { video: Video; onClose: () => void }) 
         />
         <div className="video-dialog__foot">
           <span>HealAll will never ask you for money.</span>
-          <a href={watchUrl(video.id)} target="_blank" rel="noopener noreferrer">
-            Watch on YouTube ↗
-          </a>
+          <YouTubeLink href={watchUrl(video.id)} text="Watch on" />
         </div>
       </div>
     </dialog>
