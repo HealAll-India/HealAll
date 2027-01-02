@@ -1,0 +1,31 @@
+name: lambda-zip
+
+# Builds the API's zip package and runs it in AWS's Lambda emulator. Nothing
+# here touches AWS; api-deploy.yml ships it.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "infra/aws/api/**"
+      - ".github/workflows/lambda-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lambda-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: Build the two zips and check them against Lambda's limits
+        run: ./infra/aws/api/zip-package.sh "${RUNNER_TEMP}/zip"
+      - name: Run the package in the Lambda emulator
+        run: python3 infra/aws/api/test_lambda_zip.py

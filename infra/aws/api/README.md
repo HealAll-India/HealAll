@@ -27,6 +27,54 @@ add in Cloudflare and waits), deploys `healall-api.yml`, and calls `/health`.
 Run it again to ship a new version. First run only: point the Cloudflare `api`
 record at the `DnsTarget` it prints, with SSL/TLS on Full or Full (strict).
 
+## Reading the code in the Lambda console
+
+The console's editor opens zip packages only, and Lambda can't change a
+container function into a zip one. So there can be a second copy of the API,
+the function `healall-api-prod-zip`, built from the same commit by the same
+deploy. The repository variable `API_ZIP` decides:
+
+| `API_ZIP` | What a deploy does |
+|---|---|
+| `none` (or unset) | The container only, as always. |
+| `standby` | Also updates the zip copy and checks its `/health`. Visitors still get the container. |
+| `live` | Visitors get the zip copy. The container stays up to date beside it, as the way back. |
+
+To read the code: Lambda > Functions > `healall-api-prod-zip` > Code.
+
+**Edits there never reach visitors.** They get the alias `live`, which points
+at a locked version that only a deploy moves. Pressing Deploy in the editor
+changes the unlocked copy (`$LATEST`), and the next deploy overwrites it. Change the
+API on GitHub.
+
+Our code is the function's own files (`code.zip`, about 1 MB unpacked; the
+editor stops at 50 MB). The Python packages, the Lambda Web Adapter and the
+start script are a layer (`layer.zip`), which the editor doesn't show. Both
+together may not pass 250 MB unpacked. `zip-package.sh` checks these limits,
+and that nothing but our code is in there: whoever may open the function can
+read it. Secrets stay in Parameter Store.
+
+### Switching, and going back
+
+1. Run `infra/aws/bootstrap/bootstrap.sh` again with an admin login. It adds a
+   private bucket for the zips and lets the deploy role manage this one extra function.
+2. Set the repository variable `API_ZIP` to `standby` and run `api-deploy`.
+   Compare start-up times (`Init Duration` in the two log groups) before going on.
+3. If "Concurrent executions" is reserved on `healall-api-prod`, reserve the
+   same on `healall-api-prod-zip`. Alarms on the function need the new name too.
+4. Set `API_ZIP` to `live` and run `api-deploy`. Only the address API Gateway
+   calls changes, so there is no gap. The first requests may wait for a cold start.
+
+To go back, set `API_ZIP` to `standby` and run `api-deploy`. To undo one bad
+deploy of the zip copy at once, point the alias at the version before it:
+
+```bash
+aws lambda list-versions-by-function --region ap-south-1 --function-name healall-api-prod-zip \
+  --query 'Versions[].[Version,Description]' --output text
+aws lambda update-alias --region ap-south-1 --function-name healall-api-prod-zip \
+  --name live --function-version <version>
+```
+
 ## Secrets and AWS access
 
 The function's secrets are one JSON object in an encrypted Parameter Store

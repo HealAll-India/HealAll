@@ -1,0 +1,43 @@
+# The API as a zip package for AWS Lambda, so its code can be read in the
+# Lambda console. Dockerfile.lambda builds the same app as a container image.
+#
+# The console shows a function's own files if they stay under 50 MB, so the
+# package has two parts: the function holds only our code, and a Lambda layer
+# (unpacked to /opt) holds the Python packages, the Lambda Web Adapter and the
+# start script.
+#
+# Targets:
+#   files     code/ and layer/, for zip-package.sh to zip
+#   migrate   runs alembic with exactly those packages
+#   emulator  both parts laid out as on Lambda, for the test in CI
+
+# AWS's own copy of the python3.12 runtime, so compiled packages match it.
+FROM public.ecr.aws/lambda/python:3.12 AS build
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --no-compile --require-hashes --target /layer/python -r requirements.txt
+# Compiled ahead for the same reason as in Dockerfile.lambda. /opt is where the
+# files end up, so errors name the right path. Our own code isn't compiled: it
+# saves 0.1 s, and the results would fill the editor.
+RUN python -m compileall -q --invalidation-mode unchecked-hash -s /layer -p /opt /layer/python || true
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.0.0 /lambda-adapter /layer/extensions/lambda-adapter
+COPY lambda/start.sh /layer/healall/start.sh
+COPY app /code/app
+COPY ["lambda/READ ME FIRST.txt", "/code/"]
+
+FROM scratch AS files
+COPY --from=build /layer /layer
+COPY --from=build /code /code
+
+FROM public.ecr.aws/lambda/python:3.12 AS migrate
+COPY --from=build /layer/python /opt/python
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY app ./app
+ENV PYTHONPATH=/opt/python
+ENTRYPOINT ["python", "-m", "alembic"]
+CMD ["upgrade", "head"]
+
+FROM public.ecr.aws/lambda/python:3.12 AS emulator
+COPY --from=build /layer /opt
+COPY --from=build /code /var/task
+CMD ["app/main.app"]

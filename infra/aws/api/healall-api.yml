@@ -55,6 +55,27 @@ Parameters:
       makes CloudFormation replace the running instances, which read the secrets
       only when they start.
 
+  # The second copy of the API, packed as a zip so the Lambda console can show
+  # its code (README.md, "Reading the code in the Lambda console").
+  ZipMode:
+    Type: String
+    Default: none
+    AllowedValues: [none, standby, live]
+    Description: none = container only. standby = the zip copy exists but gets no visitors. live = visitors get the zip copy.
+  PackagesBucket:
+    Type: String
+    Default: ""
+  CodeKey:
+    Type: String
+    Default: ""
+  LayerKey:
+    Type: String
+    Default: ""
+  DeployId:
+    Type: String
+    Default: ""
+    Description: New on every deploy, because Lambda refuses to publish a version in which nothing changed.
+
   # App settings that are not secret. Secrets (APP_SECRET_KEY, JWT_SECRET_KEY,
   # DATABASE_URL, REDIS_URL, RESEND_API_KEY, MSG91_API_KEY, SENTRY_DSN,
   # GROQ_API_KEY, GEMINI_API_KEY, VAPID_PRIVATE_KEY, METRICS_TOKEN,
@@ -96,6 +117,17 @@ Parameters:
   VapidPublicKey:
     Type: String
     Default: ""
+
+Rules:
+  ZipNeedsItsFiles:
+    RuleCondition: !Not [!Equals [!Ref ZipMode, none]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref PackagesBucket, ""]]
+        AssertDescription: deploy.sh fills PackagesBucket, CodeKey, LayerKey and DeployId when API_ZIP is standby or live.
+
+Conditions:
+  HasZip: !Not [!Equals [!Ref ZipMode, none]]
+  ServeZip: !Equals [!Ref ZipMode, live]
 
 Resources:
   ApiLogGroup:
@@ -162,6 +194,124 @@ Resources:
           ID_VERIFICATION_ENABLED: !Ref IdVerificationEnabled
           VAPID_PUBLIC_KEY: !Ref VapidPublicKey
 
+  # The same app as ApiFunction, packed as a zip: our code in the function, the
+  # Python packages in a layer. Lambda can't turn a container function into a
+  # zip one, so this is a second function with its own name. Its settings must
+  # match ApiFunction's (test_lambda_zip.py checks).
+  ZipLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: HasZip
+    Properties:
+      LogGroupName: !Sub /aws/lambda/healall-api-${Environment}-zip
+      RetentionInDays: !Ref LogRetentionDays
+
+  ZipLayer:
+    Type: AWS::Lambda::LayerVersion
+    Condition: HasZip
+    Properties:
+      LayerName: !Sub healall-api-${Environment}-packages
+      Description: Python packages, the Lambda Web Adapter and the start script.
+      CompatibleRuntimes: [python3.12]
+      CompatibleArchitectures: [x86_64]
+      Content:
+        S3Bucket: !Ref PackagesBucket
+        S3Key: !Ref LayerKey
+
+  ZipFunction:
+    Type: AWS::Lambda::Function
+    Condition: HasZip
+    DependsOn: ZipLogGroup
+    Properties:
+      FunctionName: !Sub healall-api-${Environment}-zip
+      Description: HealAll's API. Edits made here never reach visitors; change it on GitHub.
+      PackageType: Zip
+      Runtime: python3.12
+      # Lambda wants a handler here, but start.sh runs in its place.
+      Handler: app/main.app
+      Code:
+        S3Bucket: !Ref PackagesBucket
+        S3Key: !Ref CodeKey
+      Layers: [!Ref ZipLayer]
+      Architectures: [x86_64]
+      MemorySize: !Ref MemorySize
+      Timeout: 29
+      Role: !GetAtt ApiFunctionRole.Arn
+      Environment:
+        Variables:
+          DEPLOY_ID: !Ref DeployId
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/healall/start.sh
+          # Dockerfile.lambda sets these three inside the image.
+          PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PATH: /health
+          AWS_LWA_ASYNC_INIT: "true"
+          APP_ENV: production
+          APP_DEBUG: "false"
+          APP_SECRETS_PARAMETER: !Sub /healall-api-${Environment}/app
+          APP_SECRETS_VERSION: !Ref SecretsVersion
+          # Only for the version before this one, which may still start while a
+          # deploy replaces it. Remove together with the old secret.
+          APP_SECRETS_ARN: !Sub healall-api-${Environment}/app
+          APP_ALLOWED_ORIGINS: !Ref AllowedOrigins
+          APP_ALLOWED_ORIGIN_REGEX: !Ref AllowedOriginRegex
+          # Empty keys: boto3 uses the function's role for S3.
+          S3_ACCESS_KEY: ""
+          S3_SECRET_KEY: ""
+          S3_REGION: !Ref S3Region
+          S3_ENDPOINT_URL: !Sub https://s3.${S3Region}.amazonaws.com
+          S3_BUCKET_MEDIA: !Ref S3BucketMedia
+          S3_BUCKET_IDENTITY: !Ref S3BucketIdentity
+          # ResendProvider reads the sender from these; without them it falls back to noreply@healall.in.
+          SMTP_FROM_EMAIL: noreply@healallindia.com
+          SMTP_FROM_NAME: HealAll
+          # Where "Report issue" on the site goes. Unset, reports reach nobody.
+          ISSUE_REPORT_EMAIL_TO: hello@healallindia.com
+          MSG91_TEMPLATE_ID_OTP: !Ref Msg91TemplateIdOtp
+          GOOGLE_CLIENT_ID: !Ref GoogleClientId
+          AI_TRIAGE_ENABLED: !Ref AiTriageEnabled
+          ID_VERIFICATION_ENABLED: !Ref IdVerificationEnabled
+          VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+
+  # A locked copy of the function. Visitors get this one, through the alias, so
+  # a change made in the console's editor stays out of their way. deploy.sh puts
+  # a new id in place of "Placeholder" each time, which makes CloudFormation
+  # publish a new version and then move the alias. Old versions stay, so the
+  # alias can be pointed back at one in seconds.
+  ZipVersionPlaceholder:
+    Type: AWS::Lambda::Version
+    Condition: HasZip
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref ZipFunction
+      Description: !Ref DeployId
+
+  ZipAlias:
+    Type: AWS::Lambda::Alias
+    Condition: HasZip
+    Properties:
+      Name: live
+      FunctionName: !Ref ZipFunction
+      FunctionVersion: !GetAtt ZipVersionPlaceholder.Version
+
+  # Made in standby already, so the switch itself only moves the address below.
+  ZipInvokePermission:
+    Type: AWS::Lambda::Permission
+    Condition: HasZip
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ZipAlias
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  ZipKeepAlivePermission:
+    Type: AWS::Lambda::Permission
+    Condition: HasZip
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ZipAlias
+      Principal: events.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/healall-api-${Environment}-keepalive
+
   HttpApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -179,7 +329,7 @@ Resources:
     Properties:
       ApiId: !Ref HttpApi
       IntegrationType: AWS_PROXY
-      IntegrationUri: !GetAtt ApiFunction.Arn
+      IntegrationUri: !If [ServeZip, !Ref ZipAlias, !GetAtt ApiFunction.Arn]
       PayloadFormatVersion: "2.0"
       TimeoutInMillis: 29000
 
@@ -223,10 +373,10 @@ Resources:
       ScheduleExpression: !Sub rate(${KeepAliveMinutes} minutes)
       State: ENABLED
       Targets:
-        - {Id: copy1, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
-        - {Id: copy2, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
-        - {Id: copy3, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
-        - {Id: copy4, Arn: !GetAtt ApiFunction.Arn, Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy1, Arn: !If [ServeZip, !Ref ZipAlias, !GetAtt ApiFunction.Arn], Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy2, Arn: !If [ServeZip, !Ref ZipAlias, !GetAtt ApiFunction.Arn], Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy3, Arn: !If [ServeZip, !Ref ZipAlias, !GetAtt ApiFunction.Arn], Input: '{"source": "healall.keepalive"}'}
+        - {Id: copy4, Arn: !If [ServeZip, !Ref ZipAlias, !GetAtt ApiFunction.Arn], Input: '{"source": "healall.keepalive"}'}
 
   KeepAlivePermission:
     Type: AWS::Lambda::Permission
