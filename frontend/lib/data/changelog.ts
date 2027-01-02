@@ -32,6 +32,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     ]
   },
   {
+    version: "v0.21.11",
+    date: "2027-01-02",
+    title: "Report issue reaches us",
+    items: [
+      { tag: "fix", text: "What you send with Report issue now arrives in the HealAll team's inbox. Leave your email address if you'd like a reply." }
+    ]
+  },
+  {
     version: "v0.21.10",
     date: "2027-01-01",
     title: "Blocks, photos and sign-in, tidied up",
