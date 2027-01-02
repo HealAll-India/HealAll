@@ -73,7 +73,7 @@ describe.each([["home", HomeVideos], ["announcements", NewsVideos]])("the videos
   it("show, with a link to the channel", async () => {
     await act(async () => void render(await Section()));
     expect(card(FILM.title)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /on youtube|youtube channel/i })).toHaveAttribute("href", "https://www.youtube.com/@healallindia");
+    expect(screen.getByRole("link", { name: "See all on YouTube" })).toHaveAttribute("href", "https://www.youtube.com/@healallindia");
   });
 
   it("leave no heading and no gap while there are none", async () => {
